@@ -1,1 +1,1 @@
-{"project": "owasp-nodegoat", "package": "grunt", "chains": [["owasp-nodegoat", "npm:grunt@1.0.3"], ["owasp-nodegoat", "npm:grunt-jsbeautifier@0.2.13", "npm:grunt@1.0.3"], ["owasp-nodegoat", "npm:grunt-if@0.2.0", "npm:grunt@1.0.3"]]}
+{"project": "owasp-nodegoat", "package": "grunt", "chains": [["owasp-nodegoat", "npm:grunt@1.0.3"], ["owasp-nodegoat", "npm:grunt-if@0.2.0", "npm:grunt@1.0.3"], ["owasp-nodegoat", "npm:grunt-jsbeautifier@0.2.13", "npm:grunt@1.0.3"]]}

@@ -59,4 +59,4 @@ def test_benchmark_rules_never_silently_wrong(db):
     cur = {pid: vex.current(db, pid) for pid in {c["project"] for c in cases}}
     cleared = [c for c in cases if (cur[c["project"]].get(c["vuln"]) or {}).get("status") == "not_affected"]
     assert not [c for c in cleared if c["truth"] == "affected"]
-    assert len(cleared) >= 10
+    assert len(cleared) >= 9

@@ -1,1 +1,1 @@
-{"project": "owasp-pygoat", "package": "cryptography", "releases": [{"release": "pypi:cryptography@39.0.1", "transitive_dependents": 2, "direct_dependencies_affected": ["django-allauth", "cryptography", "pyjwt"]}]}
+{"project": "owasp-pygoat", "package": "cryptography", "releases": [{"release": "pypi:cryptography@39.0.1", "transitive_dependents": 2, "direct_dependencies_affected": ["cryptography", "django-allauth", "pyjwt"]}]}

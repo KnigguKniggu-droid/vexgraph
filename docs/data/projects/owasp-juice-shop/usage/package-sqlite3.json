@@ -1,1 +1,1 @@
-{"project": "owasp-juice-shop", "package": "sqlite3", "files": []}
+{"project": "owasp-juice-shop", "package": "sqlite3", "files": [{"path": "models/index.ts", "test": false, "symbols": ["(dialect: sqlite)"], "lines": [35], "snippets": [{"from": 33, "code": "function createSequelize (options?: { inMemory?: boolean }) {\n  return new Sequelize('database', 'username', 'password', {\n    dialect: 'sqlite',\n    retry: {\n      match: [/SQLITE_BUSY/],\n      name: 'query',\n      max: 5"}]}]}

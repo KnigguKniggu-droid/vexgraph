@@ -1,1 +1,1 @@
-{"project": "owasp-pygoat", "package": "requests", "releases": [{"release": "pypi:requests@2.28.2", "transitive_dependents": 3, "direct_dependencies_affected": ["docker", "django-allauth", "requests", "requests-oauthlib"]}]}
+{"project": "owasp-pygoat", "package": "requests", "releases": [{"release": "pypi:requests@2.28.2", "transitive_dependents": 3, "direct_dependencies_affected": ["requests", "requests-oauthlib", "django-allauth", "docker"]}]}

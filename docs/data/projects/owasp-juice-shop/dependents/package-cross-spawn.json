@@ -1,1 +1,1 @@
-{"project": "owasp-juice-shop", "package": "cross-spawn", "releases": [{"release": "npm:cross-spawn@7.0.6", "transitive_dependents": 14, "direct_dependencies_affected": ["eslint", "nyc", "@cyclonedx/cyclonedx-npm", "cypress"]}]}
+{"project": "owasp-juice-shop", "package": "cross-spawn", "releases": [{"release": "npm:cross-spawn@7.0.6", "transitive_dependents": 14, "direct_dependencies_affected": ["nyc", "eslint", "@cyclonedx/cyclonedx-npm", "cypress"]}]}

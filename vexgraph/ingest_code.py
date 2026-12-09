@@ -117,7 +117,24 @@ def _js_imports(text: str) -> dict[str, Import]:
         if re.search(rf"(?<![\w$.]){re.escape(name)}\s*\(", text):
             out[pkg].symbols.add("(default)")
     _string_refs(text, out, lambda lit: None if "." in lit.split("/")[-1] else _js_pkg(lit))
+    _driver_refs(text, out)
     return out
+
+
+# Packages a framework loads from a different name than the one in the string.
+# Sequelize/Knex/TypeORM pick their database driver from the dialect or client.
+DRIVER_FOR = {"sqlite": "sqlite3", "postgres": "pg", "postgresql": "pg", "mysql": "mysql2",
+              "mariadb": "mariadb", "mssql": "tedious", "oracle": "oracledb"}
+DIALECT = re.compile(r"""\b(dialect|client|type)\s*:\s*['"](\w+)['"]""")
+
+
+def _driver_refs(text: str, out: dict[str, Import]) -> None:
+    for m in DIALECT.finditer(text):
+        pkg = DRIVER_FOR.get(m.group(2).lower())
+        if pkg and pkg not in out:
+            imp = out.setdefault(pkg, Import(pkg, by_string=True))
+            imp.symbols.add(f"({m.group(1)}: {m.group(2)})")
+            imp.lines.append(_line_of(text, m.start()))
 
 
 def _string_refs(text: str, out: dict[str, Import], to_pkg) -> None:

@@ -1,1 +1,1 @@
-{"project": "owasp-juice-shop", "package": "jws", "releases": [{"release": "npm:jws@0.2.6", "transitive_dependents": 3, "direct_dependencies_affected": ["express-jwt", "jsonwebtoken"]}]}
+{"project": "owasp-juice-shop", "package": "jws", "releases": [{"release": "npm:jws@0.2.6", "transitive_dependents": 3, "direct_dependencies_affected": ["jsonwebtoken", "express-jwt"]}]}

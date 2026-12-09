@@ -1,6 +1,6 @@
 # Vexgraph
 
-**Your scanner says 543 vulnerabilities. Vexgraph shows which ones your code can actually reach, settles the noise with evidence, and exports the result as OpenVEX.** On the three demo apps its rules close 257 of the 543 without a single wrong "safe" call on our hand-labelled benchmark, and everything they can't prove stays open.
+**Your scanner says 543 vulnerabilities. Vexgraph shows which ones your code can actually reach, settles the noise with evidence, and exports the result as OpenVEX.** On the three demo apps its rules close 228 of the 543 without a single wrong "safe" call on our hand-labelled benchmark, and everything they can't prove stays open.
 
 Vexgraph puts your app's source files, its full dependency tree and every matching security advisory into one [Relate](https://relatedb.ai) graph. Deterministic rules and a Claude agent then walk that graph and record a decision for each advisory. Each decision is linked to the version it judged and to the file and line it rests on.
 
@@ -21,11 +21,14 @@ We hand-labelled 30 advisories across the three apps by reading their source ([`
 |---|---|---|---|---|
 | version match (Dependabot-style) | 0 | 10/10 | 0/20 | n/a (clears nothing) |
 | direct-import check only | 1 | 9/10 | 10/20 | 0.91 |
-| Vexgraph rules (tiers 1-2) | 0 | 10/10 | 10/20 | 1.0 |
+| Vexgraph rules (tiers 1-2) | 0 | 10/10 | 9/20 | 1.0 |
 | Claude agent (tier 3) | pending | pending | pending | pending |
+
+direct-import check only wrongly cleared: django-allauth GHSA-2jpr-83rg-v67j
 
 - The direct-import shortcut clears django-allauth because PyGoat never `import`s it. Django loads it by name from `INSTALLED_APPS`, so its login views are live. Vexgraph counts packages named in strings (for direct dependencies) as used, so the advisory stays open.
 - The rules only clear what they can prove from the graph: dev-only, build tooling, no code path. The 10 "imported but safe" cases need someone to read the call sites, which is the agent's job (column pending until the recorded run is committed).
+- One "unreachable" case stays open on purpose: Juice Shop's tar arrives through sqlite3, which Sequelize loads at runtime from `dialect: 'sqlite'`. tar is only used when sqlite3 installs, but the graph can't prove that, so the rules leave it for the agent.
 - A test (`tests/test_graph.py::test_benchmark_rules_never_silently_wrong`) keeps this claim true for the committed store.
 
 ## On real apps, without a key

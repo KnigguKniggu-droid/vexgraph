@@ -83,3 +83,8 @@ def test_legacy_license_shapes_become_strings():
     assert ingest_npm._license([{"type": "MIT", "url": "x"}]) == "MIT"
     assert ingest_npm._license({"type": "BSD"}) == "BSD"
     assert ingest_npm._license(None) is None
+
+
+def test_orm_dialect_loads_its_driver():
+    js = ingest_code._js_imports("const { Sequelize } = require('sequelize')\nnew Sequelize('db', '', '', { dialect: 'sqlite' })\n")
+    assert js["sqlite3"].by_string and "(dialect: sqlite)" in js["sqlite3"].symbols

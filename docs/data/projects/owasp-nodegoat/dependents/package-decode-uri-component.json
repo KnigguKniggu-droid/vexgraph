@@ -1,1 +1,1 @@
-{"project": "owasp-nodegoat", "package": "decode-uri-component", "releases": [{"release": "npm:decode-uri-component@0.2.0", "transitive_dependents": 17, "direct_dependencies_affected": ["nodemon", "forever", "grunt-cli"]}]}
+{"project": "owasp-nodegoat", "package": "decode-uri-component", "releases": [{"release": "npm:decode-uri-component@0.2.0", "transitive_dependents": 17, "direct_dependencies_affected": ["forever", "nodemon", "grunt-cli"]}]}

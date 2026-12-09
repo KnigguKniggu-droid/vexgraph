@@ -1,1 +1,1 @@
-{"project": "owasp-pygoat", "package": "django", "releases": [{"release": "pypi:django@4.2", "transitive_dependents": 3, "direct_dependencies_affected": ["crispy-bootstrap4", "django-allauth", "django", "django-crispy-forms"]}]}
+{"project": "owasp-pygoat", "package": "django", "releases": [{"release": "pypi:django@4.2", "transitive_dependents": 3, "direct_dependencies_affected": ["django-allauth", "django-crispy-forms", "crispy-bootstrap4", "django"]}]}
