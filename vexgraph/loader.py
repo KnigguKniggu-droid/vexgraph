@@ -24,8 +24,8 @@ def load(store: Store, scan: Scan) -> dict:
     # Source files are kept (decisions point at them as evidence); only their links are rebuilt.
     stmts.append(("MATCH (:Project {id: $pid})-[h:HAS_FILE]->(f:SourceFile) OPTIONAL MATCH (f)-[i:IMPORTS]->() DELETE i, h", {"pid": pid}))
     stmts.append((
-        "MERGE (p:Project {id: $pid}) SET p.name = $name, p.ecosystem = $eco, p.source = $src, p.scanned_at = $at",
-        {"pid": pid, "name": scan.project_name, "eco": scan.ecosystem, "src": scan.source,
+        "MERGE (p:Project {id: $pid}) SET p.name = $name, p.ecosystem = $eco, p.source = $src, p.scanned_at = $at, p.code_truncated = $trunc",
+        {"pid": pid, "trunc": scan.code_truncated, "name": scan.project_name, "eco": scan.ecosystem, "src": scan.source,
          "at": datetime.now(timezone.utc).isoformat(timespec="seconds")},
     ))
 

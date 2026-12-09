@@ -31,6 +31,15 @@ def _resolve(path: str, dep: str, packages: dict) -> str | None:
         base = base[:idx] if idx != -1 else ""
 
 
+def _license(raw) -> str | None:
+    """Old packages give a list of names or {type, url} objects instead of an SPDX string."""
+    if raw is None or isinstance(raw, str):
+        return raw
+    items = raw if isinstance(raw, list) else [raw]
+    names = [i.get("type", "") if isinstance(i, dict) else str(i) for i in items]
+    return " OR ".join(n for n in names if n) or None
+
+
 def parse_lock(text: str, project_id: str, project_name: str, source: str) -> Scan:
     lock = json.loads(text)
     packages = lock.get("packages")
@@ -41,7 +50,7 @@ def parse_lock(text: str, project_id: str, project_name: str, source: str) -> Sc
     for path, entry in packages.items():
         if not path or entry.get("link") or "version" not in entry:
             continue
-        rel = Release(ECO, _name_of(path, entry), entry["version"], entry.get("license"), bool(entry.get("dev")))
+        rel = Release(ECO, _name_of(path, entry), entry["version"], _license(entry.get("license")), bool(entry.get("dev")))
         scan.releases.setdefault(rel.key, rel)
         path_to_key[path] = rel.key
 

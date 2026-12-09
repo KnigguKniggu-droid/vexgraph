@@ -68,6 +68,7 @@ def scan_folder(db: Store, folder: str | Path, project_name: str | None = None, 
         if lock.exists():
             scan = _deps_scan(lock.read_text(), eco, slug(name), name, source or str(root), maintainers)
             scan.files = ingest_code.scan_source(str(root))
+            scan.code_truncated = len(scan.files) >= ingest_code.MAX_FILES
             return load(db, scan)
     raise ValueError(f"No package-lock.json or requirements.txt at the root of {root}.")
 

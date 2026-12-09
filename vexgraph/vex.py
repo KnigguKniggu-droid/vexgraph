@@ -9,6 +9,13 @@ and they go stale on their own when the lockfile moves:
       -[:FOR]->(:Project)
       -[:FOR_VERSION]->(:Release)          # the version that was assessed
       -[:EVIDENCE {line}]->(:SourceFile)    # where in our code the judgement rests
+    (:Argument {role, claim, line})-[:ABOUT]->(:VexDecision)   # the skeptic's case, for or against
+      -[:CITES]->(:SourceFile)
+
+Agent decisions start as review = 'proposed'. A person approves or rejects
+them; a rejected decision stops counting, so the advisory reopens, and its
+reason is what the next agent run reads. A skeptic agent argues against every
+not_affected proposal, and a sustained objection reopens it the same way.
 
 A decision is *stale* when its FOR_VERSION release is no longer installed in
 the project: one MATCH tells you, no bookkeeping.
@@ -59,13 +66,14 @@ def _decision_stmt(pid: str, vid: str, release: str | None, d: dict) -> list[tup
         "impact": d.get("impact_statement", ""), "action": d.get("action_statement", ""),
         "tier": str(d.get("tier", "human")), "confidence": d.get("confidence", "medium"),
         "author": d.get("author", "human"), "model": d.get("model"), "ph": d.get("prompt_hash"),
-        "at": d.get("created_at") or _now(),
+        "at": d.get("created_at") or _now(), "review": d.get("review"),
     }
     stmts = [(
         """MATCH (v:Vuln {id: $vid}), (p:Project {id: $pid})
         CREATE (x:VexDecision {id: $id, status: $status, justification: $justification,
                 impact_statement: $impact, action_statement: $action, tier: $tier,
-                confidence: $confidence, author: $author, model: $model, prompt_hash: $ph, created_at: $at})
+                confidence: $confidence, author: $author, model: $model, prompt_hash: $ph, created_at: $at,
+                review: $review})
         CREATE (x)-[:ASSESSES]->(v), (x)-[:FOR]->(p)
         WITH x OPTIONAL MATCH (r:Release {key: $release})
         FOREACH (_ IN CASE WHEN r IS NULL THEN [] ELSE [1] END | CREATE (x)-[:FOR_VERSION]->(r))""",
@@ -139,11 +147,17 @@ def decisions(db: Store, pid: str, vid: str | None = None) -> list[dict]:
         OPTIONAL MATCH (x)-[:FOR_VERSION]->(r:Release)
         OPTIONAL MATCH (x)-[e:EVIDENCE]->(f:SourceFile)
         WITH x, v, r, p, collect(CASE WHEN f IS NULL THEN NULL ELSE {path: f.path, line: e.line} END) AS evidence
+        OPTIONAL MATCH (a:Argument)-[:ABOUT]->(x)
+        OPTIONAL MATCH (a)-[:CITES]->(af:SourceFile)
+        WITH x, v, r, p, evidence,
+             collect(CASE WHEN a IS NULL THEN NULL ELSE {role: a.role, claim: a.claim, path: af.path, line: a.line,
+                                                         sustained: a.sustained, at: a.created_at} END) AS arguments
         RETURN x.id AS id, v.id AS vuln, x.status AS status, x.justification AS justification,
                x.impact_statement AS impact_statement, x.action_statement AS action_statement,
                x.tier AS tier, x.confidence AS confidence, x.author AS author, x.model AS model,
                x.prompt_hash AS prompt_hash, x.created_at AS created_at, r.key AS release,
-               r IS NOT NULL AND NOT (p)-[:INCLUDES]->(r) AS stale, evidence
+               r IS NOT NULL AND NOT (p)-[:INCLUDES]->(r) AS stale, evidence, arguments,
+               x.review AS review, x.review_reason AS review_reason, x.reviewer AS reviewer
         ORDER BY created_at DESC""",
         {"pid": pid, "vid": vid},
     )
@@ -151,10 +165,11 @@ def decisions(db: Store, pid: str, vid: str | None = None) -> list[dict]:
 
 
 def current(db: Store, pid: str) -> dict[str, dict]:
-    """The newest decision per vulnerability that is not stale."""
+    """The newest decision per vulnerability that is not stale and was not
+    rejected by a reviewer or refuted by the skeptic."""
     out: dict[str, dict] = {}
     for d in decisions(db, pid):
-        if not d["stale"] and d["vuln"] not in out:
+        if not d["stale"] and d["review"] not in ("rejected", "refuted") and d["vuln"] not in out:
             out[d["vuln"]] = d
     return out
 
@@ -190,7 +205,10 @@ def run_rules(db: Store, pid: str) -> dict:
     retracted, so the advisory goes back to the inbox."""
     have = current(db, pid)
     reach = reachability(db, pid)
-    has_code = db.run("MATCH (:Project {id: $pid})-[:HAS_FILE]->(f) RETURN count(f) AS n", {"pid": pid})[0]["n"] > 0
+    proj = db.run("""MATCH (p:Project {id: $pid}) OPTIONAL MATCH (p)-[:HAS_FILE]->(f)
+                      RETURN count(f) AS n, coalesce(p.code_truncated, false) AS truncated""", {"pid": pid})[0]
+    # Reachability rules need the whole codebase: on a truncated scan, "no file imports it" proves nothing.
+    has_code = proj["n"] > 0 and not proj["truncated"]
     texts = db.run("MATCH (:Project {id: $pid})-[:HAS_FILE]->(f:SourceFile) RETURN f.text AS t", {"pid": pid})
     corpus = "\n".join(t["t"] or "" for t in texts)
 
@@ -253,7 +271,8 @@ def funnel(db: Store, pid: str) -> dict:
     vulns = {r["id"]: r for r in _vuln_rows(db, pid)}
     cur = current(db, pid)
     out = {"advisories": len(vulns), "tier1": 0, "tier2": 0, "agent": 0, "human": 0,
-           "affected": 0, "not_affected": 0, "under_investigation": 0, "open": 0, "stale": len(stale(db, pid))}
+           "affected": 0, "not_affected": 0, "under_investigation": 0, "open": 0, "stale": len(stale(db, pid)),
+           "awaiting_review": 0}
     open_severe = 0
     for vid, v in vulns.items():
         d = cur.get(vid)
@@ -265,6 +284,7 @@ def funnel(db: Store, pid: str) -> dict:
         key = {"1": "tier1", "2": "tier2", "3": "agent"}.get(tier, "human")
         out[key] += 1
         out[d["status"]] = out.get(d["status"], 0) + 1
+        out["awaiting_review"] += d["review"] == "proposed"
     out["open_severe"] = open_severe
     return out
 
@@ -282,20 +302,71 @@ def prior_decisions(db: Store, vid: str, k: int = 5) -> list[dict]:
     rows = db.run(
         """MATCH (v:Vuln)
         SEARCH v IN (VECTOR INDEX vuln_embedding FOR $q LIMIT 60) SCORE AS score
-        MATCH (x:VexDecision)-[:ASSESSES]->(v) WHERE v.id <> $vid AND x.tier IN ['3', 'human']
+        MATCH (x:VexDecision)-[:ASSESSES]->(v) WHERE x.tier IN ['3', 'human']
         MATCH (x)-[:FOR]->(p:Project)
         OPTIONAL MATCH (v)-[:CLASSIFIED_AS]->(w:Weakness)
         WITH v, x, p, score, collect(w.id) AS cwes
         RETURN v.id AS vuln, v.summary AS summary, p.id AS project, x.status AS status,
                x.justification AS justification, x.impact_statement AS reason, x.author AS author,
+               x.review AS review, x.review_reason AS review_reason, v.id = $vid AS same_advisory,
                cwes, score, any(c IN cwes WHERE c IN $cwes) AS same_cwe
-        ORDER BY same_cwe DESC, score DESC LIMIT $k""",
+        ORDER BY same_advisory DESC, same_cwe DESC, score DESC LIMIT $k""",
         {"q": embed(src[0]["t"]), "vid": vid, "cwes": src[0]["cwes"], "k": k},
     )
     return rows
 
 
 # --- remediation ----------------------------------------------------------------
+
+# --- review and argument -------------------------------------------------------
+
+REVIEW_VERDICTS = ("approved", "rejected")
+
+
+def review(db: Store, decision_id: str, verdict: str, reason: str, reviewer: str = "human") -> dict:
+    """A person approves or rejects an agent's proposed decision. A rejection
+    needs a reason: it is the feedback the next agent run reads."""
+    if verdict not in REVIEW_VERDICTS:
+        raise ValueError(f"verdict must be one of {', '.join(REVIEW_VERDICTS)}")
+    if verdict == "rejected" and not reason.strip():
+        raise ValueError("a rejection needs a reason, so the next run can learn from it")
+    rows = db.run(
+        """MATCH (x:VexDecision {id: $id}) SET x.review = $v, x.review_reason = $r, x.reviewer = $who,
+               x.reviewed_at = $at
+        RETURN x.id AS id, x.status AS status, x.review AS review""",
+        {"id": decision_id, "v": verdict, "r": reason, "who": reviewer, "at": _now()},
+    )
+    if not rows:
+        raise KeyError(decision_id)
+    return rows[0]
+
+
+def argue(db: Store, pid: str, decision_id: str, role: str, claim: str, sustained: bool,
+          path: str | None = None, line: int = 0) -> dict:
+    """Record one side of the skeptic's debate over a decision, in one transaction.
+    A sustained objection marks the decision refuted, so the advisory reopens."""
+    if role not in ("skeptic", "defender"):
+        raise ValueError("role must be skeptic or defender")
+    problems = check_evidence(db, pid, [{"path": path, "line": line}]) if path else []
+    if problems:
+        sustained = False
+        claim += f" [Citation did not check out: {'; '.join(problems)}]"
+    aid = str(uuid.uuid4())
+    stmts = [(
+        """MATCH (x:VexDecision {id: $did})
+        CREATE (a:Argument {id: $id, role: $role, claim: $claim, line: $line, sustained: $s, created_at: $at})
+        CREATE (a)-[:ABOUT]->(x)""",
+        {"did": decision_id, "id": aid, "role": role, "claim": claim, "line": int(line or 0), "s": sustained, "at": _now()},
+    )]
+    if path and not problems:
+        stmts.append(("""MATCH (a:Argument {id: $id}), (:Project {id: $pid})-[:HAS_FILE]->(f:SourceFile {path: $path})
+                         CREATE (a)-[:CITES]->(f)""", {"id": aid, "pid": pid, "path": path}))
+    if role == "skeptic" and sustained:
+        stmts.append(("""MATCH (x:VexDecision {id: $did}) SET x.review = 'refuted',
+                         x.review_reason = $claim, x.reviewer = 'skeptic-agent'""", {"did": decision_id, "claim": claim}))
+    db.transaction(stmts)
+    return {"id": aid, "decision": decision_id, "role": role, "sustained": sustained, "citation_problems": problems}
+
 
 def _fix_version(affected_range: str, fixed_in: list[str]) -> str | None:
     if fixed_in:

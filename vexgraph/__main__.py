@@ -30,6 +30,7 @@ def main(argv: list[str] | None = None) -> int:
     t = sub.add_parser("triage", help="run the Claude agent (tier 3) on open advisories")
     t.add_argument("project")
     t.add_argument("-n", type=int, default=8)
+    t.add_argument("--no-skeptic", action="store_true", help="skip the second agent that challenges not_affected calls")
     a = sub.add_parser("ask", help="ask the agent a question")
     a.add_argument("project")
     a.add_argument("question")
@@ -103,7 +104,7 @@ def main(argv: list[str] | None = None) -> int:
             print("Set ANTHROPIC_API_KEY (or run `ant auth login`) to use the agent.", file=sys.stderr)
             return 2
         if args.cmd == "triage":
-            r = agent.triage_project(db, args.project, args.n)
+            r = agent.triage_project(db, args.project, args.n, skeptic=not args.no_skeptic)
             vex.save_run(db, args.project, "triage", f"Auto-triage {args.project}", r)
         else:
             r = agent.ask(db, args.question, project=args.project)

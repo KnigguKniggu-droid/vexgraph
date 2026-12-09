@@ -28,6 +28,39 @@ We hand-labelled 30 advisories across the three apps by reading their source ([`
 - The rules only clear what they can prove from the graph: dev-only, build tooling, no code path. The 10 "imported but safe" cases need someone to read the call sites, which is the agent's job (column pending until the recorded run is committed).
 - A test (`tests/test_graph.py::test_benchmark_rules_never_silently_wrong`) keeps this claim true for the committed store.
 
+## On real apps, without a key
+
+Rules only, no LLM: tiers 1 and 2 on ten popular open-source apps, scanned on 9 December 2026 ([`bench/survey.py`](bench/survey.py), results in [`bench/survey.json`](bench/survey.json)). Where a codebase is too large for the file cap, the reachability rules switch off and only dev-only packages are cleared, because "no file imports it" proves nothing about files we didn't read.
+
+| App | Packages | Advisories | Cleared by rules | Pre-screened, still open | Open |
+|---|---|---|---|---|---|
+| [Uptime Kuma](https://github.com/louislam/uptime-kuma) | 1182 | 41 | 8 | 4 | 29 |
+| [Node-RED](https://github.com/node-red/node-red) | 938 | 31 | 3 | 0 | 28 |
+| [Jitsi Meet](https://github.com/jitsi/jitsi-meet) | 1700 | 112 | 39 | 1 | 72 |
+| [Insomnia](https://github.com/Kong/insomnia) | 1853 | 141 | 27 | 1 | 113 |
+| [Wekan](https://github.com/wekan/wekan) (code scan capped: reachability rules off) | 1134 | 0 | 0 | 0 | 0 |
+| [Bitwarden clients](https://github.com/bitwarden/clients) (code scan capped: reachability rules off) | 2730 | 138 | 105 | 0 | 33 |
+| [NetBox](https://github.com/netbox-community/netbox) | 93 | 1 | 1 | 0 | 0 |
+| [Healthchecks](https://github.com/healthchecks/healthchecks) | 29 | 0 | 0 | 0 | 0 |
+| [SearXNG](https://github.com/searxng/searxng) | 35 | 0 | 0 | 0 | 0 |
+| [changedetection.io](https://github.com/dgtlmoon/changedetection.io) | 176 | 0 | 0 | 0 | 0 |
+
+183 of 464 advisories (39%) cleared by rules alone.
+
+Most of what the rules clear is dev and build tooling. The Python apps pin current releases and have few or no open advisories.
+
+## Why a graph
+
+One question decides most advisories: *does any file of ours import the vulnerable package, or anything on any chain that installs it?* In Vexgraph that is one pattern match that walks up from the vulnerable release:
+
+```cypher
+MATCH (p:Project {id: $pid})-[:INCLUDES]->(r:Release)<-[:AFFECTS]-(v:Vuln {id: $vid})
+MATCH (r)<-[:DEPENDS_ON*0..12 {project: $pid}]-(a:Release)-[:VERSION_OF]->(:Package)<-[i:IMPORTS]-(f:SourceFile)<-[:HAS_FILE]-(p)
+RETURN DISTINCT a.name AS via, f.path, i.lines
+```
+
+In tables plus grep that is a recursive join over a per-project edge list, repeated for every advisory, joined to an import index. Two more things fall out of the graph for free: a decision that points at the release it judged goes stale the moment the lockfile moves (`NOT (p)-[:INCLUDES]->(r)`), and an upgrade can be applied, measured and rolled back inside one Relate transaction.
+
 ## Use case
 
 Dependency scanners match versions against advisories. On the three demo projects that gives 543 advisories, and a large share of them are noise. A package might be installed only for the build. It might sit under a tool nobody imports. Or the advisory might name a function the app never calls. Teams either drown in that noise or mute it blindly.
@@ -62,6 +95,8 @@ graph LR
   D -- FOR --> P
   D -- FOR_VERSION --> R
   D -- "EVIDENCE {line}" --> F
+  G[Argument] -- ABOUT --> D
+  G -- CITES --> F
   A[AgentRun] -- ABOUT --> P
 ```
 
@@ -86,7 +121,9 @@ Relate features this uses, all in-process from Python (`pip install relate-db`):
   - *Tier 1, rules:* dev-only packages; packages used only by tests or build tooling (Gruntfile, `*.config.js`); and packages that no source file imports, directly or through anything on the chains that install them. A direct dependency named in a string (Django `INSTALLED_APPS`, Express `view engine`) counts as imported.
   - *Tier 2, symbol pre-screen:* the advisory names functions and none of them appear in the source. This is a hint, not a verdict, so the advisory stays open (`under_investigation`, low confidence) for the agent or a person.
   - Rule decisions are re-checked on every scan. One that no longer holds is retracted and the advisory goes back to the inbox.
-  - *Tier 3, Claude agent:* reads the chains, the call sites and similar past decisions, then records `affected`, `not_affected` (with an OpenVEX justification) or `under_investigation`, with file:line evidence.
+  - *Tier 3, Claude agent:* reads the chains, the call sites and similar past decisions, then records `affected`, `not_affected` (with an OpenVEX justification) or `under_investigation`, with file:line evidence. Its decisions start as **proposed**.
+  - *The skeptic:* a second agent takes every `not_affected` proposal and tries to disprove it: a caller, middleware, untrusted input, a config file that loads the package by name. Both sides are stored as `Argument` nodes citing files and lines. A sustained objection (with a citation that checks out) reopens the advisory.
+  - *Your review:* Approve or Reject each proposal in the UI. A rejection needs a reason; the advisory reopens, and the next agent run reads that reason through `prior_decisions`.
   - Undecided always counts as open, never as safe. Evidence that does not check out downgrades a decision to `under_investigation`.
 - **Living decisions.** A decision points at the exact version it judged. Bump the version and the decision goes stale by itself. No bookkeeping, it's one pattern match.
 - **What-if upgrades.** It shows which advisories a bump clears and which decisions would go stale. This runs in a Relate transaction that is rolled back.
@@ -137,7 +174,8 @@ vexgraph scan ./package-lock.json --name my-app  # lockfile only: no code reacha
 
 ```bash
 export ANTHROPIC_API_KEY=...        # Windows PowerShell: $env:ANTHROPIC_API_KEY="..."
-vexgraph triage owasp-pygoat -n 8  # tier 3 on the open advisories, decisions written to the graph
+vexgraph triage owasp-pygoat -n 8  # tier 3 on the open advisories, then the skeptic on each not_affected call
+vexgraph triage owasp-pygoat -n 8 --no-skeptic   # cheaper: one agent only
 vexgraph ask owasp-juice-shop "Which critical advisory does our code actually call, and where?"
 ```
 

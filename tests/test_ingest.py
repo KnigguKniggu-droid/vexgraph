@@ -76,3 +76,10 @@ def test_guard_finds_install_targets():
     assert _targets("pip install -r requirements.txt pyyaml==5.1 'requests[socks]'") == [
         ("pypi", "pyyaml", "5.1"), ("pypi", "requests", None)]
     assert _targets("ls -la; git status") == []
+
+
+def test_legacy_license_shapes_become_strings():
+    assert ingest_npm._license(["MIT", "Apache2"]) == "MIT OR Apache2"
+    assert ingest_npm._license([{"type": "MIT", "url": "x"}]) == "MIT"
+    assert ingest_npm._license({"type": "BSD"}) == "BSD"
+    assert ingest_npm._license(None) is None

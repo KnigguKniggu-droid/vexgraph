@@ -160,6 +160,16 @@ def record_decision(body: DecisionIn):
     })
 
 
+class ReviewIn(BaseModel):
+    verdict: str
+    reason: str = ""
+
+
+@app.post("/api/decisions/{decision_id}/review")
+def review_decision(decision_id: str, body: ReviewIn):
+    return _call(vex.review, db, decision_id, body.verdict, body.reason, "human")
+
+
 class ScanUrlIn(BaseModel):
     url: str
     name: str | None = None

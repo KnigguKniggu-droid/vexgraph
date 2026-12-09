@@ -52,3 +52,4 @@ class Scan:
     vulns: dict[str, Vuln] = field(default_factory=dict)
     maintainers: dict[str, list[str]] = field(default_factory=dict)  # package key -> names
     files: list[Any] = field(default_factory=list)  # ingest_code.SourceFile
+    code_truncated: bool = False  # hit the file cap: absence of an import proves nothing

@@ -31,7 +31,9 @@ When you triage a vulnerability:
 1. vuln_paths shows how it gets in and whether our code imports it (reachability).
 2. code_usage / find_usages / read_source show what our code does with the package. Look
    for the functions or inputs the advisory names.
-3. prior_decisions shows decisions on similar advisories; re-verify, never copy blindly.
+3. prior_decisions shows decisions on this and similar advisories; re-verify, never copy blindly.
+   A decision with review 'rejected' (by a person) or 'refuted' (by the skeptic) was overturned:
+   read its review_reason and the arguments, and do not repeat that mistake.
 4. record_vex_decision with an OpenVEX status:
    - affected: our code can reach the vulnerable behaviour. Give an action_statement (the fix).
    - not_affected: give a justification (vulnerable_code_not_present,
@@ -230,7 +232,7 @@ def build_tools(db: Store, author: str):
                 "status": status, "justification": justification or None,
                 "impact_statement": impact_statement, "action_statement": action_statement,
                 "tier": 3, "confidence": "medium", "author": author, "model": MODEL,
-                "prompt_hash": PROMPT_HASH,
+                "prompt_hash": PROMPT_HASH, "review": "proposed",
                 "evidence": [{"path": evidence_path, "line": evidence_line}] if evidence_path else [],
             })
             return _dump(d)
@@ -288,5 +290,83 @@ record a VEX decision with evidence. Finish with a short summary: how many are a
 fix first, and the single upgrade that removes the most real risk."""
 
 
-def triage_project(db: Store, project: str, n: int = 8) -> dict:
-    return ask(db, TRIAGE_PROMPT.format(project=project, n=n), project=project, max_iterations=40)
+def _run(db: Store, system: str, prompt: str, tools: list, max_iterations: int) -> dict:
+    import anthropic
+
+    runner = anthropic.Anthropic().beta.messages.tool_runner(
+        model=MODEL, max_tokens=16000, system=system, tools=tools,
+        messages=[{"role": "user", "content": prompt}], max_iterations=max_iterations,
+        output_config={"effort": "medium"}, betas=["server-side-fallback-2026-07-01"], fallbacks="default",
+    )
+    trace, final = [], None
+    for message in runner:
+        final = message
+        trace += [{"tool": b.name, "input": b.input} for b in message.content if b.type == "tool_use"]
+    text = "".join(b.text for b in final.content if b.type == "text") if final else ""
+    return {"answer": text, "trace": trace}
+
+
+SKEPTIC_SYSTEM = """You are the skeptic on a dependency-security review. Another analyst concluded
+that a known vulnerability does NOT affect this project. Assume they are wrong. Using the
+graph tools, look for a path that disproves them: a caller of the vulnerable function, a
+framework or middleware that invokes the package for us, untrusted input reaching it, a
+config file that loads it by name, or a second chain that brings in the vulnerable version.
+
+Then call file_objection exactly once:
+- sustained=true only if you found concrete evidence, and cite the file and line.
+- sustained=false if the not_affected conclusion survives your search; say what you checked.
+Do not object on speculation: an objection without a real citation is wasted reviewer time."""
+
+
+def skeptic_review(db: Store, project: str, decision: dict) -> dict:
+    """A second agent argues against one not_affected proposal. Both sides land
+    as Argument nodes; a sustained objection reopens the advisory."""
+    from anthropic import beta_tool
+
+    filed: list[dict] = []
+    ev = (decision.get("evidence") or [{}])[0]
+    vex.argue(db, project, decision["id"], "defender", decision.get("impact_statement") or "", True,
+              ev.get("path"), ev.get("line") or 0)
+
+    @beta_tool
+    def file_objection(sustained: bool, claim: str, evidence_path: str = "", evidence_line: int = 0) -> str:
+        """Record your verdict on the not_affected decision. Call once.
+
+        Args:
+            sustained: True if you found concrete evidence that the project IS affected.
+            claim: One or two sentences: what you found, or what you checked.
+            evidence_path: Source file that shows it (required when sustained).
+            evidence_line: Line in that file.
+        """
+        if filed:
+            return "error: already filed"
+        r = vex.argue(db, project, decision["id"], "skeptic", claim, sustained and bool(evidence_path),
+                      evidence_path or None, evidence_line)
+        filed.append(r)
+        return _dump(r)
+
+    read_only = {"vuln_paths", "why_installed", "code_usage", "find_usages", "read_source", "dependents",
+                 "graph_schema", "read_cypher"}
+    tools = [t for t in build_tools(db, author="skeptic") if t.name in read_only] + [file_objection]
+    prompt = (f"Project '{project}', advisory {decision['vuln']}. The analyst recorded not_affected "
+              f"({decision.get('justification')}): {decision.get('impact_statement')} "
+              f"Evidence: {decision.get('evidence') or 'none'}. Try to disprove it.")
+    out = _run(db, SKEPTIC_SYSTEM, prompt, tools, max_iterations=15)
+    out["verdict"] = filed[0] if filed else None
+    return out
+
+
+def triage_project(db: Store, project: str, n: int = 8, skeptic: bool = True) -> dict:
+    """Tier 3, then the skeptic on every new not_affected proposal."""
+    started = vex._now()
+    result = ask(db, TRIAGE_PROMPT.format(project=project, n=n), project=project, max_iterations=40)
+    if skeptic:
+        fresh = [d for d in vex.decisions(db, project)
+                 if d["tier"] == "3" and d["status"] == "not_affected" and d["review"] == "proposed"
+                 and d["created_at"] >= started and not d["arguments"]]
+        result["skeptic"] = []
+        for d in fresh:
+            r = skeptic_review(db, project, d)
+            result["skeptic"].append({"vuln": d["vuln"], "verdict": r["verdict"], "trace": r["trace"]})
+            result["trace"] += [{"tool": "skeptic:" + t["tool"], "input": t["input"]} for t in r["trace"]]
+    return result

@@ -23,7 +23,7 @@ TEST_HINT = re.compile(r"(^|/)(tests?|spec|specs|__tests__|cypress|e2e|test_[^/]
 # Build and dev tooling: runs on a developer's machine or in CI, never in the deployed app.
 TOOLING_HINT = re.compile(r"(^|/)(gruntfile|gulpfile|karma\.conf|protractor\.conf|webpack\.[\w.]*|(vite|vitest|jest|webpack|rollup|babel|eslint|prettier|postcss|tailwind|playwright|cypress|stylelint|commitlint|tsup|esbuild)\.config)\.[cm]?[jt]s$", re.I)
 MAX_FILE = 200_000
-MAX_FILES = 1500
+MAX_FILES = 4000
 MAX_TEXT = 60_000
 
 # Python import name -> PyPI distribution name, for the common mismatches.
@@ -170,6 +170,7 @@ def _py_imports(text: str) -> dict[str, Import]:
 
 
 def scan_source(root: str) -> list[SourceFile]:
+    """Source files that import something. Stops at MAX_FILES; check len() == MAX_FILES."""
     files: list[SourceFile] = []
     base = Path(root)
     for dirpath, dirnames, filenames in os.walk(base):

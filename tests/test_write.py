@@ -49,3 +49,36 @@ def test_decision_goes_stale_when_version_changes(db):
               MERGE (n:Release {key: 'pypi:pyyaml@6.0.1'}) SET n.name = 'pyyaml', n.version = '6.0.1'
               CREATE (p)-[:INCLUDES {dev: false, inferred: false}]->(n) DELETE i""", {"k": v["release"]})
     assert any(d["vuln"] == v["id"] for d in vex.stale(db, "owasp-pygoat"))
+
+
+def _proposal(db, status="not_affected"):
+    v = _open_vuln(db, "pyyaml")
+    vex.record(db, "owasp-pygoat", v["id"], {
+        "status": status, "justification": "vulnerable_code_not_in_execute_path", "impact_statement": "agent says no",
+        "action_statement": "upgrade", "tier": 3, "author": "agent:test", "review": "proposed",
+        "evidence": [{"path": "dockerized_labs/a9_uckv_lab/app.py", "line": 62}]})
+    d = vex.decisions(db, "owasp-pygoat", v["id"])[0]
+    return v["id"], d
+
+
+def test_rejected_proposal_reopens_the_advisory(db):
+    vid, d = _proposal(db)
+    assert vex.current(db, "owasp-pygoat")[vid]["review"] == "proposed"
+    assert vex.funnel(db, "owasp-pygoat")["awaiting_review"] >= 1
+    with pytest.raises(ValueError):
+        vex.review(db, d["id"], "rejected", "  ")  # a rejection must say why
+    vex.review(db, d["id"], "rejected", "yaml.load with yaml.Loader on an upload is reachable")
+    assert vid not in vex.current(db, "owasp-pygoat")
+    prior = vex.prior_decisions(db, vid)
+    assert prior[0]["same_advisory"] and prior[0]["review"] == "rejected"
+
+
+def test_sustained_objection_refutes_and_bad_citation_does_not(db):
+    vid, d = _proposal(db)
+    r = vex.argue(db, "owasp-pygoat", d["id"], "skeptic", "made up", True, "nope.py", 4)
+    assert not r["sustained"] and vid in vex.current(db, "owasp-pygoat")
+    vex.argue(db, "owasp-pygoat", d["id"], "skeptic", "load() on the uploaded file", True,
+              "dockerized_labs/a9_uckv_lab/app.py", 62)
+    assert vid not in vex.current(db, "owasp-pygoat")
+    args = vex.decisions(db, "owasp-pygoat", vid)[0]["arguments"]
+    assert any(a["sustained"] and a["path"] == "dockerized_labs/a9_uckv_lab/app.py" for a in args)
