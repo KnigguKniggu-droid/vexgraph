@@ -1,0 +1,457 @@
+"""VEX decisions: is this project actually affected by this advisory?
+
+Decisions are graph nodes, so they are queryable, linked to their evidence,
+and they go stale on their own when the lockfile moves:
+
+    (:VexDecision {status, justification, impact_statement, action_statement,
+                   tier, confidence, author, model, prompt_hash, created_at})
+      -[:ASSESSES]->(:Vuln)
+      -[:FOR]->(:Project)
+      -[:FOR_VERSION]->(:Release)          # the version that was assessed
+      -[:EVIDENCE {line}]->(:SourceFile)    # where in our code the judgement rests
+
+A decision is *stale* when its FOR_VERSION release is no longer installed in
+the project: one MATCH tells you, no bookkeeping.
+
+Triage runs as a funnel. Tier 1 and tier 2 are deterministic rules; tier 3 is
+the Claude agent, which reads the call sites and the advisory. Statuses and
+justifications use the OpenVEX vocabulary so the result exports as OpenVEX.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import uuid
+from datetime import datetime, timezone
+
+from .embed import embed
+from .queries import MAX_DEPTH, SEV_RANK, _advisory_identifiers, reachability
+from .store import Store
+
+STATUSES = ("not_affected", "affected", "fixed", "under_investigation")
+JUSTIFICATIONS = (
+    "component_not_present",
+    "vulnerable_code_not_present",
+    "vulnerable_code_not_in_execute_path",
+    "vulnerable_code_cannot_be_controlled_by_adversary",
+    "inline_mitigations_already_exist",
+)
+RULES_AUTHOR = "faultline-rules"
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def prompt_hash(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
+# --- writing ------------------------------------------------------------------
+
+def _decision_stmt(pid: str, vid: str, release: str | None, d: dict) -> list[tuple[str, dict]]:
+    did = str(uuid.uuid4())
+    params = {
+        "pid": pid, "vid": vid, "release": release, "id": did,
+        "status": d["status"], "justification": d.get("justification"),
+        "impact": d.get("impact_statement", ""), "action": d.get("action_statement", ""),
+        "tier": str(d.get("tier", "human")), "confidence": d.get("confidence", "medium"),
+        "author": d.get("author", "human"), "model": d.get("model"), "ph": d.get("prompt_hash"),
+        "at": d.get("created_at") or _now(),
+    }
+    stmts = [(
+        """MATCH (v:Vuln {id: $vid}), (p:Project {id: $pid})
+        CREATE (x:VexDecision {id: $id, status: $status, justification: $justification,
+                impact_statement: $impact, action_statement: $action, tier: $tier,
+                confidence: $confidence, author: $author, model: $model, prompt_hash: $ph, created_at: $at})
+        CREATE (x)-[:ASSESSES]->(v), (x)-[:FOR]->(p)
+        WITH x OPTIONAL MATCH (r:Release {key: $release})
+        FOREACH (_ IN CASE WHEN r IS NULL THEN [] ELSE [1] END | CREATE (x)-[:FOR_VERSION]->(r))""",
+        params,
+    )]
+    for ev in d.get("evidence") or []:
+        stmts.append((
+            """MATCH (x:VexDecision {id: $id}), (:Project {id: $pid})-[:HAS_FILE]->(f:SourceFile {path: $path})
+            CREATE (x)-[:EVIDENCE {line: $line}]->(f)""",
+            {"id": did, "pid": pid, "path": ev["path"], "line": int(ev.get("line") or 0)},
+        ))
+    return stmts
+
+
+def _validate(d: dict) -> None:
+    if d["status"] not in STATUSES:
+        raise ValueError(f"status must be one of {', '.join(STATUSES)}")
+    if d["status"] == "not_affected" and d.get("justification") not in JUSTIFICATIONS:
+        raise ValueError(f"not_affected needs a justification: one of {', '.join(JUSTIFICATIONS)}")
+    if d["status"] == "affected" and not d.get("action_statement"):
+        d["action_statement"] = "Upgrade to a fixed version."
+
+
+def check_evidence(db: Store, pid: str, evidence: list[dict]) -> list[str]:
+    """Receipts check: every cited file must exist in the project and the cited
+    line must be inside it. Returns the problems found."""
+    problems = []
+    for ev in evidence or []:
+        rows = db.run(
+            "MATCH (:Project {id: $pid})-[:HAS_FILE]->(f:SourceFile {path: $path}) RETURN f.loc AS loc",
+            {"pid": pid, "path": ev.get("path")},
+        )
+        if not rows:
+            problems.append(f"{ev.get('path')} is not a source file of {pid}")
+        elif ev.get("line") and not 0 < int(ev["line"]) <= rows[0]["loc"]:
+            problems.append(f"{ev['path']} has {rows[0]['loc']} lines, not {ev['line']}")
+    return problems
+
+
+def record(db: Store, pid: str, vid: str, decision: dict) -> dict:
+    """Record one decision in a single Relate transaction (decision, its links and
+    its evidence edges land together or not at all). Evidence that does not check
+    out downgrades the decision to under_investigation: it fails closed."""
+    _validate(decision)
+    problems = check_evidence(db, pid, decision.get("evidence") or [])
+    if problems:
+        decision = {**decision, "status": "under_investigation", "justification": None,
+                    "impact_statement": f"{decision.get('impact_statement', '')} [Downgraded: evidence did not check out: {'; '.join(problems)}]".strip(),
+                    "evidence": [e for e in decision.get("evidence") or [] if not any(e.get('path', '') in p for p in problems)]}
+    release = decision.get("release")
+    if not release:
+        rows = db.run(
+            """MATCH (:Project {id: $pid})-[:INCLUDES]->(r:Release)<-[:AFFECTS]-(:Vuln {id: $vid})
+            RETURN r.key AS k ORDER BY k LIMIT 1""",
+            {"pid": pid, "vid": vid},
+        )
+        if not rows:
+            raise KeyError(f"{vid} does not affect any release installed in {pid}")
+        release = rows[0]["k"]
+    db.transaction(_decision_stmt(pid, vid, release, decision))
+    return {"project": pid, "vuln": vid, "release": release, **{k: v for k, v in decision.items() if k != "evidence"},
+            "evidence": decision.get("evidence") or [], "evidence_problems": problems}
+
+
+# --- reading ------------------------------------------------------------------
+
+def decisions(db: Store, pid: str, vid: str | None = None) -> list[dict]:
+    rows = db.run(
+        """MATCH (x:VexDecision)-[:FOR]->(p:Project {id: $pid}), (x)-[:ASSESSES]->(v:Vuln)
+        WHERE $vid IS NULL OR v.id = $vid
+        OPTIONAL MATCH (x)-[:FOR_VERSION]->(r:Release)
+        OPTIONAL MATCH (x)-[e:EVIDENCE]->(f:SourceFile)
+        WITH x, v, r, p, collect(CASE WHEN f IS NULL THEN NULL ELSE {path: f.path, line: e.line} END) AS evidence
+        RETURN x.id AS id, v.id AS vuln, x.status AS status, x.justification AS justification,
+               x.impact_statement AS impact_statement, x.action_statement AS action_statement,
+               x.tier AS tier, x.confidence AS confidence, x.author AS author, x.model AS model,
+               x.prompt_hash AS prompt_hash, x.created_at AS created_at, r.key AS release,
+               r IS NOT NULL AND NOT (p)-[:INCLUDES]->(r) AS stale, evidence
+        ORDER BY created_at DESC""",
+        {"pid": pid, "vid": vid},
+    )
+    return rows
+
+
+def current(db: Store, pid: str) -> dict[str, dict]:
+    """The newest decision per vulnerability that is not stale."""
+    out: dict[str, dict] = {}
+    for d in decisions(db, pid):
+        if not d["stale"] and d["vuln"] not in out:
+            out[d["vuln"]] = d
+    return out
+
+
+def stale(db: Store, pid: str) -> list[dict]:
+    """Decisions made about a version the project no longer installs. If no
+    newer decision exists for that vuln, the advisory needs a fresh look."""
+    live = current(db, pid)
+    return [d for d in decisions(db, pid) if d["stale"] and d["vuln"] not in live]
+
+
+# --- the funnel ---------------------------------------------------------------
+
+def _vuln_rows(db: Store, pid: str) -> list[dict]:
+    return db.run(
+        """MATCH (:Project {id: $pid})-[i:INCLUDES]->(r:Release)<-[:AFFECTS]-(v:Vuln)
+        RETURN v.id AS id, v.severity AS severity, v.summary AS summary, coalesce(v.details, '') AS details,
+               r.key AS release, r.name AS package, i.dev AS dev""",
+        {"pid": pid},
+    )
+
+
+def run_rules(db: Store, pid: str) -> dict:
+    """Tiers 1 and 2. Only vulns without a current decision are touched, so
+    human and agent decisions are never overwritten."""
+    have = current(db, pid)
+    reach = reachability(db, pid)
+    has_code = db.run("MATCH (:Project {id: $pid})-[:HAS_FILE]->(f) RETURN count(f) AS n", {"pid": pid})[0]["n"] > 0
+    texts = db.run("MATCH (:Project {id: $pid})-[:HAS_FILE]->(f:SourceFile) RETURN f.text AS t", {"pid": pid})
+    corpus = "\n".join(t["t"] or "" for t in texts)
+
+    by_vuln: dict[str, list[dict]] = {}
+    for row in _vuln_rows(db, pid):
+        by_vuln.setdefault(row["id"], []).append(row)
+
+    stmts: list[tuple[str, dict]] = []
+    counts = {"tier1": 0, "tier2": 0, "skipped_existing": 0, "left_for_agent": 0}
+    at = _now()
+    for vid, rows in by_vuln.items():
+        if vid in have:
+            counts["skipped_existing"] += 1
+            continue
+        r = rows[0]
+        info = reach.get(vid, {"level": "unreferenced", "symbol_hits": []})
+        d = None
+        if all(x["dev"] for x in rows):
+            d = {"status": "not_affected", "justification": "vulnerable_code_not_in_execute_path", "tier": 1,
+                 "confidence": "high",
+                 "impact_statement": f"{r['package']} is installed only as a development dependency, so it does not ship with the application."}
+        elif has_code and info["level"] == "unreferenced":
+            d = {"status": "not_affected", "justification": "vulnerable_code_not_in_execute_path", "tier": 1,
+                 "confidence": "medium",
+                 "impact_statement": f"No application source file imports {r['package']} or any package on the dependency chains that install it (static import scan); it arrives only through tooling."}
+        elif has_code and info["level"] == "test-only":
+            d = {"status": "not_affected", "justification": "vulnerable_code_not_in_execute_path", "tier": 1,
+                 "confidence": "medium",
+                 "impact_statement": f"{r['package']} and the packages that pull it in are imported only from test files."}
+        elif has_code and info["level"] == "used" and not info.get("via"):
+            names = sorted(n for n in _advisory_identifiers(f"{r['summary']} {r['details']}")
+                           if n.lower() != r["package"].lower() and len(n) > 3)
+            if names and not any(re.search(rf"\b{re.escape(n)}\b", corpus) for n in names):
+                d = {"status": "not_affected", "justification": "vulnerable_code_not_present", "tier": 2,
+                     "confidence": "medium",
+                     "impact_statement": f"The advisory names {', '.join(names[:6])}; none of these appear anywhere in the application source, and no other imported package depends on {r['package']}."}
+        if d is None:
+            counts["left_for_agent"] += 1
+            continue
+        counts[f"tier{d['tier']}"] += 1
+        d.update(author=RULES_AUTHOR, created_at=at)
+        stmts += _decision_stmt(pid, vid, r["release"], d)
+    for i in range(0, len(stmts), 400):
+        db.transaction(stmts[i:i + 400])
+    return counts
+
+
+def funnel(db: Store, pid: str) -> dict:
+    vulns = {r["id"]: r for r in _vuln_rows(db, pid)}
+    cur = current(db, pid)
+    out = {"advisories": len(vulns), "tier1": 0, "tier2": 0, "agent": 0, "human": 0,
+           "affected": 0, "not_affected": 0, "under_investigation": 0, "open": 0, "stale": len(stale(db, pid))}
+    open_severe = 0
+    for vid, v in vulns.items():
+        d = cur.get(vid)
+        if not d:
+            out["open"] += 1
+            open_severe += SEV_RANK.get(v["severity"] or "unknown", 0) >= 3
+            continue
+        tier = d["tier"]
+        key = {"1": "tier1", "2": "tier2", "3": "agent"}.get(tier, "human")
+        out[key] += 1
+        out[d["status"]] = out.get(d["status"], 0) + 1
+    out["open_severe"] = open_severe
+    return out
+
+
+def prior_decisions(db: Store, vid: str, k: int = 5) -> list[dict]:
+    """Decisions already made on similar advisories (vector search, same CWE first),
+    for the agent to re-verify rather than reason from scratch."""
+    src = db.run(
+        """MATCH (v:Vuln {id: $vid}) OPTIONAL MATCH (v)-[:CLASSIFIED_AS]->(w)
+        RETURN v.summary + ' ' + coalesce(v.details, '') AS t, collect(w.id) AS cwes""",
+        {"vid": vid},
+    )
+    if not src:
+        raise KeyError(vid)
+    rows = db.run(
+        """MATCH (v:Vuln)
+        SEARCH v IN (VECTOR INDEX vuln_embedding FOR $q LIMIT 60) SCORE AS score
+        MATCH (x:VexDecision)-[:ASSESSES]->(v) WHERE v.id <> $vid AND x.tier IN ['3', 'human']
+        MATCH (x)-[:FOR]->(p:Project)
+        OPTIONAL MATCH (v)-[:CLASSIFIED_AS]->(w:Weakness)
+        WITH v, x, p, score, collect(w.id) AS cwes
+        RETURN v.id AS vuln, v.summary AS summary, p.id AS project, x.status AS status,
+               x.justification AS justification, x.impact_statement AS reason, x.author AS author,
+               cwes, score, any(c IN cwes WHERE c IN $cwes) AS same_cwe
+        ORDER BY same_cwe DESC, score DESC LIMIT $k""",
+        {"q": embed(src[0]["t"]), "vid": vid, "cwes": src[0]["cwes"], "k": k},
+    )
+    return rows
+
+
+# --- remediation ----------------------------------------------------------------
+
+def _fix_version(affected_range: str, fixed_in: list[str]) -> str | None:
+    if fixed_in:
+        return sorted(fixed_in, key=_vkey)[0]
+    m = re.search(r"<\s*=?\s*([0-9][\w.\-]*)\s*$", affected_range or "")
+    if m and "<=" not in affected_range[-len(m.group(0)) - 1:]:
+        return m.group(1)
+    return None
+
+
+def _vkey(v: str):
+    return [int(p) if p.isdigit() else 0 for p in re.split(r"[.\-]", v)[:4]]
+
+
+def upgrade_plan(db: Store, pid: str, include_not_affected: bool = False) -> list[dict]:
+    """The minimum version bumps that clear every advisory still in play (open or
+    affected). Decided not_affected advisories are left out unless asked."""
+    cur = current(db, pid)
+    rows = db.run(
+        f"""MATCH (proj:Project {{id: $pid}})-[:INCLUDES]->(r:Release)<-[:AFFECTS]-(v:Vuln)
+        OPTIONAL MATCH (r)<-[:DEPENDS_ON*0..{MAX_DEPTH} {{project: $pid}}]-(root:Release)<-[:DEPENDS_ON {{project: $pid}}]-(proj)
+        RETURN v.id AS vid, v.severity AS severity, v.affected_range AS range, v.fixed_in AS fixed_in,
+               r.name AS package, r.version AS version, collect(DISTINCT root.name) AS roots,
+               exists {{ (proj)-[:DEPENDS_ON]->(r) }} AS direct""",
+        {"pid": pid},
+    )
+    plan: dict[str, dict] = {}
+    for row in rows:
+        d = cur.get(row["vid"])
+        if d and d["status"] == "not_affected" and not include_not_affected:
+            continue
+        fix = _fix_version(row["range"], row["fixed_in"] or [])
+        item = plan.setdefault(f"{row['package']}@{row['version']}", {
+            "package": row["package"], "installed": row["version"], "direct": row["direct"],
+            "min_safe_version": None, "clears": [], "severe": 0, "unknown_fix": [], "via": set()})
+        item["via"].update(row["roots"])
+        if fix and (item["min_safe_version"] is None or _vkey(fix) > _vkey(item["min_safe_version"])):
+            item["min_safe_version"] = fix
+        (item["clears"] if fix else item["unknown_fix"]).append(row["vid"])
+        item["severe"] += SEV_RANK.get(row["severity"] or "unknown", 0) >= 3
+    out = []
+    for item in plan.values():
+        item["clears"] = sorted(set(item["clears"]))
+        item["unknown_fix"] = sorted(set(item["unknown_fix"]) - set(item["clears"]))
+        via = sorted(item.pop("via") - {item["package"]})
+        if item["direct"]:
+            item["action"] = f"Bump {item['package']} to >= {item['min_safe_version']}" if item["min_safe_version"] else f"Replace or patch {item['package']} (no fixed release named)"
+        else:
+            target = f">= {item['min_safe_version']}" if item["min_safe_version"] else "a fixed release"
+            item["action"] = f"Pull {item['package']} {target} by upgrading {', '.join(via[:3]) or 'its parent'}, or pin it with an override"
+        item["via"] = via[:6]
+        out.append(item)
+    return sorted(out, key=lambda x: (-x["severe"], -len(x["clears"])))
+
+
+# --- OpenVEX export -------------------------------------------------------------
+
+def _purl(eco: str, name: str, version: str) -> str:
+    return f"pkg:{eco}/{name.replace('@', '%40')}@{version}"
+
+
+def openvex(db: Store, pid: str) -> dict:
+    proj = db.run("MATCH (p:Project {id: $pid}) RETURN p.name AS name, p.source AS source, p.ecosystem AS eco", {"pid": pid})
+    if not proj:
+        raise KeyError(pid)
+    p = proj[0]
+    product = p["source"] if str(p["source"]).startswith("http") else f"pkg:generic/{pid}"
+    rel = {r["key"]: r for r in db.run(
+        "MATCH (:Project {id: $pid})-[:INCLUDES]->(r:Release) RETURN r.key AS key, r.ecosystem AS eco, r.name AS name, r.version AS version",
+        {"pid": pid})}
+    aliases = {r["id"]: r["aliases"] or [] for r in db.run("MATCH (v:Vuln) RETURN v.id AS id, v.aliases AS aliases")}
+    statements = []
+    for vid, d in sorted(current(db, pid).items()):
+        r = rel.get(d["release"]) if d["release"] else None
+        st = {
+            "vulnerability": {"name": vid, "aliases": aliases.get(vid, [])},
+            "products": [{"@id": product, **({"subcomponents": [{"@id": _purl(r["eco"], r["name"], r["version"])}]} if r else {})}],
+            "status": d["status"],
+            "timestamp": d["created_at"],
+        }
+        if d["status"] == "not_affected":
+            st["justification"] = d["justification"]
+            st["impact_statement"] = d["impact_statement"]
+        if d["status"] == "affected":
+            st["action_statement"] = d["action_statement"] or "Upgrade to a fixed version."
+        if d["status"] == "under_investigation" and d["impact_statement"]:
+            st["status_notes"] = d["impact_statement"]
+        statements.append(st)
+    body = json.dumps(statements, sort_keys=True)
+    return {
+        "@context": "https://openvex.dev/ns/v0.2.0",
+        "@id": f"https://faultline.local/vex/{pid}/{hashlib.sha256(body.encode()).hexdigest()[:16]}",
+        "author": "Faultline (rules, agent and human decisions)",
+        "timestamp": _now(),
+        "version": 1,
+        "statements": statements,
+    }
+
+
+# --- agent runs (for replay without a key) --------------------------------------
+
+def save_run(db: Store, pid: str | None, kind: str, question: str, result: dict) -> None:
+    db.transaction([(
+        """CREATE (a:AgentRun {id: $id, kind: $kind, question: $q, answer: $a, trace: $t, model: $m, at: $at})
+        WITH a OPTIONAL MATCH (p:Project {id: $pid})
+        FOREACH (_ IN CASE WHEN p IS NULL THEN [] ELSE [1] END | CREATE (a)-[:ABOUT]->(p))""",
+        {"id": str(uuid.uuid4()), "kind": kind, "q": question, "a": result.get("answer", ""),
+         "t": json.dumps(result.get("trace", [])), "m": result.get("model"), "at": _now(), "pid": pid},
+    )])
+
+
+def last_run(db: Store, pid: str | None, kind: str, question: str | None = None) -> dict | None:
+    rows = db.run(
+        """MATCH (a:AgentRun {kind: $kind}) OPTIONAL MATCH (a)-[:ABOUT]->(p:Project)
+        WITH a, p WHERE ($pid IS NULL OR p.id = $pid) AND ($q IS NULL OR a.question = $q)
+        RETURN a.question AS question, a.answer AS answer, a.trace AS trace, a.model AS model, a.at AS at
+        ORDER BY at DESC LIMIT 1""",
+        {"kind": kind, "pid": pid, "q": question},
+    )
+    if not rows:
+        return None
+    r = rows[0]
+    return {**r, "trace": json.loads(r["trace"] or "[]"), "replay": True}
+
+
+# --- what-if ---------------------------------------------------------------------
+
+def _still_affected(eco: str, version: str, affected_range: str, fixed_in: list[str]) -> bool:
+    if eco == "npm":
+        import nodesemver
+
+        rng = affected_range.split(" ", 1)[1] if " " in affected_range else affected_range
+        try:
+            return bool(nodesemver.satisfies(version, rng, loose=True))
+        except Exception:
+            return True
+    if fixed_in:
+        return all(_vkey(version) < _vkey(f) for f in fixed_in)
+    return True
+
+
+def simulate_upgrade(db: Store, pid: str, package: str, version: str) -> dict:
+    """Pretend the project installs `package@version` instead of what it has now.
+    The change is made inside a Relate transaction, measured, and rolled back."""
+    cur = db.run(
+        """MATCH (:Project {id: $pid})-[:INCLUDES]->(r:Release) WHERE toLower(r.name) = toLower($name)
+        RETURN r.key AS key, r.ecosystem AS eco, r.name AS name, r.version AS version""",
+        {"pid": pid, "name": package},
+    )
+    if not cur:
+        raise KeyError(f"{package} is not installed in {pid}")
+    old = cur[0]
+    new_key = f"{old['eco']}:{old['name']}@{version}"
+    advisories = db.run(
+        "MATCH (v:Vuln)-[:AFFECTS]->(:Release {key: $k}) RETURN v.id AS id, v.affected_range AS rng, v.fixed_in AS fixed, v.severity AS sev",
+        {"k": old["key"]},
+    )
+    still = [a["id"] for a in advisories if _still_affected(old["eco"], version, a["rng"] or "", a["fixed"] or [])]
+    cleared = sorted({a["id"] for a in advisories} - set(still))
+    writes = [
+        ("""MATCH (p:Project {id: $pid})-[i:INCLUDES]->(r:Release {key: $old})
+         MERGE (n:Release {key: $new}) SET n.name = r.name, n.version = $ver, n.ecosystem = r.ecosystem
+         CREATE (p)-[:INCLUDES {dev: i.dev, inferred: false}]->(n)
+         DELETE i""", {"pid": pid, "old": old["key"], "new": new_key, "ver": version}),
+        ("""UNWIND $ids AS vid MATCH (v:Vuln {id: vid}), (n:Release {key: $new}) MERGE (v)-[:AFFECTS]->(n)""",
+         {"ids": still, "new": new_key}),
+    ]
+    reads = [
+        ("""MATCH (x:VexDecision)-[:FOR]->(p:Project {id: $pid}), (x)-[:FOR_VERSION]->(r:Release {key: $old}), (x)-[:ASSESSES]->(v:Vuln)
+         WHERE NOT (p)-[:INCLUDES]->(r)
+         RETURN v.id AS vuln, x.status AS status, x.author AS author""", {"pid": pid, "old": old["key"]}),
+        ("""MATCH (p:Project {id: $pid})-[:INCLUDES]->(:Release)<-[:AFFECTS]-(v:Vuln) RETURN count(DISTINCT v) AS n""", {"pid": pid}),
+    ]
+    stale_after, remaining = db.simulate(writes, reads)
+    before = db.run("MATCH (:Project {id: $pid})-[:INCLUDES]->(:Release)<-[:AFFECTS]-(v:Vuln) RETURN count(DISTINCT v) AS n", {"pid": pid})[0]["n"]
+    return {"package": old["name"], "from": old["version"], "to": version, "cleared": cleared, "still_affecting": still,
+            "vulns_before": before, "vulns_after": remaining[0]["n"],
+            "decisions_that_go_stale": stale_after, "rolled_back": True}

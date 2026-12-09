@@ -1,0 +1,378 @@
+{
+  "format_version": 9,
+  "next_node_id": 5769,
+  "next_rel_id": 14844,
+  "checkpoint_lsn": 17,
+  "commit_ts": 17,
+  "node_parts": [
+    {
+      "path": "nodes/0-262144-008923b2a88b31f4cd780ef64a571d56.parquet",
+      "id_lo": 0,
+      "id_hi": 262144,
+      "rows": 5769,
+      "bytes": 1029868
+    }
+  ],
+  "rel_parts": [
+    {
+      "path": "relationships/0-262144-502022e24a5d75262c7612ca11729950.parquet",
+      "id_lo": 0,
+      "id_hi": 262144,
+      "rows": 14844,
+      "bytes": 217404
+    }
+  ],
+  "bytes_per_node": 178.51759403709482,
+  "bytes_per_rel": 14.64591754244139,
+  "codec": "parquet",
+  "indexes": [
+    {
+      "name": "maintainer_name",
+      "label": "Maintainer",
+      "property": "name#RANGE#maintainer_name"
+    },
+    {
+      "name": "package_key",
+      "label": "Package",
+      "property": "key#RANGE#package_key"
+    },
+    {
+      "name": "project_id",
+      "label": "Project",
+      "property": "id#RANGE#project_id"
+    },
+    {
+      "name": "release_key",
+      "label": "Release",
+      "property": "key#RANGE#release_key"
+    },
+    {
+      "name": "release_name",
+      "label": "Release",
+      "property": "name"
+    },
+    {
+      "name": "release_text",
+      "label": "Release",
+      "property": "name#FULLTEXT#release_text"
+    },
+    {
+      "name": "source_key",
+      "label": "SourceFile",
+      "property": "key#RANGE#source_key"
+    },
+    {
+      "name": "vuln_embedding",
+      "label": "Vuln",
+      "property": "embedding#VECTOR#vuln_embedding"
+    },
+    {
+      "name": "vuln_id",
+      "label": "Vuln",
+      "property": "id#RANGE#vuln_id"
+    },
+    {
+      "name": "vuln_text",
+      "label": "Vuln",
+      "property": "summary,details#FULLTEXT#vuln_text"
+    },
+    {
+      "name": "weakness_id",
+      "label": "Weakness",
+      "property": "id#RANGE#weakness_id"
+    }
+  ],
+  "constraints": [
+    {
+      "name": "maintainer_name",
+      "relationship": false,
+      "label": "Maintainer",
+      "properties": [
+        "name"
+      ],
+      "kind": "unique",
+      "property_type": null
+    },
+    {
+      "name": "package_key",
+      "relationship": false,
+      "label": "Package",
+      "properties": [
+        "key"
+      ],
+      "kind": "unique",
+      "property_type": null
+    },
+    {
+      "name": "project_id",
+      "relationship": false,
+      "label": "Project",
+      "properties": [
+        "id"
+      ],
+      "kind": "unique",
+      "property_type": null
+    },
+    {
+      "name": "release_key",
+      "relationship": false,
+      "label": "Release",
+      "properties": [
+        "key"
+      ],
+      "kind": "unique",
+      "property_type": null
+    },
+    {
+      "name": "source_key",
+      "relationship": false,
+      "label": "SourceFile",
+      "properties": [
+        "key"
+      ],
+      "kind": "unique",
+      "property_type": null
+    },
+    {
+      "name": "vuln_id",
+      "relationship": false,
+      "label": "Vuln",
+      "properties": [
+        "id"
+      ],
+      "kind": "unique",
+      "property_type": null
+    },
+    {
+      "name": "weakness_id",
+      "relationship": false,
+      "label": "Weakness",
+      "properties": [
+        "id"
+      ],
+      "kind": "unique",
+      "property_type": null
+    }
+  ],
+  "theater": {
+    "databases": {
+      "neo4j": [
+        25,
+        false
+      ],
+      "system": [
+        25,
+        false
+      ],
+      "system_ontologies": [
+        25,
+        false
+      ]
+    },
+    "index_details": {
+      "maintainer_name": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "Maintainer"
+        ],
+        "properties": [
+          "name"
+        ],
+        "with_properties": []
+      },
+      "package_key": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "Package"
+        ],
+        "properties": [
+          "key"
+        ],
+        "with_properties": []
+      },
+      "project_id": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "Project"
+        ],
+        "properties": [
+          "id"
+        ],
+        "with_properties": []
+      },
+      "release_key": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "Release"
+        ],
+        "properties": [
+          "key"
+        ],
+        "with_properties": []
+      },
+      "release_name": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "Release"
+        ],
+        "properties": [
+          "name"
+        ],
+        "with_properties": []
+      },
+      "release_text": {
+        "kind": "Fulltext",
+        "relationship": false,
+        "labels": [
+          "Release"
+        ],
+        "properties": [
+          "name"
+        ],
+        "with_properties": []
+      },
+      "source_key": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "SourceFile"
+        ],
+        "properties": [
+          "key"
+        ],
+        "with_properties": []
+      },
+      "vuln_embedding": {
+        "kind": "Vector",
+        "relationship": false,
+        "labels": [
+          "Vuln"
+        ],
+        "properties": [
+          "embedding"
+        ],
+        "with_properties": []
+      },
+      "vuln_id": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "Vuln"
+        ],
+        "properties": [
+          "id"
+        ],
+        "with_properties": []
+      },
+      "vuln_text": {
+        "kind": "Fulltext",
+        "relationship": false,
+        "labels": [
+          "Vuln"
+        ],
+        "properties": [
+          "summary",
+          "details"
+        ],
+        "with_properties": []
+      },
+      "weakness_id": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "Weakness"
+        ],
+        "properties": [
+          "id"
+        ],
+        "with_properties": []
+      }
+    },
+    "index_options": {
+      "maintainer_name": {},
+      "package_key": {},
+      "project_id": {},
+      "release_key": {},
+      "release_name": {},
+      "release_text": {
+        "indexConfig": {
+          "t": "map",
+          "v": {
+            "fulltext.analyzer": {
+              "t": "string",
+              "v": "standard-no-stop-words"
+            },
+            "fulltext.eventually_consistent": {
+              "t": "bool",
+              "v": false
+            }
+          }
+        }
+      },
+      "source_key": {},
+      "vuln_embedding": {
+        "indexConfig": {
+          "t": "map",
+          "v": {
+            "vector.default_search_expansion_factor": {
+              "t": "float",
+              "v": 3.0
+            },
+            "vector.dimensions": {
+              "t": "int",
+              "v": 256
+            },
+            "vector.hnsw.ef_construction": {
+              "t": "int",
+              "v": 100
+            },
+            "vector.hnsw.m": {
+              "t": "int",
+              "v": 16
+            },
+            "vector.quantization.type": {
+              "t": "string",
+              "v": "BINARY"
+            },
+            "vector.similarity_function": {
+              "t": "string",
+              "v": "COSINE"
+            }
+          }
+        }
+      },
+      "vuln_id": {},
+      "vuln_text": {
+        "indexConfig": {
+          "t": "map",
+          "v": {
+            "fulltext.analyzer": {
+              "t": "string",
+              "v": "standard-no-stop-words"
+            },
+            "fulltext.eventually_consistent": {
+              "t": "bool",
+              "v": false
+            }
+          }
+        }
+      },
+      "weakness_id": {}
+    },
+    "graph_types": {},
+    "current_graph_type": {
+      "node_types": [],
+      "edge_types": [],
+      "constraints": [],
+      "drop_constraint_names": []
+    },
+    "derived_constraints": {}
+  },
+  "query_engine": "in-memory",
+  "write_engine": "local"
+}

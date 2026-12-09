@@ -1,0 +1,50 @@
+"""Runs against the committed Relate store in data/graph (read-only)."""
+
+import pytest
+
+from faultline import queries as Q, vex
+from faultline.store import DEFAULT_STORE, Store
+
+
+@pytest.fixture(scope="module")
+def db():
+    s = Store(DEFAULT_STORE, read_only=True)
+    yield s
+    s.close()
+
+
+def test_three_demo_projects(db):
+    ids = {p["id"] for p in Q.projects(db)}
+    assert {"owasp-nodegoat", "owasp-juice-shop", "owasp-pygoat"} <= ids
+
+
+def test_funnel_adds_up(db):
+    for pid in ("owasp-nodegoat", "owasp-juice-shop", "owasp-pygoat"):
+        f = vex.funnel(db, pid)
+        decided = f["tier1"] + f["tier2"] + f["agent"] + f["human"]
+        assert decided + f["open"] == f["advisories"]
+        assert f["affected"] + f["not_affected"] + f["under_investigation"] == decided
+
+
+def test_writes_are_refused(db):
+    with pytest.raises(PermissionError):
+        Q.read_cypher(db, "MATCH (n) DETACH DELETE n")
+
+
+def test_chain_starts_at_project_and_ends_at_vulnerable_release(db):
+    v = next(r for r in Q.vulns(db, "owasp-pygoat") if r["package"] == "pyyaml")
+    d = Q.vuln_paths(db, "owasp-pygoat", v["id"])
+    assert d["chains"] and d["chains"][0][0] == "owasp-pygoat"
+    assert d["chains"][0][-1] == v["release"]
+
+
+def test_pyyaml_load_is_found_in_pygoat_source(db):
+    hits = Q.find_usages(db, "owasp-pygoat", "yaml.load")
+    assert any(h["hits"] for h in hits)
+
+
+def test_rules_never_mark_imported_packages_unreachable(db):
+    reach = Q.reachability(db, "owasp-juice-shop")
+    for vid, d in vex.current(db, "owasp-juice-shop").items():
+        if d["tier"] == "1" and "development dependency" not in (d["impact_statement"] or ""):
+            assert reach[vid]["level"] in ("unreferenced", "test-only"), vid

@@ -1,0 +1,119 @@
+"""Command line: python -m faultline <command>."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+DEMO = [
+    ("https://github.com/OWASP/NodeGoat", "OWASP NodeGoat"),
+    ("https://github.com/juice-shop/juice-shop", "OWASP Juice Shop"),
+    ("https://github.com/adeyosemanputra/pygoat", "OWASP PyGoat"),
+]
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="faultline", description="Which vulnerable dependencies does your code actually reach?")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("serve", help="run the web app on http://127.0.0.1:8000")
+    sub.add_parser("mcp", help="run the MCP server over stdio")
+    s = sub.add_parser("scan", help="scan a repo URL, a local folder, or a lockfile")
+    s.add_argument("target")
+    s.add_argument("--name")
+    s.add_argument("--no-maintainers", action="store_true")
+    sub.add_parser("seed", help="scan the three OWASP demo projects")
+    for name, hlp in [("rules", "run triage tiers 1 and 2"), ("funnel", "show the triage funnel"),
+                      ("plan", "safe upgrade plan"), ("openvex", "print OpenVEX JSON")]:
+        sub.add_parser(name, help=hlp).add_argument("project")
+    t = sub.add_parser("triage", help="run the Claude agent (tier 3) on open advisories")
+    t.add_argument("project")
+    t.add_argument("-n", type=int, default=8)
+    a = sub.add_parser("ask", help="ask the agent a question")
+    a.add_argument("project")
+    a.add_argument("question")
+    c = sub.add_parser("check", help="CI gate: exit 1 if any advisory is affected (or open, with --fail-on open)")
+    c.add_argument("project")
+    c.add_argument("--fail-on", choices=["affected", "open"], default="affected")
+    m = sub.add_parser("simulate", help="what if the project installed package@version (rolled back)")
+    m.add_argument("project")
+    m.add_argument("package")
+    m.add_argument("version")
+    e = sub.add_parser("export-static", help="write the UI and data to a folder for GitHub Pages")
+    e.add_argument("out", nargs="?", default="docs")
+    args = ap.parse_args(argv)
+
+    if args.cmd == "serve":
+        from .server import main as serve
+
+        serve()
+        return 0
+    if args.cmd == "mcp":
+        from .mcp_server import main as mcp
+
+        mcp()
+        return 0
+
+    from . import agent, scan, vex
+    from .store import Store
+
+    db = Store()
+    out = lambda x: print(json.dumps(x, indent=2, default=str))  # noqa: E731
+
+    if args.cmd == "scan":
+        target = args.target
+        if target.startswith(("http://", "https://")):
+            r = scan.scan_url(db, target, args.name, maintainers=not args.no_maintainers)
+        elif Path(target).is_dir():
+            r = scan.scan_folder(db, target, args.name, maintainers=not args.no_maintainers)
+        else:
+            text = Path(target).read_text()
+            r = scan.scan_text(db, text, target, args.name or Path(target).stem, f"file:{target}",
+                               maintainers=not args.no_maintainers)
+        r["rules"] = vex.run_rules(db, r["project"])
+        out(r)
+    elif args.cmd == "seed":
+        for url, name in DEMO:
+            r = scan.scan_url(db, url, name)
+            r["rules"] = vex.run_rules(db, r["project"])
+            out(r)
+    elif args.cmd == "rules":
+        out(vex.run_rules(db, args.project))
+    elif args.cmd == "funnel":
+        out(vex.funnel(db, args.project))
+    elif args.cmd == "plan":
+        out(vex.upgrade_plan(db, args.project))
+    elif args.cmd == "openvex":
+        out(vex.openvex(db, args.project))
+    elif args.cmd == "simulate":
+        out(vex.simulate_upgrade(db, args.project, args.package, args.version))
+    elif args.cmd in ("triage", "ask"):
+        if not agent.available():
+            print("Set ANTHROPIC_API_KEY (or run `ant auth login`) to use the agent.", file=sys.stderr)
+            return 2
+        if args.cmd == "triage":
+            r = agent.triage_project(db, args.project, args.n)
+            vex.save_run(db, args.project, "triage", f"Auto-triage {args.project}", r)
+        else:
+            r = agent.ask(db, args.question, project=args.project)
+            vex.save_run(db, args.project, "ask", args.question, r)
+        for step in r["trace"]:
+            print(f"  -> {step['tool']}({json.dumps(step['input'])[:120]})", file=sys.stderr)
+        print(r["answer"])
+    elif args.cmd == "check":
+        f = vex.funnel(db, args.project)
+        bad = f["affected"] + (f["open"] + f["under_investigation"] if args.fail_on == "open" else 0)
+        print(f"{args.project}: {f['affected']} affected, {f['open']} open, {f['under_investigation']} under investigation, "
+              f"{f['not_affected']} not affected ({f['stale']} stale decisions)")
+        return 1 if bad else 0
+    elif args.cmd == "export-static":
+        from .static_export import export
+
+        out(export(db, args.out))
+    db.close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

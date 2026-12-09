@@ -39,3 +39,13 @@ Thumbs.db
 # Scratch
 tmp/
 *.log
+
+# Faultline: clones and HTTP cache are rebuilt on demand; the store (data/graph) is committed.
+data/repos/
+data/cache/
+data/graph/**/.relate.lock
+data/graph/**/.relate.writer
+data/graph/.relate.lock
+data/graph/.relate.writer
+!data/graph/wal/
+!data/graph/wal/*.log
