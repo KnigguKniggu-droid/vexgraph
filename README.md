@@ -1,19 +1,36 @@
 # Vexgraph
 
-**Your scanner says 543 vulnerabilities. Vexgraph shows which ones your code can actually reach, settles the rest with evidence, and exports the result as OpenVEX.**
+**Your scanner says 543 vulnerabilities. Vexgraph shows which ones your code can actually reach, settles the noise with evidence, and exports the result as OpenVEX.** On the three demo apps its rules close 257 of the 543 without a single wrong "safe" call on our hand-labelled benchmark, and everything they can't prove stays open.
 
 Vexgraph puts your app's source files, its full dependency tree and every matching security advisory into one [Relate](https://relatedb.ai) graph. Deterministic rules and a Claude agent then walk that graph and record a decision for each advisory. Each decision is linked to the version it judged and to the file and line it rests on.
 
 > **Judges start here**
+> 0. No install: the read-only snapshot at **https://kniggukniggu-droid.github.io/vexgraph/** runs the same UI from exported JSON.
 > 1. `pip install -e .` (Python 3.10+, `git` on your PATH)
 > 2. `vexgraph serve` and open http://127.0.0.1:8000. The committed store already holds three scanned OWASP projects.
 > 3. Click any advisory in the **Inbox**: you'll see the chain that brings it in, the line of your code that imports it, and the recorded decision.
 > 4. Open the **Cypher** tab. Every view is a query you can run yourself; writes are refused.
-> 5. Optional: `export ANTHROPIC_API_KEY=...` and press **Run the triage agent**. Without a key, it replays the recorded run.
+> 5. Optional: `export ANTHROPIC_API_KEY=...` and press **Run the triage agent**. Without a key, it replays the last recorded run, if the store holds one.
+> 6. `python bench/run.py` prints the benchmark table below from the committed store.
+
+## Does it work? A benchmark
+
+We hand-labelled 30 advisories across the three apps by reading their source ([`bench/labels.json`](bench/labels.json), each with the file:line it rests on). 10 are really exploitable, 10 are imported but the vulnerable function is never used, and 10 are unreachable. "Silently wrong not_affected" is the failure that matters: an advisory marked safe that isn't, which nobody looks at again.
+
+| Strategy | Silently wrong not_affected | Affected kept open | Noise cleared | Precision of clears |
+|---|---|---|---|---|
+| version match (Dependabot-style) | 0 | 10/10 | 0/20 | n/a (clears nothing) |
+| direct-import check only | 1 | 9/10 | 10/20 | 0.91 |
+| Vexgraph rules (tiers 1-2) | 0 | 10/10 | 10/20 | 1.0 |
+| Claude agent (tier 3) | pending | pending | pending | pending |
+
+- The direct-import shortcut clears django-allauth because PyGoat never `import`s it. Django loads it by name from `INSTALLED_APPS`, so its login views are live. Vexgraph counts packages named in strings (for direct dependencies) as used, so the advisory stays open.
+- The rules only clear what they can prove from the graph: dev-only, build tooling, no code path. The 10 "imported but safe" cases need someone to read the call sites, which is the agent's job (column pending until the recorded run is committed).
+- A test (`tests/test_graph.py::test_benchmark_rules_never_silently_wrong`) keeps this claim true for the committed store.
 
 ## Use case
 
-Dependency scanners match versions against advisories. On the three demo projects that gives 543 advisories, and almost all of them are noise. A package might be installed only for the build. It might sit under a tool nobody imports. Or the advisory might name a function the app never calls. Teams either drown in that noise or mute it blindly.
+Dependency scanners match versions against advisories. On the three demo projects that gives 543 advisories, and a large share of them are noise. A package might be installed only for the build. It might sit under a tool nobody imports. Or the advisory might name a function the app never calls. Teams either drown in that noise or mute it blindly.
 
 The relationships that settle the question are the ones a flat list cannot hold:
 
@@ -66,8 +83,9 @@ Relate features this uses, all in-process from Python (`pip install relate-db`):
 - **Scan** a public repo URL, a local folder, or just a lockfile. Supports `package-lock.json` (v2/v3) and pinned `requirements.txt`. Advisories come from the npm advisory database and from PyPI/OSV.
 - **Map your code.** JS/TS and Python imports, plus the members your code touches on each import.
 - **Triage funnel**, so you can see how each advisory was settled:
-  - *Tier 1, rules:* dev-only packages, and packages that no source file imports, directly or through anything on the chains that install them.
-  - *Tier 2, symbol check:* the advisory names functions, the package is imported directly, and none of those names appear anywhere in the source.
+  - *Tier 1, rules:* dev-only packages; packages used only by tests or build tooling (Gruntfile, `*.config.js`); and packages that no source file imports, directly or through anything on the chains that install them. A direct dependency named in a string (Django `INSTALLED_APPS`, Express `view engine`) counts as imported.
+  - *Tier 2, symbol pre-screen:* the advisory names functions and none of them appear in the source. This is a hint, not a verdict, so the advisory stays open (`under_investigation`, low confidence) for the agent or a person.
+  - Rule decisions are re-checked on every scan. One that no longer holds is retracted and the advisory goes back to the inbox.
   - *Tier 3, Claude agent:* reads the chains, the call sites and similar past decisions, then records `affected`, `not_affected` (with an OpenVEX justification) or `under_investigation`, with file:line evidence.
   - Undecided always counts as open, never as safe. Evidence that does not check out downgrades a decision to `under_investigation`.
 - **Living decisions.** A decision points at the exact version it judged. Bump the version and the decision goes stale by itself. No bookkeeping, it's one pattern match.
@@ -85,8 +103,8 @@ Python 3.10 or newer and `git`. No database server and no signup: Relate runs in
 ### Install
 
 ```bash
-git clone https://github.com/KnigguKniggu-droid/relate-hackathon
-cd relate-hackathon
+git clone https://github.com/KnigguKniggu-droid/vexgraph
+cd vexgraph
 python -m venv .venv && source .venv/bin/activate    # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
 ```
@@ -132,15 +150,15 @@ Then ask your agent, for example, "Can I ignore GHSA-8q59-q68h-6hv4 in owasp-pyg
 
 ## Where the data lives
 
-- **Relate store:** `data/graph/` (directory mode), committed. It holds 3 projects, 2,131 releases, 497 advisories, 388 source files and every decision. Open it read-only from Python with `relate.connect("data/graph", read_only=True)`.
+- **Relate store:** `data/graph/` (directory mode), committed, including its two `.relate.lock` files (Relate needs them to open the directory). It holds 3 projects, 2,131 releases, 497 advisories, 399 source files and every decision. Advisory data is a snapshot taken on 9 December 2026; rescan to refresh it. Open it read-only from Python with `relate.connect("data/graph", read_only=True)`.
 - Rebuilt on demand and not committed: `data/repos/` (shallow clones) and `data/cache/` (registry responses).
 - Demo projects: [OWASP NodeGoat](https://github.com/OWASP/NodeGoat), [OWASP Juice Shop](https://github.com/juice-shop/juice-shop) and [OWASP PyGoat](https://github.com/adeyosemanputra/pygoat). These are deliberately vulnerable training apps, which makes them good ground truth.
 
 ## Limits
 
-- Reachability is static: regex import scanning plus member access on the imported name. Dynamic `require`, re-exports and framework magic can hide a use. A package can also be reached through a package that is not in the lockfile. That's why tier 1 and 2 decisions are marked `medium` confidence and keep their reasoning in `impact_statement`.
-- Tier 2 only fires when the vulnerable package is imported directly and no other imported package depends on it. Even then, a library can call the vulnerable function internally.
-- Python dependency trees come from PyPI metadata. Dependencies that `requirements.txt` does not pin are resolved to the newest matching release and marked `inferred`.
+- Reachability is static: regex import scanning plus member access on the imported name. Dynamic `require`, re-exports and framework magic can hide a use. String references are matched only for direct dependencies, so a package a framework loads from a different name (Sequelize's `dialect: 'sqlite'` loads `sqlite3`) can still look unreferenced. A package can also be reached through a package that is not in the lockfile. That's why tier 1 and 2 decisions are marked `medium` confidence and keep their reasoning in `impact_statement`.
+- Tier 2 only fires when the vulnerable package is imported directly and no other imported package depends on it, and it never clears anything: a library can call the vulnerable function internally (a Django request parser, a Pillow decoder).
+- Python dependency trees come from PyPI metadata, read from the wheel or sdist when PyPI's JSON has none, with extras followed (`pyjwt[crypto]` brings in cryptography). Dependencies that `requirements.txt` does not pin are resolved to the newest matching release and marked `inferred`.
 - Text embeddings are an offline hashing model (no download, no key). They are lexical, not deeply semantic, and the CWE edges carry the semantic grouping.
 - npm advisories give a vulnerable range, not a fixed version. The upgrade plan reads the fix from the range's upper bound when there is one.
 
@@ -148,7 +166,7 @@ Then ask your agent, for example, "Can I ignore GHSA-8q59-q68h-6hv4 in owasp-pyg
 
 [Relate](https://relatedb.ai) (Apache-2.0), FastAPI, Uvicorn, httpx, packaging, node-semver, the MCP Python SDK, the Anthropic Python SDK, and Cytoscape.js (MIT, vendored in `web/vendor/`). Data comes from the npm registry and advisory database, PyPI's JSON API and the OSV export. Fonts are Archivo and JetBrains Mono, from Google Fonts.
 
-**AI disclosure:** this project was built with substantial help from Claude (Anthropic) as a coding assistant. At runtime, the optional triage agent calls Claude through the Anthropic API.
+**AI disclosure:** this project was built with substantial help from Claude (Anthropic): Claude Code wrote most of the code, tests and this README under the author's direction and review, and helped research the hackathon rules and competing entries. At runtime, the optional triage agent calls Claude (`claude-opus-5-5` by default) through the Anthropic API; every decision it records stores the model and a hash of the prompt. The benchmark labels were written by reading the demo apps' source, and the reasoning for each is in `bench/labels.json`.
 
 ## License
 
