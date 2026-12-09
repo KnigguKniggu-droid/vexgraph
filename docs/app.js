@@ -1,6 +1,7 @@
 /* Vexgraph UI: plain JS over the JSON API. */
 const $ = (s) => document.querySelector(s);
 const state = { project: null, vulns: [], cy: null, history: [], selected: null };
+const REVIEW_LABEL = { proposed: "awaiting your review", approved: "approved", rejected: "rejected: back in the inbox", refuted: "refuted by the skeptic: back in the inbox" };
 const REACH_LABEL = { used: "used by your code", reachable: "reachable", "test-only": "tests/tooling only", unreferenced: "not referenced" };
 const SEV_RANK = { critical: 4, high: 3, moderate: 2, medium: 2, low: 1, unknown: 0 };
 
@@ -95,6 +96,7 @@ function renderSummary(ov, vulns, plan) {
       ${step(f.tier1, "Cleared by rules: dev-only, or no code path imports it")}
       ${step(f.tier2, "Pre-screened by symbol check: named functions unused, still open")}
       ${step(f.agent, "Decided by the Claude agent, with evidence", "agent")}
+      ${f.awaiting_review ? step(f.awaiting_review, "Agent proposals awaiting your review") : ""}
       ${f.human ? step(f.human, "Decided by a person") : ""}
       ${step(f.affected, "Affected: fix these", "hot")}
       ${step(f.open + f.under_investigation, "Open or under investigation")}
@@ -246,10 +248,16 @@ async function showVuln(vid) {
     <h4>How it gets in (${d.chains.length} shortest chain${d.chains.length === 1 ? "" : "s"})</h4>
     ${d.chains.map((c) => chainHtml(c)).join("") || `<p class="hint">No chain found.</p>`}
     <h4>VEX decisions</h4>
-    ${d.decisions.map((t) => `<div class="decision"><span class="vex ${t.stale ? "stale" : esc(t.status)}">${esc(t.status.replace("_", " "))}</span> <span class="tier">${t.tier === "human" ? "human" : "tier " + esc(t.tier)}${t.justification ? " · " + esc(t.justification) : ""}</span>${t.stale ? ` <span class="tag">stale: decided on ${esc(label(t.release))}</span>` : ""}
+    ${d.decisions.map((t) => {
+      const overturned = t.review === "rejected" || t.review === "refuted";
+      return `<div class="decision${overturned ? " overturned" : ""}"><span class="vex ${t.stale || overturned ? "stale" : esc(t.status)}">${esc(t.status.replace("_", " "))}</span> <span class="tier">${t.tier === "human" ? "human" : "tier " + esc(t.tier)}${t.justification ? " · " + esc(t.justification) : ""}</span>${t.stale ? ` <span class="tag">stale: decided on ${esc(label(t.release))}</span>` : ""}${t.review ? ` <span class="tag review-${esc(t.review)}">${esc(REVIEW_LABEL[t.review] || t.review)}</span>` : ""}
       <div>${esc(t.impact_statement || "")}${t.action_statement ? ` <b>Action:</b> ${esc(t.action_statement)}` : ""}</div>
       ${t.evidence.map((e) => `<div class="mono">evidence: ${esc(e.path)}:${e.line}</div>`).join("")}
-      <div class="who">${esc(t.author)}${t.model ? " · " + esc(t.model) : ""}${t.prompt_hash ? " · prompt " + esc(t.prompt_hash) : ""} · ${esc(t.created_at)}</div></div>`).join("") || `<p class="hint">No decision yet: it sits in the inbox and counts as open.</p>`}
+      ${(t.arguments || []).sort((a, b) => (a.role === "defender" ? 0 : 1) - (b.role === "defender" ? 0 : 1) || (a.at || "").localeCompare(b.at || "")).map((a) => `<div class="argument ${esc(a.role)}${a.sustained && a.role === "skeptic" ? " sustained" : ""}"><b>${a.role === "skeptic" ? (a.sustained ? "Skeptic: objection sustained" : "Skeptic: no valid objection") : "Defence"}</b> ${esc(a.claim)}${a.path ? ` <span class="mono">${esc(a.path)}:${a.line}</span>` : ""}</div>`).join("")}
+      ${t.review_reason && t.review !== "refuted" ? `<div class="hint">Review: ${esc(t.review_reason)} (${esc(t.reviewer || "")})</div>` : ""}
+      ${t.review === "proposed" && !t.stale ? `<div class="review-actions" data-id="${esc(t.id)}"><input placeholder="Reason (required to reject)"><button class="btn small" data-v="approved">Approve</button><button class="btn small" data-v="rejected">Reject</button></div>` : ""}
+      <div class="who">${esc(t.author)}${t.model ? " · " + esc(t.model) : ""}${t.prompt_hash ? " · prompt " + esc(t.prompt_hash) : ""} · ${esc(t.created_at)}</div></div>`;
+    }).join("") || `<p class="hint">No decision yet: it sits in the inbox and counts as open.</p>`}
     <form class="triage-form" id="triage-form">
       <select name="status"><option value="affected">affected</option><option value="not_affected">not affected</option><option value="under_investigation">under investigation</option></select>
       <select name="justification"><option value="">justification (for not affected)</option><option>vulnerable_code_not_present</option><option>vulnerable_code_not_in_execute_path</option><option>vulnerable_code_cannot_be_controlled_by_adversary</option><option>inline_mitigations_already_exist</option><option>component_not_present</option></select>
@@ -265,6 +273,13 @@ async function showVuln(vid) {
     <h4>Same bug class elsewhere (vector search)</h4>
     ${sim.map((s) => `<div class="decision"><span class="pill sev-${esc(s.severity)}">${esc(s.severity)}</span> ${esc(s.summary)} <div class="who">${esc(s.id)} · ${s.packages.map(esc).join(", ")} · in ${s.projects.map(esc).join(", ") || "no scanned project"} · score ${s.score.toFixed(2)}</div></div>`).join("")}
   `;
+  document.querySelectorAll(".review-actions").forEach((box) => box.querySelectorAll("button").forEach((b) => b.addEventListener("click", async () => {
+    try {
+      await api(`/api/decisions/${box.dataset.id}/review`, { method: "POST", body: { verdict: b.dataset.v, reason: box.querySelector("input").value } });
+      await selectProject(pid);
+      showVuln(vid);
+    } catch (err) { alertInline(err.message); }
+  })));
   $("#triage-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
@@ -402,6 +417,12 @@ OPTIONAL MATCH (x)-[:FOR_VERSION]->(r:Release)
 RETURN v.id, x.status, x.tier, x.author, f.path + ':' + toString(e.line) AS evidence,
        NOT (p)-[:INCLUDES]->(r) AS stale, x.impact_statement
 ORDER BY x.tier DESC LIMIT 30`],
+  ["The skeptic's debate and human reviews", `MATCH (x:VexDecision)-[:FOR]->(:Project {id: $pid}), (x)-[:ASSESSES]->(v:Vuln)
+WHERE x.review IS NOT NULL
+OPTIONAL MATCH (a:Argument)-[:ABOUT]->(x)
+OPTIONAL MATCH (a)-[:CITES]->(f:SourceFile)
+RETURN v.id, x.status, x.review, x.review_reason, a.role, a.sustained, a.claim, f.path + ':' + toString(a.line) AS cites
+ORDER BY v.id LIMIT 40`],
   ["Triage funnel", `MATCH (p:Project {id: $pid})-[:INCLUDES]->(:Release)<-[:AFFECTS]-(v:Vuln)
 WITH DISTINCT p, v
 OPTIONAL MATCH (x:VexDecision)-[:ASSESSES]->(v), (x)-[:FOR]->(p), (x)-[:FOR_VERSION]->(r:Release)
