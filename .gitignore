@@ -1,0 +1,41 @@
+# NOTE: the persistent Relate store must be committed for judging.
+# Do not add a blanket ignore for its directory or file.
+
+# Secrets and local config
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Node / web (WASM build)
+node_modules/
+.next/
+.vite/
+coverage/
+npm-debug.log*
+pnpm-debug.log*
+yarn-error.log*
+
+# Rust
+target/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Scratch
+tmp/
+*.log
