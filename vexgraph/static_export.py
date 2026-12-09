@@ -50,7 +50,8 @@ def export(db: Store, out_dir: str = "docs") -> dict:
     (out / ".nojekyll").write_text("")
 
     files = 0
-    _write(out, "/api/status", {"store": "data/graph (snapshot)", "counts": db.counts(), "agent": False, "static": True})
+    _write(out, "/api/status", {"store": "data/graph (snapshot)", "counts": db.counts(), "agent": False, "static": True,
+                                     "spotlight": vex.spotlight(db)})
     projects = Q.projects(db)
     _write(out, "/api/projects", projects)
     examples = _examples()

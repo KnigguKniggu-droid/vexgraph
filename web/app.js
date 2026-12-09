@@ -50,9 +50,14 @@ async function boot() {
   const projects = await api("/api/projects");
   const sel = $("#project");
   sel.innerHTML = projects.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${p.ecosystem})</option>`).join("");
-  const wanted = new URLSearchParams(location.search).get("project");
-  if (projects.length) await selectProject(wanted && projects.some((p) => p.id === wanted) ? wanted : projects[0].id);
-  else $("#summary").innerHTML = `<div class="empty">No projects yet. Use “Scan a project”.</div>`;
+  const params = new URLSearchParams(location.search);
+  const spot = !params.get("project") && status.spotlight;
+  const wanted = params.get("project") || spot?.project;
+  if (projects.length) {
+    await selectProject(wanted && projects.some((p) => p.id === wanted) ? wanted : projects[0].id);
+    const vid = params.get("vuln") || spot?.vuln;
+    if (vid) { await showVuln(vid); if (spot && !params.get("vuln")) $("#detail")?.insertAdjacentHTML("afterbegin", `<div class="spotlight"><b>Start here.</b> ${esc(spot.why)}</div>`); }
+  } else $("#summary").innerHTML = `<div class="empty">No projects yet. Use “Scan a project”.</div>`;
   renderExamples();
 }
 
@@ -232,8 +237,10 @@ async function showVuln(vid) {
   const r = d.reachability || { level: "unreferenced", direct_files: [], via: [], symbol_hits: [] };
   const pkg = d.chains[0] ? label(d.chains[0][d.chains[0].length - 1]).replace(/@[^@]*$/, "") : null;
   const usage = pkg ? await api(`/api/projects/${pid}/usage?package=${encodeURIComponent(pkg)}`) : { files: [] };
+  const appFiles = usage.files.filter((f) => !f.test);
+  const byName = appFiles.length && appFiles.every((f) => f.symbols.every((s) => s.startsWith("("))) ? appFiles.map((f) => esc(f.path)).slice(0, 3).join(", ") : "";
   const reachText = {
-    used: `Your code imports <b>${esc(pkg)}</b> directly${r.symbol_hits.length ? ` and touches <code>${r.symbol_hits.map(esc).join("</code>, <code>")}</code>, which the advisory names` : ""}.`,
+    used: byName ? `Your code never <code>import</code>s <b>${esc(pkg)}</b>, but names it in config (${byName}), so the framework loads it at runtime. A plain import check would call this safe.` : `Your code imports <b>${esc(pkg)}</b> directly${r.symbol_hits.length ? ` and touches <code>${r.symbol_hits.map(esc).join("</code>, <code>")}</code>, which the advisory names` : ""}.`,
     reachable: `Your code does not import ${esc(pkg)} itself, but it imports ${r.via.map((v) => `<b>${esc(v.package)}</b>`).join(", ")}, which depend${r.via.length === 1 ? "s" : ""} on it.`,
     "test-only": `Only test files or build tooling import ${esc(pkg)} or the packages that pull it in.`,
     unreferenced: `No source file imports ${esc(pkg)} or anything on the chains that pull it in. It likely ships with build or dev tooling.`,

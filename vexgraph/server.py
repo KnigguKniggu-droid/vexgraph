@@ -35,7 +35,8 @@ def _call(fn, *args, **kw):
 def status():
     path = Path(db.path)
     shown = str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else str(path)
-    return {"store": shown, "counts": db.counts(), "agent": agent.available(), "model": agent.MODEL, "static": False}
+    return {"store": shown, "counts": db.counts(), "agent": agent.available(), "model": agent.MODEL, "static": False,
+            "spotlight": vex.spotlight(db)}
 
 
 @app.get("/api/projects")

@@ -7,7 +7,7 @@ Vexgraph puts your app's source files, its full dependency tree and every matchi
 > **Judges start here**
 > 0. No install: the read-only snapshot at **https://kniggukniggu-droid.github.io/vexgraph/** runs the same UI from exported JSON.
 > 1. `pip install -e .` (Python 3.10+, `git` on your PATH)
-> 2. `vexgraph serve` and open http://127.0.0.1:8000. The committed store already holds three scanned OWASP projects.
+> 2. `vexgraph serve` and open http://127.0.0.1:8000. The committed store already holds three scanned OWASP projects, and the page opens on the clearest story in it.
 > 3. Click any advisory in the **Inbox**: you'll see the chain that brings it in, the line of your code that imports it, and the recorded decision.
 > 4. Open the **Cypher** tab. Every view is a query you can run yourself; writes are refused.
 > 5. Optional: `export ANTHROPIC_API_KEY=...` and press **Run the triage agent**. Without a key, it replays the last recorded run, if the store holds one.
@@ -50,7 +50,7 @@ Rules only, no LLM: tiers 1 and 2 on ten popular open-source apps, scanned on 9 
 
 183 of 464 advisories (39%) cleared by rules alone.
 
-Most of what the rules clear is dev and build tooling. The Python apps pin current releases and have few or no open advisories.
+Most of what the rules clear is dev and build tooling. Zero rows are real results, not misses: Wekan's 1,134 exact versions were re-sent to npm's bulk advisory endpoint, which returns nothing for them (the same call returns advisories for a known-bad version such as lodash 4.17.11), and the Python apps pin current releases.
 
 ## Why a graph
 
@@ -172,7 +172,7 @@ vexgraph scan ./package-lock.json --name my-app  # lockfile only: no code reacha
 
 ### The Claude agent (optional, needs your own key)
 
-- **Provider and model:** Anthropic, `claude-opus-5-5` (override with `VEXGRAPH_MODEL`).
+- **Provider and model:** Anthropic, `claude-opus-5-5` (override with `VEXGRAPH_MODEL`; `VEXGRAPH_MODEL=claude-sonnet-5-5` is a cheaper run on your key).
 - **Where the key goes:** the environment variable `ANTHROPIC_API_KEY` in the shell where you start `vexgraph serve` (or sign in once with `ant auth login`). Never commit it.
 - **Without a key:** everything except live agent runs works. The **Run the triage agent** button replays the recorded run stored in the graph and labels it as recorded.
 

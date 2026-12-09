@@ -204,3 +204,5 @@ dialog::backdrop { background: rgba(5, 7, 9, .7); }
 .tag.review-rejected, .tag.review-refuted { color: var(--fault); border-color: #6a2d1d; }
 .receipts { margin-top: 8px; }
 .receipts.bad { color: var(--fault); }
+.spotlight { border: 1px solid var(--amber); color: var(--paper); padding: 8px 10px; border-radius: 6px; margin-bottom: 10px; font-size: 13px; }
+.spotlight b { color: var(--amber); }

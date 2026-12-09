@@ -333,6 +333,32 @@ def verify(db: Store, pid: str) -> dict:
             "decisions_with_evidence": with_evidence}
 
 
+def spotlight(db: Store) -> dict | None:
+    """The advisory the UI opens on first load: the clearest end-to-end story
+    in the store. A confirmed affected with evidence beats a sustained skeptic
+    objection, which beats a package loaded only by name (the trap a plain
+    import check gets wrong)."""
+    for pid in [p["id"] for p in db.run("MATCH (p:Project) RETURN p.id AS id ORDER BY id")]:
+        for d in current(db, pid).values():
+            if d["status"] == "affected" and d["evidence"]:
+                return {"project": pid, "vuln": d["vuln"], "why": "Confirmed affected, with the line of code it rests on."}
+    rows = db.run(
+        """MATCH (a:Argument {role: 'skeptic', sustained: true})-[:ABOUT]->(x:VexDecision)-[:ASSESSES]->(v:Vuln),
+              (x)-[:FOR]->(p:Project)
+        RETURN p.id AS project, v.id AS vuln ORDER BY a.created_at DESC LIMIT 1""")
+    if rows:
+        return {**rows[0], "why": "The skeptic agent overturned a 'not affected' call, citing this code."}
+    rows = db.run(
+        """MATCH (p:Project)-[:HAS_FILE]->(f:SourceFile)-[i:IMPORTS]->(k:Package)<-[:VERSION_OF]-(r:Release)<-[:AFFECTS]-(v:Vuln)
+        WHERE NOT f.test AND '(string)' IN i.symbols AND (p)-[:INCLUDES]->(r)
+          AND NOT EXISTS { MATCH (p)-[:HAS_FILE]->(g:SourceFile)-[j:IMPORTS]->(k) WHERE NOT '(string)' IN j.symbols }
+        RETURN p.id AS project, v.id AS vuln, v.severity AS sev ORDER BY project DESC, vuln LIMIT 1""")
+    if rows:
+        return {"project": rows[0]["project"], "vuln": rows[0]["vuln"],
+                "why": "Never imported, but loaded by name from config: a plain import check calls this safe. Vexgraph keeps it open."}
+    return None
+
+
 # --- review and argument -------------------------------------------------------
 
 REVIEW_VERDICTS = ("approved", "rejected")
