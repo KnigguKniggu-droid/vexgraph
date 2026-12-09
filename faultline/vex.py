@@ -177,6 +177,12 @@ def _vuln_rows(db: Store, pid: str) -> list[dict]:
     )
 
 
+def _api_like(name: str) -> bool:
+    """Identifiers worth searching for: skip hashes, numbers, constants, C internals."""
+    return (len(name) > 3 and not re.fullmatch(r"[0-9a-f]{7,}|\d+", name) and not name.isupper()
+            and not name.startswith(("_", "Imaging", "TIFF", "Py")))
+
+
 def run_rules(db: Store, pid: str) -> dict:
     """Tiers 1 and 2. Only vulns without a current decision are touched, so
     human and agent decisions are never overwritten."""
@@ -214,11 +220,13 @@ def run_rules(db: Store, pid: str) -> dict:
                  "impact_statement": f"{r['package']} and the packages that pull it in are imported only from test files."}
         elif has_code and info["level"] == "used" and not info.get("via"):
             names = sorted(n for n in _advisory_identifiers(f"{r['summary']} {r['details']}")
-                           if n.lower() != r["package"].lower() and len(n) > 3)
+                           if _api_like(n) and n.lower() != r["package"].lower())
             if names and not any(re.search(rf"\b{re.escape(n)}\b", corpus) for n in names):
-                d = {"status": "not_affected", "justification": "vulnerable_code_not_present", "tier": 2,
-                     "confidence": "medium",
-                     "impact_statement": f"The advisory names {', '.join(names[:6])}; none of these appear anywhere in the application source, and no other imported package depends on {r['package']}."}
+                # A hint, not a verdict: the package's own code (a framework handling a
+                # request, a decoder opening a file) can reach these functions without
+                # our code naming them. So this stays open until the agent or a person decides.
+                d = {"status": "under_investigation", "tier": 2, "confidence": "low",
+                     "impact_statement": f"Symbol pre-screen: the advisory names {', '.join(names[:6])}, and our source never references them. That suggests, but does not prove, the vulnerable path is unused; {r['package']} can still call them internally."}
         if d is None:
             counts["left_for_agent"] += 1
             continue

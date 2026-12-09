@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "cookie", "chains": [["owasp-nodegoat", "npm:express@4.16.4", "npm:cookie@0.3.1"], ["owasp-nodegoat", "npm:express-session@1.15.6", "npm:cookie@0.3.1"], ["owasp-nodegoat", "npm:csurf@1.9.0", "npm:cookie@0.3.1"]]}

@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "undici", "releases": [{"release": "npm:undici@5.29.0", "transitive_dependents": 4, "direct_dependencies_affected": ["@ai-sdk/openai-compatible", "ai"]}]}

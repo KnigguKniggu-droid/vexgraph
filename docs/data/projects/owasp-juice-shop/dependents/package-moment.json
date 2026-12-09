@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "moment", "releases": [{"release": "npm:moment@2.30.1", "transitive_dependents": 3, "direct_dependencies_affected": ["sequelize", "finale-rest"]}, {"release": "npm:moment@2.0.0", "transitive_dependents": 2, "direct_dependencies_affected": ["express-jwt"]}]}

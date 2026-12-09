@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "grunt-jsbeautifier", "chains": [["owasp-nodegoat", "npm:grunt-jsbeautifier@0.2.13"]]}

@@ -1,0 +1,1 @@
+{"project": "owasp-pygoat", "package": "pyjwt", "releases": [{"release": "pypi:pyjwt@2.4.0", "transitive_dependents": 0, "direct_dependencies_affected": ["pyjwt"]}]}

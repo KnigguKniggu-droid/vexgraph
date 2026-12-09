@@ -1,0 +1,1 @@
+{"project": "owasp-pygoat", "package": "black", "releases": [{"release": "pypi:black@26.1.0", "transitive_dependents": 0, "direct_dependencies_affected": ["black"]}]}

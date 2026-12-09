@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "stringstream", "releases": [{"release": "npm:stringstream@0.0.6", "transitive_dependents": 9, "direct_dependencies_affected": ["grunt-retire", "grunt-if"]}, {"release": "npm:stringstream@0.0.5", "transitive_dependents": 5, "direct_dependencies_affected": ["grunt-npm-install"]}]}

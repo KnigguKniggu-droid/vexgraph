@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "compression", "chains": [["owasp-juice-shop", "npm:compression@1.8.1"]]}

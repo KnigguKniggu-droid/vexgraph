@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "adm-zip", "chains": [["owasp-nodegoat", "npm:selenium-webdriver@2.53.3", "npm:adm-zip@0.4.4"]]}

@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "ip-address", "releases": [{"release": "npm:ip-address@10.4.0", "transitive_dependents": 14, "direct_dependencies_affected": ["proxy-agent", "@cyclonedx/cyclonedx-npm", "sqlite3"]}]}

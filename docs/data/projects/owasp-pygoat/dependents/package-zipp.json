@@ -1,0 +1,1 @@
+{"project": "owasp-pygoat", "package": "zipp", "releases": [{"release": "pypi:zipp@3.8.0", "transitive_dependents": 0, "direct_dependencies_affected": ["zipp"]}]}

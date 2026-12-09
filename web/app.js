@@ -93,7 +93,7 @@ function renderSummary(ov, vulns, plan) {
     <div class="funnel">
       ${step(f.advisories, "Advisories matching installed versions")}
       ${step(f.tier1, "Cleared by rules: dev-only, or no code path imports it")}
-      ${step(f.tier2, "Cleared by symbol check: named functions never used")}
+      ${step(f.tier2, "Pre-screened by symbol check: named functions unused, still open")}
       ${step(f.agent, "Decided by the Claude agent, with evidence", "agent")}
       ${f.human ? step(f.human, "Decided by a person") : ""}
       ${step(f.affected, "Affected: fix these", "hot")}
@@ -167,7 +167,7 @@ async function renderGraph() {
       { selector: "edge[type='AFFECTS']", style: { "line-color": "#5a2a1e", "target-arrow-color": "#5a2a1e", "line-style": "dashed" } },
       { selector: "edge[type='IMPORTS']", style: { "line-color": "#2d4670", "target-arrow-color": "#2d4670" } },
       { selector: ".faded", style: { opacity: 0.12 } },
-      { selector: ".hot", style: { "line-color": "#ff5b2e", "target-arrow-color": "#ff5b2e", width: 2.5, opacity: 1 } },
+      { selector: "edge.hot", style: { "line-color": "#ff5b2e", "target-arrow-color": "#ff5b2e", width: 2.5, opacity: 1 } },
       { selector: "node.hot", style: { "border-width": 2, "border-color": "#ff5b2e", opacity: 1 } },
     ],
     layout: { name: "cose", animate: false, nodeRepulsion: 9000, idealEdgeLength: 46, numIter: 1200, randomize: true },

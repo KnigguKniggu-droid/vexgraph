@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "sequelize", "chains": [["owasp-juice-shop", "npm:sequelize@6.37.8"]]}

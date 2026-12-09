@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "handlebars", "chains": [["owasp-nodegoat", "npm:grunt-if@0.2.0", "npm:grunt-contrib-nodeunit@1.0.0", "npm:nodeunit@0.9.5", "npm:tap@7.1.2", "npm:nyc@7.1.0", "npm:istanbul-reports@1.0.0-alpha.8", "npm:handlebars@4.0.5"]]}

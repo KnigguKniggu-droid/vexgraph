@@ -1,0 +1,1 @@
+{"project": "owasp-pygoat", "package": "certifi", "releases": [{"release": "pypi:certifi@2022.12.7", "transitive_dependents": 3, "direct_dependencies_affected": ["docker", "requests", "requests-oauthlib", "certifi"]}]}

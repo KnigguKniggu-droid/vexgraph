@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "neostandard", "releases": [{"release": "npm:neostandard@0.13.0", "transitive_dependents": 0, "direct_dependencies_affected": ["neostandard"]}]}

@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "tar", "releases": [{"release": "npm:tar@7.5.22", "transitive_dependents": 5, "direct_dependencies_affected": ["@cyclonedx/cyclonedx-npm"]}, {"release": "npm:tar@6.2.1", "transitive_dependents": 4, "direct_dependencies_affected": ["sqlite3"]}]}

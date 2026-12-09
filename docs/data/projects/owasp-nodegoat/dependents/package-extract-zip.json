@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "extract-zip", "releases": [{"release": "npm:extract-zip@1.6.7", "transitive_dependents": 1, "direct_dependencies_affected": ["cypress"]}]}

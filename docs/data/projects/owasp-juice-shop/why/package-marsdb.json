@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "marsdb", "chains": [["owasp-juice-shop", "npm:marsdb@0.6.11"]]}

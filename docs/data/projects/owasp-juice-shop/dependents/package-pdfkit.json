@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "pdfkit", "releases": [{"release": "npm:pdfkit@0.11.0", "transitive_dependents": 0, "direct_dependencies_affected": ["pdfkit"]}]}

@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "ai", "releases": [{"release": "npm:ai@6.0.238", "transitive_dependents": 0, "direct_dependencies_affected": ["ai"]}]}

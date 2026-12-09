@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "dot-prop", "chains": [["owasp-nodegoat", "npm:nodemon@1.19.1", "npm:update-notifier@2.5.0", "npm:configstore@3.1.2", "npm:dot-prop@4.2.0"]]}

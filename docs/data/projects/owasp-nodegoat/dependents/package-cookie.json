@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "cookie", "releases": [{"release": "npm:cookie@0.3.1", "transitive_dependents": 3, "direct_dependencies_affected": ["csurf", "express", "express-session"]}]}

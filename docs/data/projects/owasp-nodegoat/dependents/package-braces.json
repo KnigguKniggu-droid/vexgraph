@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "braces", "releases": [{"release": "npm:braces@1.8.5", "transitive_dependents": 7, "direct_dependencies_affected": ["grunt-if"]}, {"release": "npm:braces@2.3.2", "transitive_dependents": 11, "direct_dependencies_affected": ["forever", "nodemon", "grunt-cli"]}]}

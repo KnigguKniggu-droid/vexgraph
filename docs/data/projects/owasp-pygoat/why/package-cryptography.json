@@ -1,0 +1,1 @@
+{"project": "owasp-pygoat", "package": "cryptography", "chains": [["owasp-pygoat", "pypi:cryptography@39.0.1"]]}

@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "send", "releases": [{"release": "npm:send@0.16.2", "transitive_dependents": 2, "direct_dependencies_affected": ["express"]}]}

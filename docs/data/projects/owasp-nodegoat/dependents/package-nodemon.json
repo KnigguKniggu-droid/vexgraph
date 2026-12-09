@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "nodemon", "releases": [{"release": "npm:nodemon@1.19.1", "transitive_dependents": 0, "direct_dependencies_affected": ["nodemon"]}]}

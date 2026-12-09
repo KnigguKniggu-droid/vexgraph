@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "fsevents", "chains": [["owasp-nodegoat", "npm:nodemon@1.19.1", "npm:chokidar@2.1.6", "npm:fsevents@1.2.9"], ["owasp-nodegoat", "npm:forever@2.0.0", "npm:forever-monitor@2.0.0", "npm:chokidar@2.1.8", "npm:fsevents@1.2.9"]]}

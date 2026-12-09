@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "ws", "releases": [{"release": "npm:ws@1.1.5", "transitive_dependents": 1, "direct_dependencies_affected": ["selenium-webdriver"]}]}

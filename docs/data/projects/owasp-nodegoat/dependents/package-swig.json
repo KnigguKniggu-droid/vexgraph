@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "swig", "releases": [{"release": "npm:swig@1.4.2", "transitive_dependents": 0, "direct_dependencies_affected": ["swig"]}]}

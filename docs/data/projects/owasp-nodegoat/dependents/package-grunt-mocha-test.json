@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "grunt-mocha-test", "releases": [{"release": "npm:grunt-mocha-test@0.12.7", "transitive_dependents": 0, "direct_dependencies_affected": ["grunt-mocha-test"]}]}

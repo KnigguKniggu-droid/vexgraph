@@ -1,0 +1,1 @@
+{"project": "owasp-pygoat", "package": "zipp", "chains": [["owasp-pygoat", "pypi:zipp@3.8.0"]]}

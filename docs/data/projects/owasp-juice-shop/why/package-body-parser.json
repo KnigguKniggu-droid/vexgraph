@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "body-parser", "chains": [["owasp-juice-shop", "npm:express@4.22.2", "npm:body-parser@1.20.6"]]}

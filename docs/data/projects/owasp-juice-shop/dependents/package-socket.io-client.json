@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "socket.io-client", "releases": [{"release": "npm:socket.io-client@4.8.4", "transitive_dependents": 0, "direct_dependencies_affected": ["socket.io-client"]}]}

@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "extract-zip", "chains": [["owasp-nodegoat", "npm:cypress@3.3.1", "npm:extract-zip@1.6.7"]]}

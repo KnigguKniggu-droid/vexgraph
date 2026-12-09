@@ -145,13 +145,13 @@ def build_tools(db: Store, author: str):
 
     @beta_tool
     def open_vulns(project: str, limit: int = 15) -> str:
-        """Vulnerabilities that have no current VEX decision yet, most reachable and severe first.
+        """Vulnerabilities still open: no decision yet, or only a tier-2 symbol pre-screen (a hint to verify). Most reachable and severe first.
 
         Args:
             project: Project id.
             limit: Maximum rows.
         """
-        rows = [r for r in Q.vulns(db, project) if not r["vex"]]
+        rows = [r for r in Q.vulns(db, project) if not r["vex"] or r["vex"]["tier"] == "2"]
         seen, out = set(), []
         for r in rows:
             if r["id"] not in seen:

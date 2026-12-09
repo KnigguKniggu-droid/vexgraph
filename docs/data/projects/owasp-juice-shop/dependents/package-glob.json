@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "glob", "releases": [{"release": "npm:glob@7.2.3", "transitive_dependents": 10, "direct_dependencies_affected": ["nyc", "sqlite3"]}, {"release": "npm:glob@10.5.0", "transitive_dependents": 5, "direct_dependencies_affected": ["@cyclonedx/cyclonedx-npm"]}]}

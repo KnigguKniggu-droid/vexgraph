@@ -1,0 +1,1 @@
+{"project": "owasp-pygoat", "package": "pillow", "releases": [{"release": "pypi:pillow@12.1.0", "transitive_dependents": 0, "direct_dependencies_affected": ["pillow"]}]}

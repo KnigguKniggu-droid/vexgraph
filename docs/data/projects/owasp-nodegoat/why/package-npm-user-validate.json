@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "npm-user-validate", "chains": [["owasp-nodegoat", "npm:grunt-npm-install@0.3.1", "npm:npm@3.10.10", "npm:npm-user-validate@0.1.5"]]}

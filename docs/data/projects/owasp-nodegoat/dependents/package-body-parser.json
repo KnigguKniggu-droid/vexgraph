@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "body-parser", "releases": [{"release": "npm:body-parser@1.18.3", "transitive_dependents": 1, "direct_dependencies_affected": ["body-parser", "express"]}]}

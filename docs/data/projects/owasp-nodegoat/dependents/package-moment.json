@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "moment", "releases": [{"release": "npm:moment@2.24.0", "transitive_dependents": 1, "direct_dependencies_affected": ["cypress"]}]}

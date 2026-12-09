@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "express", "chains": [["owasp-juice-shop", "npm:express@4.22.2"]]}

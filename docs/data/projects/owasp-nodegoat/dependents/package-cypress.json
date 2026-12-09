@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "cypress", "releases": [{"release": "npm:cypress@3.3.1", "transitive_dependents": 0, "direct_dependencies_affected": ["cypress"]}]}

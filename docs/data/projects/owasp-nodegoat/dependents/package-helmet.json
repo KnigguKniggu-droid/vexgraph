@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "helmet", "releases": [{"release": "npm:helmet@2.3.0", "transitive_dependents": 0, "direct_dependencies_affected": ["helmet"]}]}

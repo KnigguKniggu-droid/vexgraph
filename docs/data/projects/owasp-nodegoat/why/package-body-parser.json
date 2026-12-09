@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "body-parser", "chains": [["owasp-nodegoat", "npm:body-parser@1.18.3"], ["owasp-nodegoat", "npm:express@4.16.4", "npm:body-parser@1.18.3"]]}

@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "express-session", "chains": [["owasp-nodegoat", "npm:express-session@1.15.6"]]}

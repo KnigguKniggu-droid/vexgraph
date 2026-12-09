@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "yargs-parser", "releases": [{"release": "npm:yargs-parser@2.4.1", "transitive_dependents": 6, "direct_dependencies_affected": ["grunt-if"]}]}

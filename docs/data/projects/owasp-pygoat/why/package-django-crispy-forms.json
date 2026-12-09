@@ -1,0 +1,1 @@
+{"project": "owasp-pygoat", "package": "django-crispy-forms", "chains": [["owasp-pygoat", "pypi:django-crispy-forms@2.3"], ["owasp-pygoat", "pypi:crispy-bootstrap4@2022.1", "pypi:django-crispy-forms@2.3"]]}

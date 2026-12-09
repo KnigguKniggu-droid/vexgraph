@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "path-to-regexp", "releases": [{"release": "npm:path-to-regexp@0.1.7", "transitive_dependents": 1, "direct_dependencies_affected": ["express"]}]}

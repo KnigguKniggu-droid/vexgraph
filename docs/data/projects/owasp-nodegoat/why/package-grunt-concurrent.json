@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "grunt-concurrent", "chains": [["owasp-nodegoat", "npm:grunt-concurrent@2.3.1"]]}

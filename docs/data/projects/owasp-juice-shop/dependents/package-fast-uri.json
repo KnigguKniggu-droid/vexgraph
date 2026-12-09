@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "fast-uri", "releases": [{"release": "npm:fast-uri@3.1.5", "transitive_dependents": 3, "direct_dependencies_affected": ["@cyclonedx/cyclonedx-npm"]}]}

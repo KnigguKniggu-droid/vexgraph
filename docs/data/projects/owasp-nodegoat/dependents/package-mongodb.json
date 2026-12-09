@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "mongodb", "releases": [{"release": "npm:mongodb@2.2.36", "transitive_dependents": 0, "direct_dependencies_affected": ["mongodb"]}]}

@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "proxy-agent", "chains": [["owasp-juice-shop", "npm:proxy-agent@8.0.2"]]}

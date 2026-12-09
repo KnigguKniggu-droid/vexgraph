@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "fsevents", "releases": [{"release": "npm:fsevents@1.2.9", "transitive_dependents": 5, "direct_dependencies_affected": ["forever", "nodemon"]}]}

@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "got", "chains": [["owasp-nodegoat", "npm:nodemon@1.19.1", "npm:update-notifier@2.5.0", "npm:latest-version@3.1.0", "npm:package-json@4.0.1", "npm:got@6.7.1"]]}

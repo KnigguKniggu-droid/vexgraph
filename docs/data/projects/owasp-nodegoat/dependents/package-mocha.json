@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "mocha", "releases": [{"release": "npm:mocha@2.5.3", "transitive_dependents": 0, "direct_dependencies_affected": ["mocha"]}]}

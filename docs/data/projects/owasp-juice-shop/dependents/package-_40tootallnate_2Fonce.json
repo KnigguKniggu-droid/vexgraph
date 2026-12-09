@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "@tootallnate/once", "releases": [{"release": "npm:@tootallnate/once@1.1.2", "transitive_dependents": 4, "direct_dependencies_affected": ["sqlite3"]}]}

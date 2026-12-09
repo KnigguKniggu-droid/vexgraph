@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "ws", "chains": [["owasp-nodegoat", "npm:selenium-webdriver@2.53.3", "npm:ws@1.1.5"]]}

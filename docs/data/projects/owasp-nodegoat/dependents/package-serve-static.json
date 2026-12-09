@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "serve-static", "releases": [{"release": "npm:serve-static@1.13.2", "transitive_dependents": 1, "direct_dependencies_affected": ["express"]}]}

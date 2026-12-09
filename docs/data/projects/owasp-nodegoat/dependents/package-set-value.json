@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "set-value", "releases": [{"release": "npm:set-value@0.4.3", "transitive_dependents": 19, "direct_dependencies_affected": ["forever", "nodemon", "grunt-cli"]}, {"release": "npm:set-value@2.0.0", "transitive_dependents": 18, "direct_dependencies_affected": ["forever", "nodemon", "grunt-cli"]}]}

@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "eslint", "chains": [["owasp-juice-shop", "npm:eslint@9.39.5"]]}

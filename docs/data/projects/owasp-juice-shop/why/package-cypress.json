@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "cypress", "chains": [["owasp-juice-shop", "npm:cypress@16.4.0"]]}

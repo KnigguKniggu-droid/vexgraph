@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "diff", "chains": [["owasp-nodegoat", "npm:mocha@2.5.3", "npm:diff@1.4.0"], ["owasp-nodegoat", "npm:grunt-if@0.2.0", "npm:grunt-contrib-nodeunit@1.0.0", "npm:nodeunit@0.9.5", "npm:tap@7.1.2", "npm:tap-mocha-reporter@2.0.1", "npm:diff@1.4.0"]]}

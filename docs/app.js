@@ -1,0 +1,467 @@
+/* Faultline UI: plain JS over the JSON API. */
+const $ = (s) => document.querySelector(s);
+const state = { project: null, vulns: [], cy: null, history: [], selected: null };
+const REACH_LABEL = { used: "used by your code", reachable: "reachable", "test-only": "tests only", unreferenced: "not referenced" };
+const SEV_RANK = { critical: 4, high: 3, moderate: 2, medium: 2, low: 1, unknown: 0 };
+
+const STATIC = !!window.FAULTLINE_STATIC;
+function staticPath(path) {
+  const [p, q] = path.split("?");
+  const params = new URLSearchParams(q || "");
+  let f = p.replace(/^\/api\//, "data/");
+  for (const [k, v] of params) f += `/${k}-${encodeURIComponent(v).replace(/%/g, "_")}`;
+  return f + ".json";
+}
+async function api(path, opts = {}) {
+  if (STATIC) {
+    if (opts.method && opts.method !== "GET") {
+      if (path.startsWith("/api/agent/triage")) path = `/api/agent/replay/${opts.body.project}`;
+      else if (path === "/api/cypher") {
+        const hit = EXAMPLES.findIndex(([, q]) => q === opts.body.query);
+        if (hit < 0) throw new Error("This is the static snapshot: only the example queries are pre-computed. Clone the repo and run it to query freely.");
+        path = `/api/cypher/${state.project}/${hit}`;
+      } else throw new Error("This is the static snapshot. Clone the repo and run it locally to scan, record decisions or ask the agent.");
+    }
+    const r = await fetch(staticPath(path));
+    if (!r.ok) throw new Error("Not included in the static snapshot. Run the app locally for this view.");
+    return r.json();
+  }
+  const res = await fetch(path, {
+    headers: opts.body && !(opts.body instanceof FormData) ? { "Content-Type": "application/json" } : {},
+    ...opts,
+    body: opts.body && !(opts.body instanceof FormData) ? JSON.stringify(opts.body) : opts.body,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || res.statusText);
+  return data;
+}
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const label = (key) => String(key).replace(/^(npm|pypi):/, "");
+
+/* ---------- boot ---------- */
+async function boot() {
+  const status = await api("/api/status");
+  const n = status.counts.nodes;
+  $("#store-info").innerHTML = `Relate store <code>${esc(status.store)}</code><br>${Object.values(n).reduce((a, b) => a + b, 0).toLocaleString()} nodes · ${status.counts.relationships.toLocaleString()} relationships`;
+  $("#agent-off").classList.toggle("hidden", status.agent || STATIC);
+  if (STATIC) $("#store-info").innerHTML += `<br><b style="color:var(--amber)">Static snapshot: read-only, no install</b>`;
+  const projects = await api("/api/projects");
+  const sel = $("#project");
+  sel.innerHTML = projects.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${p.ecosystem})</option>`).join("");
+  const wanted = new URLSearchParams(location.search).get("project");
+  if (projects.length) await selectProject(wanted && projects.some((p) => p.id === wanted) ? wanted : projects[0].id);
+  else $("#summary").innerHTML = `<div class="empty">No projects yet. Use “Scan a project”.</div>`;
+  renderExamples();
+}
+
+async function selectProject(pid) {
+  state.project = pid;
+  $("#project").value = pid;
+  $("#openvex").href = STATIC ? staticPath(`/api/projects/${pid}/openvex`) : `/api/projects/${pid}/openvex`;
+  $("#openvex").setAttribute("download", `${pid}.openvex.json`);
+  history.replaceState(null, "", `?project=${encodeURIComponent(pid)}`);
+  state.history = [];
+  $("#chat").innerHTML = "";
+  const [ov, vulns, plan] = await Promise.all([
+    api(`/api/projects/${pid}`), api(`/api/projects/${pid}/vulns`), api(`/api/projects/${pid}/fix-plan`),
+  ]);
+  state.vulns = vulns;
+  const decs = await api(`/api/projects/${pid}/decisions`).catch(() => []);
+  const live = new Set(decs.filter((d) => !d.stale).map((d) => d.vuln));
+  state.stale = decs.filter((d) => d.stale && !live.has(d.vuln)).map((d) => d.vuln);
+  renderSummary(ov, vulns, plan);
+  renderList();
+  await renderGraph();
+}
+
+/* ---------- summary ---------- */
+function uniqueBy(rows, key) { const s = new Set(); return rows.filter((r) => !s.has(r[key]) && s.add(r[key])); }
+
+function renderSummary(ov, vulns, plan) {
+  const f = ov.funnel;
+  const uniq = uniqueBy(vulns, "id");
+  const count = (lvl) => uniq.filter((v) => v.reach === lvl).length;
+  const used = count("used"), reach = count("reachable"), tests = count("test-only"), cold = count("unreferenced");
+  const total = uniq.length || 1;
+  const attention = f.affected + f.open + f.under_investigation;
+  const step = (n, text, cls = "") => `<div class="step ${cls}"><span>${text}</span><b>${n}</b><div class="w"><i style="width:${(100 * n) / (f.advisories || 1)}%"></i></div></div>`;
+  const seg = (n, cls) => `<i class="reach-${cls}" style="width:${(100 * n) / total}%"></i>`;
+  $("#summary").innerHTML = `
+    <div class="headline">${attention}</div>
+    <div class="headline-label">of <b>${f.advisories}</b> advisories still need you: ${f.affected} confirmed affected, ${f.open + f.under_investigation} not yet settled. Undecided never counts as safe.</div>
+    <div class="funnel">
+      ${step(f.advisories, "Advisories matching installed versions")}
+      ${step(f.tier1, "Cleared by rules: dev-only, or no code path imports it")}
+      ${step(f.tier2, "Cleared by symbol check: named functions never used")}
+      ${step(f.agent, "Decided by the Claude agent, with evidence", "agent")}
+      ${f.human ? step(f.human, "Decided by a person") : ""}
+      ${step(f.affected, "Affected: fix these", "hot")}
+      ${step(f.open + f.under_investigation, "Open or under investigation")}
+      ${f.stale ? step(f.stale, "Stale: decided on a version no longer installed") : ""}
+    </div>
+    <h3>Code reachability</h3>
+    <div class="bar">${seg(used, "used")}${seg(reach, "reachable")}${seg(tests, "test-only")}${seg(cold, "unreferenced")}</div>
+    <div class="bar-key"><span>${used} imported directly</span><span>${reach} via an imported package</span><span>${tests} tests only</span><span>${cold} no code path</span></div>
+    <div class="stats">
+      <div class="stat"><b>${ov.releases.toLocaleString()}</b><span>packages installed</span></div>
+      <div class="stat"><b>${ov.direct}</b><span>direct dependencies</span></div>
+    </div>
+    <h3>Change one dependency</h3>
+    ${plan.slice(0, 5).map((p) => `
+      <div class="fix" data-pkg="${esc(p.dependency)}">
+        <span class="fix-name">${esc(p.dependency)}@${esc(p.version)}</span>
+        <span class="fix-n">${p.exclusive}</span>
+        <span class="fix-sub">${p.exclusive} advisories come in only through it (${p.vulns} in total)</span>
+      </div>`).join("") || `<div class="empty">No vulnerable chains.</div>`}
+    <h3 style="margin-top:20px">Top weakness classes</h3>
+    <div>${(ov.top_weaknesses || []).map((w) => `<span class="tag">${esc(w.cwe)} · ${w.n}</span>`).join(" ") || `<span class="hint">No CWE data.</span>`}</div>
+  `;
+  document.querySelectorAll(".fix").forEach((el) => el.addEventListener("click", () => showPackage(el.dataset.pkg)));
+}
+
+/* ---------- list ---------- */
+function renderList() {
+  const reach = $("#f-reach").value, sev = $("#f-sev").value, text = $("#f-text").value.toLowerCase(), vx = $("#f-vex").value;
+  const stale = new Set(state.stale || []);
+  const vexOk = (v) => !vx || (vx === "open" ? !v.vex : vx === "stale" ? stale.has(v.id) : v.vex?.status === vx);
+  const rows = uniqueBy(state.vulns, "id").filter((v) =>
+    vexOk(v) && (!reach || v.reach === reach) &&
+    (!sev || (sev === "critical" ? v.severity === "critical" : SEV_RANK[v.severity] >= 3)) &&
+    (!text || `${v.package} ${v.summary} ${v.id}`.toLowerCase().includes(text)));
+  $("#vuln-list").innerHTML = rows.slice(0, 400).map((v) => `
+    <div class="row" data-id="${esc(v.id)}">
+      <span class="rail reach-${v.reach}"></span>
+      <span class="title">${esc(v.package)}@${esc(v.version)}: ${esc(v.summary)}</span>
+      <span class="pill sev-${esc(v.severity)}">${esc(v.severity)}</span>
+      <span class="meta">${esc(v.id)} · <span class="tag ${v.reach}">${REACH_LABEL[v.reach]}</span>${v.dev ? `<span class="tag">dev</span>` : ""}${v.vex ? ` <span class="vex ${esc(v.vex.status)}">${esc(v.vex.status.replace("_", " "))}</span> <span class="tier">${v.vex.tier === "human" ? "human" : "tier " + esc(v.vex.tier)}</span>` : ""} via ${esc((v.roots || []).slice(0, 3).join(", ") || "direct")}</span>
+    </div>`).join("") || `<div class="empty">Nothing matches.</div>`;
+  document.querySelectorAll(".row").forEach((el) => el.addEventListener("click", () => showVuln(el.dataset.id)));
+}
+["#f-vex", "#f-reach", "#f-sev"].forEach((s) => $(s).addEventListener("change", renderList));
+$("#f-text").addEventListener("input", renderList);
+
+/* ---------- graph ---------- */
+const COLORS = { used: "#ff5b2e", reachable: "#f0b43c", "test-only": "#5d6874", unreferenced: "#5d6874" };
+
+async function renderGraph() {
+  const g = await api(`/api/projects/${state.project}/graph`);
+  const elements = [
+    ...g.nodes.map((n) => ({ data: { ...n, color: n.kind === "vuln" ? COLORS[n.reach] : null } })),
+    ...g.edges.map((e, i) => ({ data: { id: `e${i}`, ...e } })),
+  ];
+  if (state.cy) state.cy.destroy();
+  state.cy = cytoscape({
+    container: $("#cy"),
+    elements,
+    maxZoom: 1.8,
+    minZoom: 0.15,
+    style: [
+      { selector: "node", style: { "background-color": "#9aa4af", label: "data(label)", color: "#c9c4b9", "font-size": 9, "font-family": "JetBrains Mono, monospace", width: 10, height: 10, "text-valign": "bottom", "text-margin-y": 3, "min-zoomed-font-size": 7 } },
+      { selector: "node[kind='project']", style: { "background-color": "#ece7dc", width: 26, height: 26, "font-size": 13, "font-weight": 700, color: "#ece7dc" } },
+      { selector: "node[kind='vuln']", style: { "background-color": "data(color)", shape: "diamond", width: 13, height: 13, label: "" } },
+      { selector: "node[kind='vuln'][reach='used']", style: { width: 17, height: 17 } },
+      { selector: "node[kind='file']", style: { "background-color": "#79a8ff", shape: "round-rectangle", width: 12, height: 9, color: "#79a8ff" } },
+      { selector: "node[?dev]", style: { opacity: 0.55 } },
+      { selector: "edge", style: { width: 1, "line-color": "#39414b", "curve-style": "bezier", "target-arrow-shape": "triangle", "target-arrow-color": "#39414b", "arrow-scale": 0.6 } },
+      { selector: "edge[type='AFFECTS']", style: { "line-color": "#5a2a1e", "target-arrow-color": "#5a2a1e", "line-style": "dashed" } },
+      { selector: "edge[type='IMPORTS']", style: { "line-color": "#2d4670", "target-arrow-color": "#2d4670" } },
+      { selector: ".faded", style: { opacity: 0.12 } },
+      { selector: ".hot", style: { "line-color": "#ff5b2e", "target-arrow-color": "#ff5b2e", width: 2.5, opacity: 1 } },
+      { selector: "node.hot", style: { "border-width": 2, "border-color": "#ff5b2e", opacity: 1 } },
+    ],
+    layout: { name: "cose", animate: false, nodeRepulsion: 9000, idealEdgeLength: 46, numIter: 1200, randomize: true },
+  });
+  applyHideCold();
+  state.cy.on("tap", "node", (evt) => {
+    const d = evt.target.data();
+    if (d.kind === "vuln") showVuln(d.id);
+    else if (d.kind === "release") showPackage(d.label.replace(/@[^@]*$/, ""));
+    else if (d.kind === "file") showFile(d.path);
+  });
+  state.cy.on("tap", (evt) => { if (evt.target === state.cy) state.cy.elements().removeClass("faded hot"); });
+}
+
+function applyHideCold() {
+  if (!state.cy) return;
+  const hide = $("#hide-cold").checked;
+  state.cy.batch(() => {
+    state.cy.nodes("[kind='vuln']").forEach((n) => n.style("display", hide && n.data("reach") !== "used" && n.data("reach") !== "reachable" ? "none" : "element"));
+  });
+}
+$("#hide-cold").addEventListener("change", applyHideCold);
+$("#fit").addEventListener("click", () => state.cy && state.cy.fit(undefined, 30));
+
+function highlightChains(chains, extraIds = []) {
+  const cy = state.cy;
+  if (!cy) return;
+  cy.elements().removeClass("hot").addClass("faded");
+  const ids = new Set(extraIds);
+  for (const ch of chains) {
+    ch.forEach((id) => ids.add(id));
+    for (let i = 0; i < ch.length - 1; i++) cy.edges(`[source="${CSS.escape(ch[i])}"][target="${CSS.escape(ch[i + 1])}"]`).removeClass("faded").addClass("hot");
+  }
+  ids.forEach((id) => {
+    const n = cy.getElementById(id);
+    n.removeClass("faded").addClass("hot");
+    n.connectedEdges().filter((e) => ids.has(e.source().id()) && ids.has(e.target().id())).removeClass("faded");
+  });
+  const hot = cy.elements(".hot");
+  if (hot.length) cy.animate({ fit: { eles: hot, padding: 60 }, duration: 350 });
+}
+
+/* ---------- detail ---------- */
+function tab(name) {
+  document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === name));
+  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.id === `tab-${name}`));
+}
+document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => tab(b.dataset.tab)));
+
+function chainHtml(ch, hotLast = true) {
+  return `<div class="chain">${ch.map((k, i) => `<span class="${hotLast && i === ch.length - 1 ? "hot" : ""}">${esc(label(k))}</span>`).join('<span class="arrow">→</span>')}</div>`;
+}
+
+async function showVuln(vid) {
+  tab("detail");
+  $("#detail").innerHTML = `<div class="empty">Loading ${esc(vid)}…</div>`;
+  const pid = state.project;
+  const [d, sim] = await Promise.all([api(`/api/projects/${pid}/vulns/${encodeURIComponent(vid)}`), api(`/api/similar?vid=${encodeURIComponent(vid)}`)]);
+  const r = d.reachability || { level: "unreferenced", direct_files: [], via: [], symbol_hits: [] };
+  const pkg = d.chains[0] ? label(d.chains[0][d.chains[0].length - 1]).replace(/@[^@]*$/, "") : null;
+  const usage = pkg ? await api(`/api/projects/${pid}/usage?package=${encodeURIComponent(pkg)}`) : { files: [] };
+  const reachText = {
+    used: `Your code imports <b>${esc(pkg)}</b> directly${r.symbol_hits.length ? ` and touches <code>${r.symbol_hits.map(esc).join("</code>, <code>")}</code>, which the advisory names` : ""}.`,
+    reachable: `Your code does not import ${esc(pkg)} itself, but it imports ${r.via.map((v) => `<b>${esc(v.package)}</b>`).join(", ")}, which depend${r.via.length === 1 ? "s" : ""} on it.`,
+    "test-only": `Only test files import ${esc(pkg)} or the packages that pull it in.`,
+    unreferenced: `No source file imports ${esc(pkg)} or anything on the chains that pull it in. It likely ships with build or dev tooling.`,
+  }[r.level];
+  $("#detail").innerHTML = `
+    <p><span class="pill sev-${esc(d.severity)}">${esc(d.severity)}</span> ${d.score ? `CVSS ${esc(d.score)}` : ""} <span class="tag ${r.level}">${REACH_LABEL[r.level]}</span></p>
+    <h3>${esc(d.summary)}</h3>
+    <p class="mono">${esc(d.id)} ${(d.aliases || []).map(esc).join(" ")} · <a href="${esc(d.url)}" target="_blank" rel="noopener">advisory</a></p>
+    <p class="hint">Affected: ${esc(d.affected_range)}${d.fixed_in?.length ? ` · fixed in ${d.fixed_in.map(esc).join(", ")}` : ""} · ${(d.cwes || []).map((c) => `<span class="tag">${esc(c)}</span>`).join("")}</p>
+    <h4>Does your code reach it?</h4>
+    <div class="reach-box ${r.level}">${reachText}</div>
+    ${usage.files.filter((f) => !f.test).slice(0, 3).map((f) => `<p class="mono" style="margin-top:8px">${esc(f.path)} · uses ${f.symbols.slice(0, 8).map(esc).join(", ")}</p>${f.snippets.slice(0, 1).map((s) => `<pre class="code">${esc(s.code)}</pre>`).join("")}`).join("")}
+    <h4>How it gets in (${d.chains.length} shortest chain${d.chains.length === 1 ? "" : "s"})</h4>
+    ${d.chains.map((c) => chainHtml(c)).join("") || `<p class="hint">No chain found.</p>`}
+    <h4>VEX decisions</h4>
+    ${d.decisions.map((t) => `<div class="decision"><span class="vex ${t.stale ? "stale" : esc(t.status)}">${esc(t.status.replace("_", " "))}</span> <span class="tier">${t.tier === "human" ? "human" : "tier " + esc(t.tier)}${t.justification ? " · " + esc(t.justification) : ""}</span>${t.stale ? ` <span class="tag">stale: decided on ${esc(label(t.release))}</span>` : ""}
+      <div>${esc(t.impact_statement || "")}${t.action_statement ? ` <b>Action:</b> ${esc(t.action_statement)}` : ""}</div>
+      ${t.evidence.map((e) => `<div class="mono">evidence: ${esc(e.path)}:${e.line}</div>`).join("")}
+      <div class="who">${esc(t.author)}${t.model ? " · " + esc(t.model) : ""}${t.prompt_hash ? " · prompt " + esc(t.prompt_hash) : ""} · ${esc(t.created_at)}</div></div>`).join("") || `<p class="hint">No decision yet: it sits in the inbox and counts as open.</p>`}
+    <form class="triage-form" id="triage-form">
+      <select name="status"><option value="affected">affected</option><option value="not_affected">not affected</option><option value="under_investigation">under investigation</option></select>
+      <select name="justification"><option value="">justification (for not affected)</option><option>vulnerable_code_not_present</option><option>vulnerable_code_not_in_execute_path</option><option>vulnerable_code_cannot_be_controlled_by_adversary</option><option>inline_mitigations_already_exist</option><option>component_not_present</option></select>
+      <input class="full" name="note" placeholder="Why? (impact statement, or the fix for affected)" required>
+      <input name="path" placeholder="evidence file (optional)" value="${esc(usage.files.find((f) => !f.test)?.path || "")}">
+      <input name="line" placeholder="line" value="${esc(usage.files.find((f) => !f.test)?.lines?.[0] || "")}">
+      <button class="btn small full">Record decision</button>
+    </form>
+    <h4>What if we upgrade ${esc(pkg)}?</h4>
+    <div class="sim"><input id="sim-ver" value="${esc((d.fixed_in || [])[0] || (d.affected_range.match(/<\s*([0-9][\w.\-]*)\s*$/) || [])[1] || "")}" placeholder="version"><button class="btn small" id="sim-go">Simulate</button><span class="hint">Runs in a Relate transaction, then rolls back.</span></div>
+    <div id="sim-out"></div>
+    <p><button class="linkish" id="show-cypher">Show the Cypher behind this view</button></p>
+    <h4>Same bug class elsewhere (vector search)</h4>
+    ${sim.map((s) => `<div class="decision"><span class="pill sev-${esc(s.severity)}">${esc(s.severity)}</span> ${esc(s.summary)} <div class="who">${esc(s.id)} · ${s.packages.map(esc).join(", ")} · in ${s.projects.map(esc).join(", ") || "no scanned project"} · score ${s.score.toFixed(2)}</div></div>`).join("")}
+  `;
+  $("#triage-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const st = f.get("status");
+    try {
+      await api("/api/decisions", { method: "POST", body: { project: pid, vuln: vid, status: st, justification: f.get("justification") || null,
+        impact_statement: st === "affected" ? "" : f.get("note"), action_statement: st === "affected" ? f.get("note") : "",
+        evidence_path: f.get("path") || null, evidence_line: Number(f.get("line")) || null } });
+      await selectProject(pid);
+      showVuln(vid);
+    } catch (err) { alertInline(err.message); }
+  });
+  $("#sim-go").addEventListener("click", async () => {
+    try {
+      const r = await api(`/api/projects/${pid}/simulate?package=${encodeURIComponent(pkg)}&version=${encodeURIComponent($("#sim-ver").value)}`);
+      $("#sim-out").innerHTML = `<div class="reach-box ${r.cleared.length ? "" : "used"}" style="margin-top:8px">${esc(r.package)} ${esc(r.from)} → ${esc(r.to)}: clears <b>${r.cleared.length}</b> advisor${r.cleared.length === 1 ? "y" : "ies"}, ${r.still_affecting.length} still apply. Project goes from ${r.vulns_before} to ${r.vulns_after}. ${r.decisions_that_go_stale.length} recorded decision${r.decisions_that_go_stale.length === 1 ? "" : "s"} would go stale. Rolled back: nothing was saved.</div>`;
+    } catch (err) { $("#sim-out").innerHTML = `<p class="hint">${esc(err.message)}</p>`; }
+  });
+  $("#show-cypher").addEventListener("click", () => {
+    $("#query").value = `// How ${vid} reaches ${pid}, and which of our files import anything on the way
+MATCH (proj:Project {id: '${pid}'})-[:INCLUDES]->(r:Release)<-[:AFFECTS]-(v:Vuln {id: '${vid}'})
+MATCH path = (r)<-[:DEPENDS_ON*0..12 {project: '${pid}'}]-(root:Release)<-[:DEPENDS_ON {project: '${pid}'}]-(proj)
+WITH v, path ORDER BY length(path) LIMIT 5
+UNWIND nodes(path) AS hop
+OPTIONAL MATCH (hop)-[:VERSION_OF]->(:Package)<-[i:IMPORTS]-(f:SourceFile)<-[:HAS_FILE]-(:Project {id: '${pid}'})
+RETURN [n IN reverse(nodes(path)) | n.name + '@' + n.version] AS chain,
+       hop.name AS package, collect(DISTINCT f.path + ':' + toString(i.lines[0]))[0..3] AS imported_at`;
+    tab("cypher");
+    if (!STATIC) runCypher();
+  });
+  highlightChains(d.chains, [d.id, ...usage.files.filter((f) => !f.test).map((f) => "file:" + f.path)]);
+}
+
+async function showPackage(name) {
+  tab("detail");
+  const pid = state.project;
+  const [why, dep, usage] = await Promise.all([
+    api(`/api/projects/${pid}/why?package=${encodeURIComponent(name)}`),
+    api(`/api/projects/${pid}/dependents?package=${encodeURIComponent(name)}`),
+    api(`/api/projects/${pid}/usage?package=${encodeURIComponent(name)}`),
+  ]);
+  const vulns = uniqueBy(state.vulns.filter((v) => v.package === name || (v.roots || []).includes(name)), "id");
+  $("#detail").innerHTML = `
+    <h3>${esc(name)}</h3>
+    <h4>Why is it installed?</h4>
+    ${why.chains.map((c) => chainHtml(c)).join("") || `<p class="hint">Not installed in this project.</p>`}
+    <h4>Blast radius if it were compromised</h4>
+    ${dep.releases.map((r) => `<p><code>${esc(label(r.release))}</code>: ${r.transitive_dependents} packages depend on it; it reaches your direct dependencies ${r.direct_dependencies_affected.map((x) => `<b>${esc(x)}</b>`).join(", ") || "none"}.</p>`).join("")}
+    <h4>Where your code uses it</h4>
+    ${usage.files.map((f) => `<p class="mono">${esc(f.path)}${f.test ? " (test)" : ""} · ${f.symbols.slice(0, 10).map(esc).join(", ")}</p>`).join("") || `<p class="hint">No source file imports it directly.</p>`}
+    <h4>Vulnerabilities in or through it (${vulns.length})</h4>
+    ${vulns.slice(0, 40).map((v) => `<div class="row" data-id="${esc(v.id)}"><span class="rail reach-${v.reach}"></span><span class="title">${esc(v.package)}: ${esc(v.summary)}</span><span class="pill sev-${esc(v.severity)}">${esc(v.severity)}</span></div>`).join("")}
+  `;
+  $("#detail").querySelectorAll(".row").forEach((el) => el.addEventListener("click", () => showVuln(el.dataset.id)));
+  highlightChains(why.chains, usage.files.map((f) => "file:" + f.path));
+}
+
+async function showFile(path) {
+  tab("detail");
+  const pid = state.project;
+  const rows = await api("/api/cypher", { method: "POST", body: { query: "MATCH (:Project {id: $pid})-[:HAS_FILE]->(f:SourceFile {path: $path})-[i:IMPORTS]->(pk:Package) RETURN pk.name AS package, i.symbols AS symbols, i.lines AS lines", params: { pid, path } } });
+  $("#detail").innerHTML = `<h3 class="mono">${esc(path)}</h3><h4>Imports</h4>${rows.rows.map((r) => `<p><b class="fix-name" style="cursor:pointer" data-pkg="${esc(r.package)}">${esc(r.package)}</b> line ${r.lines.join(", ")} · ${r.symbols.slice(0, 12).map(esc).join(", ")}</p>`).join("")}`;
+  $("#detail").querySelectorAll("[data-pkg]").forEach((el) => el.addEventListener("click", () => showPackage(el.dataset.pkg)));
+}
+
+function alertInline(msg) { const el = document.createElement("p"); el.className = "hint"; el.style.color = "var(--fault)"; el.textContent = msg; $("#detail").prepend(el); }
+
+/* ---------- upgrade plan ---------- */
+$("#show-plan").addEventListener("click", async () => {
+  tab("detail");
+  const plan = await api(`/api/projects/${state.project}/upgrade-plan`);
+  $("#detail").innerHTML = `<h3>Safe upgrade plan</h3><p class="hint">The minimum bumps that clear every advisory still open or affected. Advisories decided not affected are left out.</p>
+    ${plan.slice(0, 40).map((p) => `<div class="plan-row"><b>${esc(p.action)}</b><div class="hint">${esc(p.package)}@${esc(p.installed)} · clears ${p.clears.length}${p.severe ? `, ${p.severe} high or critical` : ""}${p.unknown_fix.length ? ` · ${p.unknown_fix.length} with no fixed release named` : ""}${p.via.length ? ` · pulled in by ${p.via.map(esc).join(", ")}` : ""}</div></div>`).join("") || `<p class="hint">Nothing left to fix.</p>`}`;
+});
+
+/* ---------- agent ---------- */
+function addMsg(cls, html) {
+  const el = document.createElement("div");
+  el.className = `msg ${cls}`;
+  el.innerHTML = html;
+  $("#chat").appendChild(el);
+  el.scrollIntoView({ block: "end" });
+  return el;
+}
+function traceHtml(trace) {
+  if (!trace?.length) return "";
+  return `<div class="trace">${trace.map((t) => `<div>→ ${esc(t.tool)}(${esc(JSON.stringify(t.input))})</div>`).join("")}</div>`;
+}
+async function runAgent(path, body, question) {
+  addMsg("user", esc(question));
+  const pending = addMsg("bot", "Working through the graph…");
+  try {
+    const r = await api(path, { method: "POST", body });
+    pending.innerHTML = (r.replay ? `<span class="replay">Recorded run from ${esc(r.at)} (${esc(r.model || "")}). Add a key to run it live.</span><br>` : "") + esc(r.answer) + traceHtml(r.trace);
+    state.history.push({ role: "user", content: question }, { role: "assistant", content: r.answer });
+    if (!r.replay && r.trace?.some((t) => t.tool === "record_vex_decision")) await selectProject(state.project);
+  } catch (e) {
+    pending.classList.add("err");
+    pending.textContent = e.message;
+  }
+}
+$("#ask").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const q = $("#question").value.trim();
+  if (!q) return;
+  $("#question").value = "";
+  runAgent("/api/agent/ask", { question: q, project: state.project, history: state.history }, q);
+});
+$("#auto-triage").addEventListener("click", async (e) => {
+  e.target.disabled = true;
+  await runAgent("/api/agent/triage", { project: state.project, n: 8 }, `Auto-triage ${state.project}`);
+  e.target.disabled = false;
+});
+
+/* ---------- cypher ---------- */
+const EXAMPLES = [
+  ["Vulns your code imports", `MATCH (p:Project {id: $pid})-[:HAS_FILE]->(f:SourceFile)-[:IMPORTS]->(pk:Package)<-[:VERSION_OF]-(r:Release)<-[:AFFECTS]-(v:Vuln)
+WHERE NOT f.test AND (p)-[:INCLUDES]->(r)
+RETURN v.id, v.severity, r.name + '@' + r.version AS release, collect(DISTINCT f.path)[0..3] AS files
+ORDER BY v.severity LIMIT 25`],
+  ["Deepest vulnerable chains", `MATCH (p:Project {id: $pid})-[:INCLUDES]->(r:Release)<-[:AFFECTS]-(v:Vuln)
+MATCH path = shortestPath((p)-[:DEPENDS_ON*..12]->(r))
+WHERE all(e IN relationships(path) WHERE e.project = $pid)
+RETURN v.id, length(path) AS depth, [n IN nodes(path) | coalesce(n.name, n.id)] AS chain
+ORDER BY depth DESC LIMIT 10`],
+  ["Maintainers with most reach", `MATCH (p:Project {id: $pid})-[:INCLUDES]->(r:Release)-[:VERSION_OF]->(:Package)-[:MAINTAINED_BY]->(m:Maintainer)
+RETURN m.name, count(DISTINCT r) AS packages ORDER BY packages DESC LIMIT 15`],
+  ["Bug classes across projects", `MATCH (p:Project)-[:INCLUDES]->(:Release)<-[:AFFECTS]-(v:Vuln)-[:CLASSIFIED_AS]->(w:Weakness)
+RETURN w.id, count(DISTINCT v) AS vulns, collect(DISTINCT p.id) AS projects ORDER BY vulns DESC LIMIT 15`],
+  ["Licenses in use", `MATCH (:Project {id: $pid})-[:INCLUDES]->(r:Release)
+RETURN coalesce(r.license, 'unknown') AS license, count(*) AS n ORDER BY n DESC LIMIT 15`],
+  ["VEX decisions + evidence", `MATCH (x:VexDecision)-[:FOR]->(p:Project {id: $pid}), (x)-[:ASSESSES]->(v:Vuln)
+OPTIONAL MATCH (x)-[e:EVIDENCE]->(f:SourceFile)
+OPTIONAL MATCH (x)-[:FOR_VERSION]->(r:Release)
+RETURN v.id, x.status, x.tier, x.author, f.path + ':' + toString(e.line) AS evidence,
+       NOT (p)-[:INCLUDES]->(r) AS stale, x.impact_statement
+ORDER BY x.tier DESC LIMIT 30`],
+  ["Triage funnel", `MATCH (p:Project {id: $pid})-[:INCLUDES]->(:Release)<-[:AFFECTS]-(v:Vuln)
+WITH DISTINCT p, v
+OPTIONAL MATCH (x:VexDecision)-[:ASSESSES]->(v), (x)-[:FOR]->(p), (x)-[:FOR_VERSION]->(r:Release)
+WHERE (p)-[:INCLUDES]->(r)
+WITH v, collect(x) AS xs
+RETURN CASE WHEN size(xs) = 0 THEN 'open' ELSE xs[0].status + ' (tier ' + xs[0].tier + ')' END AS outcome, count(*) AS advisories
+ORDER BY advisories DESC`],
+  ["Same bug class, vector + graph", `MATCH (seed:Vuln)-[:AFFECTS]->(:Release)<-[:INCLUDES]-(:Project {id: $pid})
+WITH seed LIMIT 1
+MATCH (v:Vuln)
+SEARCH v IN (VECTOR INDEX vuln_embedding FOR seed.embedding LIMIT 8) SCORE AS score
+OPTIONAL MATCH (v)-[:AFFECTS]->(r:Release)<-[:INCLUDES]-(p:Project)
+RETURN seed.id AS like, v.id, v.summary, score, collect(DISTINCT p.id) AS projects`],
+];
+function renderExamples() {
+  $("#examples").innerHTML = EXAMPLES.map(([n], i) => `<button data-i="${i}">${esc(n)}</button>`).join("");
+  $("#examples").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { $("#query").value = EXAMPLES[b.dataset.i][1]; runCypher(); }));
+}
+async function runCypher() {
+  $("#result").innerHTML = `<div class="hint">Running…</div>`;
+  try {
+    const r = await api("/api/cypher", { method: "POST", body: { query: $("#query").value, params: { pid: state.project } } });
+    const cols = r.rows.length ? Object.keys(r.rows[0]) : [];
+    const cell = (v) => esc(typeof v === "object" && v !== null ? JSON.stringify(v) : v);
+    $("#result").innerHTML = `<p class="hint">${r.count} row${r.count === 1 ? "" : "s"}${r.truncated ? " (first 200 shown)" : ""}</p>
+      <table><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr>${r.rows.map((row) => `<tr>${cols.map((c) => `<td>${cell(row[c])}</td>`).join("")}</tr>`).join("")}</table>`;
+  } catch (e) {
+    $("#result").innerHTML = `<div class="msg bot err">${esc(e.message)}</div>`;
+  }
+}
+$("#run").addEventListener("click", runCypher);
+$("#query").addEventListener("keydown", (e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") runCypher(); });
+
+/* ---------- scan ---------- */
+$("#open-scan").addEventListener("click", () => $("#scan-dialog").showModal());
+$("#scan-go").addEventListener("click", async (e) => {
+  e.preventDefault();
+  const url = $("#scan-url").value.trim(), file = $("#scan-file").files[0], name = $("#scan-name").value.trim();
+  const status = $("#scan-status");
+  e.target.disabled = true;
+  status.textContent = url ? "Cloning, resolving dependencies and fetching advisories… (large repos take a minute)" : "Reading lockfile and fetching advisories…";
+  try {
+    let r;
+    if (url) r = await api("/api/scan/url", { method: "POST", body: { url, name: name || null } });
+    else if (file) {
+      if (!name) throw new Error("Give the project a name.");
+      const fd = new FormData(); fd.append("file", file); fd.append("name", name);
+      r = await api("/api/scan/upload", { method: "POST", body: fd });
+    } else throw new Error("Enter a repository URL or choose a lockfile.");
+    status.textContent = `Loaded ${r.releases} packages, ${r.vulns} advisories, ${r.source_files ?? 0} source files.`;
+    $("#scan-dialog").close();
+    const projects = await api("/api/projects");
+    $("#project").innerHTML = projects.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${p.ecosystem})</option>`).join("");
+    await selectProject(r.project);
+  } catch (err) {
+    status.textContent = err.message;
+  } finally {
+    e.target.disabled = false;
+  }
+});
+
+$("#project").addEventListener("change", (e) => selectProject(e.target.value));
+boot().catch((e) => { $("#summary").innerHTML = `<div class="msg bot err">${esc(e.message)}</div>`; });

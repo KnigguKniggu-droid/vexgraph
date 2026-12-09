@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "ethers", "releases": [{"release": "npm:ethers@6.17.0", "transitive_dependents": 0, "direct_dependencies_affected": ["ethers"]}]}

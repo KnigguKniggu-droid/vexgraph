@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "helmet-csp", "chains": [["owasp-nodegoat", "npm:helmet@2.3.0", "npm:helmet-csp@1.2.2"]]}

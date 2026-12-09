@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "npm-user-validate", "releases": [{"release": "npm:npm-user-validate@0.1.5", "transitive_dependents": 2, "direct_dependencies_affected": ["grunt-npm-install"]}]}

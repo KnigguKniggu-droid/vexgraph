@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "uuid", "chains": [["owasp-juice-shop", "npm:sequelize@6.37.8", "npm:uuid@8.3.2"], ["owasp-juice-shop", "npm:nyc@15.1.0", "npm:istanbul-lib-processinfo@2.0.3", "npm:uuid@8.3.2"]]}

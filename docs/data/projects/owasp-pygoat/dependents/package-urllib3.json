@@ -1,0 +1,1 @@
+{"project": "owasp-pygoat", "package": "urllib3", "releases": [{"release": "pypi:urllib3@1.26.9", "transitive_dependents": 3, "direct_dependencies_affected": ["docker", "requests", "requests-oauthlib", "urllib3"]}]}

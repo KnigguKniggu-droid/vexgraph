@@ -1,0 +1,89 @@
+"""Write the UI plus pre-computed API responses to a folder (docs/ for GitHub
+Pages), so the graph can be explored with nothing installed. Mirrors the URL
+scheme in web/app.js: /api/a/b?k=v -> data/a/b/k-v.json."""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+from pathlib import Path
+from urllib.parse import quote
+
+from . import queries as Q, vex
+from .store import ROOT, Store
+
+WEB = ROOT / "web"
+
+
+def _enc(v: str) -> str:
+    return quote(str(v), safe="-_.!~*'()").replace("%", "_")
+
+
+def _write(out: Path, api_path: str, data, params: dict | None = None) -> None:
+    rel = api_path.removeprefix("/api/")
+    for k, v in (params or {}).items():
+        rel += f"/{k}-{_enc(v)}"
+    f = out / "data" / f"{rel}.json"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(data, default=str))
+
+
+def _examples() -> list[str]:
+    src = (WEB / "app.js").read_text()
+    block = src[src.index("const EXAMPLES = ["):src.index("function renderExamples")]
+    return re.findall(r'\["[^"]+", `([^`]+)`\]', block)
+
+
+def export(db: Store, out_dir: str = "docs") -> dict:
+    out = ROOT / out_dir if not Path(out_dir).is_absolute() else Path(out_dir)
+    if (out / "data").exists():
+        shutil.rmtree(out / "data")
+    out.mkdir(parents=True, exist_ok=True)
+    html = (WEB / "index.html").read_text().replace("/static/", "./")
+    html = html.replace('<script src="./vendor/cytoscape.min.js"></script>',
+                        '<script>window.FAULTLINE_STATIC = true;</script>\n  <script src="./vendor/cytoscape.min.js"></script>')
+    (out / "index.html").write_text(html)
+    for name in ("app.js", "style.css"):
+        shutil.copy(WEB / name, out / name)
+    shutil.copytree(WEB / "vendor", out / "vendor", dirs_exist_ok=True)
+    (out / ".nojekyll").write_text("")
+
+    files = 0
+    _write(out, "/api/status", {"store": "data/graph (snapshot)", "counts": db.counts(), "agent": False, "static": True})
+    projects = Q.projects(db)
+    _write(out, "/api/projects", projects)
+    examples = _examples()
+    for p in projects:
+        pid = p["id"]
+        base = f"/api/projects/{pid}"
+        _write(out, base, {**Q.overview(db, pid), "funnel": vex.funnel(db, pid)})
+        vulns = Q.vulns(db, pid)
+        _write(out, f"{base}/vulns", vulns)
+        _write(out, f"{base}/fix-plan", (plan := Q.fix_plan(db, pid)))
+        _write(out, f"{base}/upgrade-plan", vex.upgrade_plan(db, pid))
+        _write(out, f"{base}/graph", Q.risk_graph(db, pid))
+        _write(out, f"{base}/decisions", vex.decisions(db, pid))
+        _write(out, f"{base}/openvex", vex.openvex(db, pid))
+        packages = {v["package"] for v in vulns} | {r for v in vulns for r in v["roots"]} | {x["dependency"] for x in plan}
+        files += 6
+        for vid in sorted({v["id"] for v in vulns}):
+            _write(out, f"{base}/vulns/{vid}", Q.vuln_paths(db, pid, vid))
+            _write(out, "/api/similar", Q.similar(db, None, vid), {"vid": vid})
+            files += 2
+        for pkg in sorted(packages):
+            _write(out, f"{base}/why", Q.why(db, pid, pkg), {"package": pkg})
+            _write(out, f"{base}/dependents", Q.dependents(db, pid, pkg), {"package": pkg})
+            _write(out, f"{base}/usage", Q.code_usage(db, pid, pkg), {"package": pkg})
+            files += 3
+        for i, q in enumerate(examples):
+            try:
+                _write(out, f"/api/cypher/{pid}/{i}", Q.read_cypher(db, q, {"pid": pid}))
+                files += 1
+            except Exception:
+                pass
+        run = vex.last_run(db, pid, "triage")
+        if run:
+            _write(out, f"/api/agent/replay/{pid}", run)
+    size = sum(f.stat().st_size for f in out.rglob("*") if f.is_file())
+    return {"out": str(out), "json_files": files, "bytes": size}

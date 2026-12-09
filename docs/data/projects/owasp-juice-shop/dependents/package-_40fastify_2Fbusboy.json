@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "@fastify/busboy", "releases": [{"release": "npm:@fastify/busboy@2.1.1", "transitive_dependents": 5, "direct_dependencies_affected": ["@ai-sdk/openai-compatible", "ai"]}]}

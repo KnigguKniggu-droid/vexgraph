@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "xml2js", "releases": [{"release": "npm:xml2js@0.4.4", "transitive_dependents": 1, "direct_dependencies_affected": ["selenium-webdriver"]}]}
