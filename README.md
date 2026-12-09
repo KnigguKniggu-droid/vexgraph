@@ -92,6 +92,7 @@ Relate features this uses, all in-process from Python (`pip install relate-db`):
 - **What-if upgrades.** It shows which advisories a bump clears and which decisions would go stale. This runs in a Relate transaction that is rolled back.
 - **Safe upgrade plan:** the minimum bumps that clear everything still open or affected.
 - **OpenVEX export** and a **CI gate** (`vexgraph check <project> --fail-on affected|open`, exit 1 on failure).
+- **Install guard** for coding agents: a Claude Code hook that blocks `npm install` / `pip install` of versions with known high or critical advisories.
 - **MCP server** for coding agents: `get_reachable_vulns`, `explain_path`, `get_vex_evidence`, `safe_upgrade_plan`, `simulate_upgrade`, `record_vex_decision` and more.
 
 ## Setup and run
@@ -147,6 +148,16 @@ vexgraph ask owasp-juice-shop "Which critical advisory does our code actually ca
 ```
 
 Then ask your agent, for example, "Can I ignore GHSA-8q59-q68h-6hv4 in owasp-pygoat?" It calls `get_vex_evidence` and `explain_path`, and gets the decision, the chain and the line of code. If the web app is running, the MCP server opens the store read-only.
+
+### Guard a coding agent's installs (Claude Code hook)
+
+`vexgraph guard` looks up the exact versions an `npm install` or `pip install` command would add, in the same advisory sources the scanner uses. As a Claude Code `PreToolUse` hook it blocks installs that bring known high or critical advisories (exit code 2), and the agent sees why and can pick a fixed version. Copy [`examples/claude-code-settings.json`](examples/claude-code-settings.json) into your project's `.claude/settings.json`.
+
+```bash
+vexgraph guard 'npm install lodash@4.17.11'   # prints the advisories for that version
+```
+
+If the lookup itself fails (offline, registry down), the guard lets the command through and says so, so it never wedges the agent.
 
 ## Where the data lives
 

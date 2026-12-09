@@ -67,3 +67,12 @@ def test_requires_txt_sections_become_markers():
     from vexgraph.ingest_pypi import _requires_txt
     assert _requires_txt("a>=1\n\n[crypto]\nb\n\n[:python_version < '3']\nc\n") == [
         "a>=1", 'b; extra == "crypto"', "c; (python_version < '3')"]
+
+
+def test_guard_finds_install_targets():
+    from vexgraph.guard import _targets
+    assert _targets("cd app && npm install lodash@4.17.11 @types/node@20.1.0 -D") == [
+        ("npm", "lodash", "4.17.11"), ("npm", "@types/node", "20.1.0")]
+    assert _targets("pip install -r requirements.txt pyyaml==5.1 'requests[socks]'") == [
+        ("pypi", "pyyaml", "5.1"), ("pypi", "requests", None)]
+    assert _targets("ls -la; git status") == []

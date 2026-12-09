@@ -40,6 +40,9 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("project")
     m.add_argument("package")
     m.add_argument("version")
+    g = sub.add_parser("guard", help="check an install command for known advisories (Claude Code hook with --hook)")
+    g.add_argument("command", nargs="?", default="")
+    g.add_argument("--hook", action="store_true", help="read a PreToolUse event on stdin; exit 2 blocks the install")
     e = sub.add_parser("export-static", help="write the UI and data to a folder for GitHub Pages")
     e.add_argument("out", nargs="?", default="docs")
     args = ap.parse_args(argv)
@@ -48,6 +51,13 @@ def main(argv: list[str] | None = None) -> int:
         from .server import main as serve
 
         serve()
+        return 0
+    if args.cmd == "guard":
+        from . import guard
+
+        if args.hook:
+            return guard.hook_main()
+        print(json.dumps(guard.check(args.command), indent=2))
         return 0
     if args.cmd == "mcp":
         from .mcp_server import main as mcp
