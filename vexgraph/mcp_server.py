@@ -1,7 +1,7 @@
 """MCP server: lets any coding agent (Claude Code, Cursor, Codex...) ask the
 dependency graph before it adds, upgrades or removes a package.
 
-    python -m faultline.mcp_server            # stdio
+    python -m vexgraph.mcp_server            # stdio
 
 If the web app already holds the store for writing, this server opens it
 read-only and the record_triage tool reports that it is unavailable.
@@ -26,7 +26,7 @@ def _open() -> Store:
 
 db = _open()
 mcp = MCPServer(
-    "faultline",
+    "vexgraph",
     instructions=(
         "Dependency and vulnerability graph for scanned projects, stored in Relate. "
         "Call list_projects first. Before adding or upgrading a dependency, call why_installed and "

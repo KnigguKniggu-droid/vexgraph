@@ -42,7 +42,7 @@ def export(db: Store, out_dir: str = "docs") -> dict:
     out.mkdir(parents=True, exist_ok=True)
     html = (WEB / "index.html").read_text().replace("/static/", "./")
     html = html.replace('<script src="./vendor/cytoscape.min.js"></script>',
-                        '<script>window.FAULTLINE_STATIC = true;</script>\n  <script src="./vendor/cytoscape.min.js"></script>')
+                        '<script>window.VEXGRAPH_STATIC = true;</script>\n  <script src="./vendor/cytoscape.min.js"></script>')
     (out / "index.html").write_text(html)
     for name in ("app.js", "style.css"):
         shutil.copy(WEB / name, out / name)

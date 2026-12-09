@@ -1,6 +1,6 @@
 import json
 
-from faultline import ingest_code, ingest_npm
+from vexgraph import ingest_code, ingest_npm
 
 
 LOCK = {
@@ -64,6 +64,6 @@ def test_build_tooling_counts_as_test_code():
 
 
 def test_requires_txt_sections_become_markers():
-    from faultline.ingest_pypi import _requires_txt
+    from vexgraph.ingest_pypi import _requires_txt
     assert _requires_txt("a>=1\n\n[crypto]\nb\n\n[:python_version < '3']\nc\n") == [
         "a>=1", 'b; extra == "crypto"', "c; (python_version < '3')"]

@@ -18,7 +18,7 @@ from typing import Any, Callable
 import relate
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_STORE = os.environ.get("FAULTLINE_STORE", str(ROOT / "data" / "graph"))
+DEFAULT_STORE = os.environ.get("VEXGRAPH_STORE", str(ROOT / "data" / "graph"))
 EMBED_DIM = 256
 
 SCHEMA = [

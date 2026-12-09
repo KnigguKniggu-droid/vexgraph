@@ -1,7 +1,7 @@
-"""The Faultline agent: Claude with graph tools over the Relate store.
+"""The Vexgraph agent: Claude with graph tools over the Relate store.
 
 Needs your own Anthropic key (ANTHROPIC_API_KEY, or `ant auth login`).
-Model: claude-opus-5-5 by default; set FAULTLINE_MODEL to change it.
+Model: claude-opus-5-5 by default; set VEXGRAPH_MODEL to change it.
 Every tool call and its result are returned as a trace, so the UI can
 show exactly which graph questions the agent asked.
 """
@@ -17,9 +17,9 @@ from typing import Any
 from . import queries as Q, vex
 from .store import Store
 
-MODEL = os.environ.get("FAULTLINE_MODEL", "claude-opus-5-5")
+MODEL = os.environ.get("VEXGRAPH_MODEL", "claude-opus-5-5")
 
-SYSTEM = """You are Faultline, a dependency-security analyst. You decide whether known
+SYSTEM = """You are Vexgraph, a dependency-security analyst. You decide whether known
 vulnerabilities actually affect a project, using a Relate graph that links the project's
 own source files, the packages they import, the full dependency tree and the advisories.
 

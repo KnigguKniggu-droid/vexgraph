@@ -2,15 +2,15 @@
   "format_version": 9,
   "next_node_id": 5942,
   "next_rel_id": 37524,
-  "checkpoint_lsn": 36,
-  "commit_ts": 80,
+  "checkpoint_lsn": 37,
+  "commit_ts": 92,
   "node_parts": [
     {
-      "path": "nodes/0-262144-f875864f15967122877b4852e378bf18.parquet",
+      "path": "nodes/0-262144-08b1901c16883b39a58ea7bd4e2adbf6.parquet",
       "id_lo": 0,
       "id_hi": 262144,
       "rows": 5780,
-      "bytes": 1052321
+      "bytes": 1048564
     }
   ],
   "rel_parts": [
@@ -22,8 +22,8 @@
       "bytes": 212913
     }
   ],
-  "bytes_per_node": 181.06318999817483,
-  "bytes_per_rel": 14.420790941764292,
+  "bytes_per_node": 181.16797002294382,
+  "bytes_per_rel": 14.385136046552798,
   "codec": "parquet",
   "indexes": [
     {

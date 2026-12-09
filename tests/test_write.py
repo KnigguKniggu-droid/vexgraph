@@ -4,8 +4,8 @@ import shutil
 
 import pytest
 
-from faultline import vex
-from faultline.store import DEFAULT_STORE, Store
+from vexgraph import vex
+from vexgraph.store import DEFAULT_STORE, Store
 
 
 @pytest.fixture()

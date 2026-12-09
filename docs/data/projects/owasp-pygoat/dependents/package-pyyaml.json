@@ -1,1 +1,1 @@
-{"project": "owasp-pygoat", "package": "pyyaml", "releases": [{"release": "pypi:pyyaml@5.1", "transitive_dependents": 1, "direct_dependencies_affected": ["pre-commit", "pyyaml"]}]}
+{"project": "owasp-pygoat", "package": "pyyaml", "releases": [{"release": "pypi:pyyaml@5.1", "transitive_dependents": 1, "direct_dependencies_affected": ["pyyaml", "pre-commit"]}]}

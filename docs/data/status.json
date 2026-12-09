@@ -1,1 +1,1 @@
-{"store": "data/graph (snapshot)", "counts": {"nodes": {"Maintainer": 817, "Package": 1472, "Project": 3, "Release": 2131, "SourceFile": 388, "VexDecision": 328, "Vuln": 497, "Weakness": 133}, "relationships": 14844}, "agent": false, "static": true}
+{"store": "data/graph (snapshot)", "counts": {"nodes": {"Maintainer": 868, "Package": 1472, "Project": 3, "Release": 2131, "SourceFile": 399, "VexDecision": 277, "Vuln": 497, "Weakness": 133}, "relationships": 14887}, "agent": false, "static": true}

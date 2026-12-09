@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Faultline</title>
+  <title>Vexgraph</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Cpath d=%22M2 20 L10 14 L15 19 L21 8 L30 13%22 fill=%22none%22 stroke=%22%23ff5b2e%22 stroke-width=%223.5%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
@@ -13,7 +13,7 @@
   <header class="top">
     <div class="brand">
       <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 20 L10 14 L15 19 L21 8 L30 13" /></svg>
-      <span>Faultline</span>
+      <span>Vexgraph</span>
     </div>
     <label class="picker">
       <span class="sr">Project</span>
@@ -120,7 +120,7 @@
   <dialog id="scan-dialog">
     <form method="dialog" class="scan-form" id="scan-form">
       <h3>Scan a project</h3>
-      <p>Point Faultline at a public repo. It clones it, reads <code>package-lock.json</code> or <code>requirements.txt</code>, pulls advisories, and maps which packages your own code imports.</p>
+      <p>Point Vexgraph at a public repo. It clones it, reads <code>package-lock.json</code> or <code>requirements.txt</code>, pulls advisories, and maps which packages your own code imports.</p>
       <label>Repository URL <input id="scan-url" placeholder="https://github.com/owner/repo"></label>
       <div class="or">or upload just a lockfile (no code reachability)</div>
       <label>Lockfile <input type="file" id="scan-file" accept=".json,.txt"></label>
@@ -133,7 +133,7 @@
     </form>
   </dialog>
 
-  <script>window.FAULTLINE_STATIC = true;</script>
+  <script>window.VEXGRAPH_STATIC = true;</script>
   <script src="./vendor/cytoscape.min.js"></script>
   <script src="./app.js"></script>
 </body>

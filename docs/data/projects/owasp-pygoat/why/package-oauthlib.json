@@ -1,1 +1,1 @@
-{"project": "owasp-pygoat", "package": "oauthlib", "chains": [["owasp-pygoat", "pypi:oauthlib@3.2.2"], ["owasp-pygoat", "pypi:requests-oauthlib@1.3.1", "pypi:oauthlib@3.2.2"]]}
+{"project": "owasp-pygoat", "package": "oauthlib", "chains": [["owasp-pygoat", "pypi:oauthlib@3.2.2"], ["owasp-pygoat", "pypi:requests-oauthlib@1.3.1", "pypi:oauthlib@3.2.2"], ["owasp-pygoat", "pypi:django-allauth@0.52.0", "pypi:requests-oauthlib@1.3.1", "pypi:oauthlib@3.2.2"]]}

@@ -1,12 +1,12 @@
-# Faultline
+# Vexgraph
 
-**Your scanner says 543 vulnerabilities. Faultline shows which ones your code can actually reach, settles the rest with evidence, and exports the result as OpenVEX.**
+**Your scanner says 543 vulnerabilities. Vexgraph shows which ones your code can actually reach, settles the rest with evidence, and exports the result as OpenVEX.**
 
-Faultline puts your app's source files, its full dependency tree and every matching security advisory into one [Relate](https://relatedb.ai) graph. Deterministic rules and a Claude agent then walk that graph and record a decision for each advisory. Each decision is linked to the version it judged and to the file and line it rests on.
+Vexgraph puts your app's source files, its full dependency tree and every matching security advisory into one [Relate](https://relatedb.ai) graph. Deterministic rules and a Claude agent then walk that graph and record a decision for each advisory. Each decision is linked to the version it judged and to the file and line it rests on.
 
 > **Judges start here**
 > 1. `pip install -e .` (Python 3.10+, `git` on your PATH)
-> 2. `faultline serve` and open http://127.0.0.1:8000. The committed store already holds three scanned OWASP projects.
+> 2. `vexgraph serve` and open http://127.0.0.1:8000. The committed store already holds three scanned OWASP projects.
 > 3. Click any advisory in the **Inbox**: you'll see the chain that brings it in, the line of your code that imports it, and the recorded decision.
 > 4. Open the **Cypher** tab. Every view is a query you can run yourself; writes are refused.
 > 5. Optional: `export ANTHROPIC_API_KEY=...` and press **Run the triage agent**. Without a key, it replays the recorded run.
@@ -52,13 +52,13 @@ Relate features this uses, all in-process from Python (`pip install relate-db`):
 
 | Feature | Where |
 |---|---|
-| Variable-length traversals with relationship property filters (`(r)<-[:DEPENDS_ON*0..12 {project: $pid}]-(root)`) | dependency chains, reachability, fix plan (`faultline/queries.py`) |
+| Variable-length traversals with relationship property filters (`(r)<-[:DEPENDS_ON*0..12 {project: $pid}]-(root)`) | dependency chains, reachability, fix plan (`vexgraph/queries.py`) |
 | `shortestPath` | the risk graph and "why is this installed?" |
-| `CREATE VECTOR INDEX` + `SEARCH ... VECTOR INDEX` combined with graph patterns in one query | "same bug class elsewhere", reuse of prior decisions (`faultline/vex.py`) |
+| `CREATE VECTOR INDEX` + `SEARCH ... VECTOR INDEX` combined with graph patterns in one query | "same bug class elsewhere", reuse of prior decisions (`vexgraph/vex.py`) |
 | `CREATE FULLTEXT INDEX` + `SEARCH ... FULLTEXT INDEX` | search over advisories and packages |
 | Transactions (`autocommit = False`, `commit`, `rollback`) | each decision and its evidence land atomically; **upgrade simulation** applies the change, measures it, then rolls back |
 | `classify()` (plan a statement without running it) | the Cypher console and the agent's `read_cypher` tool only run statements Relate classifies as read-only |
-| Uniqueness constraints and property indexes | `faultline/store.py` |
+| Uniqueness constraints and property indexes | `vexgraph/store.py` |
 | Directory store with a concurrent read-only process | web app and MCP server at once |
 
 ## What it does
@@ -73,7 +73,7 @@ Relate features this uses, all in-process from Python (`pip install relate-db`):
 - **Living decisions.** A decision points at the exact version it judged. Bump the version and the decision goes stale by itself. No bookkeeping, it's one pattern match.
 - **What-if upgrades.** It shows which advisories a bump clears and which decisions would go stale. This runs in a Relate transaction that is rolled back.
 - **Safe upgrade plan:** the minimum bumps that clear everything still open or affected.
-- **OpenVEX export** and a **CI gate** (`faultline check <project> --fail-on affected|open`, exit 1 on failure).
+- **OpenVEX export** and a **CI gate** (`vexgraph check <project> --fail-on affected|open`, exit 1 on failure).
 - **MCP server** for coding agents: `get_reachable_vulns`, `explain_path`, `get_vex_evidence`, `safe_upgrade_plan`, `simulate_upgrade`, `record_vex_decision` and more.
 
 ## Setup and run
@@ -94,38 +94,38 @@ pip install -e ".[dev]"
 ### Run to a first result
 
 ```bash
-faultline serve                     # web UI on http://127.0.0.1:8000, using the committed store
-faultline funnel owasp-pygoat       # the triage funnel as JSON
-faultline check owasp-nodegoat      # CI gate: exit 1 if anything is affected
-faultline simulate owasp-pygoat pyyaml 6.0.1   # what-if, rolled back
-faultline openvex owasp-juice-shop > juice-shop.openvex.json
+vexgraph serve                     # web UI on http://127.0.0.1:8000, using the committed store
+vexgraph funnel owasp-pygoat       # the triage funnel as JSON
+vexgraph check owasp-nodegoat      # CI gate: exit 1 if anything is affected
+vexgraph simulate owasp-pygoat pyyaml 6.0.1   # what-if, rolled back
+vexgraph openvex owasp-juice-shop > juice-shop.openvex.json
 pytest -q                           # tests run against the committed store
 ```
 
 Scan your own project:
 
 ```bash
-faultline scan https://github.com/owner/repo      # clones it, scans lockfile + source, runs tiers 1 and 2
-faultline scan ./path/to/project
-faultline scan ./package-lock.json --name my-app  # lockfile only: no code reachability
+vexgraph scan https://github.com/owner/repo      # clones it, scans lockfile + source, runs tiers 1 and 2
+vexgraph scan ./path/to/project
+vexgraph scan ./package-lock.json --name my-app  # lockfile only: no code reachability
 ```
 
 ### The Claude agent (optional, needs your own key)
 
-- **Provider and model:** Anthropic, `claude-opus-5-5` (override with `FAULTLINE_MODEL`).
-- **Where the key goes:** the environment variable `ANTHROPIC_API_KEY` in the shell where you start `faultline serve` (or sign in once with `ant auth login`). Never commit it.
+- **Provider and model:** Anthropic, `claude-opus-5-5` (override with `VEXGRAPH_MODEL`).
+- **Where the key goes:** the environment variable `ANTHROPIC_API_KEY` in the shell where you start `vexgraph serve` (or sign in once with `ant auth login`). Never commit it.
 - **Without a key:** everything except live agent runs works. The **Run the triage agent** button replays the recorded run stored in the graph and labels it as recorded.
 
 ```bash
 export ANTHROPIC_API_KEY=...        # Windows PowerShell: $env:ANTHROPIC_API_KEY="..."
-faultline triage owasp-pygoat -n 8  # tier 3 on the open advisories, decisions written to the graph
-faultline ask owasp-juice-shop "Which critical advisory does our code actually call, and where?"
+vexgraph triage owasp-pygoat -n 8  # tier 3 on the open advisories, decisions written to the graph
+vexgraph ask owasp-juice-shop "Which critical advisory does our code actually call, and where?"
 ```
 
 ### Use it from a coding agent (MCP)
 
 ```json
-{ "mcpServers": { "faultline": { "command": "faultline", "args": ["mcp"] } } }
+{ "mcpServers": { "vexgraph": { "command": "vexgraph", "args": ["mcp"] } } }
 ```
 
 Then ask your agent, for example, "Can I ignore GHSA-8q59-q68h-6hv4 in owasp-pygoat?" It calls `get_vex_evidence` and `explain_path`, and gets the decision, the chain and the line of code. If the web app is running, the MCP server opens the store read-only.

@@ -14,8 +14,8 @@ import argparse
 import json
 from pathlib import Path
 
-from faultline import vex
-from faultline.store import DEFAULT_STORE, Store
+from vexgraph import vex
+from vexgraph.store import DEFAULT_STORE, Store
 
 HERE = Path(__file__).parent
 
@@ -71,8 +71,8 @@ def main() -> None:
         "direct-import check only": [import_only(db, c["project"], c["package"]) for c in cases],
     }
     if args.before:
-        columns["Faultline rules, before fix"] = store_verdicts(Store(args.before, read_only=True), cases)
-    columns["Faultline rules (tiers 1-2)"] = store_verdicts(db, cases)
+        columns["Vexgraph rules, before fix"] = store_verdicts(Store(args.before, read_only=True), cases)
+    columns["Vexgraph rules (tiers 1-2)"] = store_verdicts(db, cases)
     agent = store_verdicts(db, cases, tiers={"3"})
     columns["Claude agent (tier 3)"] = agent
 

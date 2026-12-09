@@ -1,1 +1,1 @@
-{"project": "owasp-nodegoat", "package": "grunt-contrib-watch", "files": []}
+{"project": "owasp-nodegoat", "package": "grunt-contrib-watch", "files": [{"path": "Gruntfile.js", "test": true, "symbols": ["(string)"], "lines": [144], "snippets": [{"from": 142, "code": "\n    // Load NPM tasks\n    grunt.loadNpmTasks(\"grunt-contrib-watch\");\n    grunt.loadNpmTasks(\"grunt-contrib-jshint\");\n    grunt.loadNpmTasks(\"grunt-mocha-test\");\n    grunt.loadNpmTasks(\"grunt-nodemon\");\n    grunt.loadNpmTasks(\"grunt-concurrent\");"}]}]}

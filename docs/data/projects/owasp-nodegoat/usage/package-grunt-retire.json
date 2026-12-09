@@ -1,1 +1,1 @@
-{"project": "owasp-nodegoat", "package": "grunt-retire", "files": []}
+{"project": "owasp-nodegoat", "package": "grunt-retire", "files": [{"path": "Gruntfile.js", "test": true, "symbols": ["(string)"], "lines": [151], "snippets": [{"from": 149, "code": "    grunt.loadNpmTasks(\"grunt-env\");\n    grunt.loadNpmTasks(\"grunt-jsbeautifier\");\n    grunt.loadNpmTasks(\"grunt-retire\"); // run as: grunt retire\n    grunt.loadNpmTasks(\"grunt-if\");\n    grunt.loadNpmTasks(\"grunt-npm-install\");\n\n    // Making grunt default to force in order not to break the project."}]}]}

@@ -1,10 +1,10 @@
-/* Faultline UI: plain JS over the JSON API. */
+/* Vexgraph UI: plain JS over the JSON API. */
 const $ = (s) => document.querySelector(s);
 const state = { project: null, vulns: [], cy: null, history: [], selected: null };
-const REACH_LABEL = { used: "used by your code", reachable: "reachable", "test-only": "tests only", unreferenced: "not referenced" };
+const REACH_LABEL = { used: "used by your code", reachable: "reachable", "test-only": "tests/tooling only", unreferenced: "not referenced" };
 const SEV_RANK = { critical: 4, high: 3, moderate: 2, medium: 2, low: 1, unknown: 0 };
 
-const STATIC = !!window.FAULTLINE_STATIC;
+const STATIC = !!window.VEXGRAPH_STATIC;
 function staticPath(path) {
   const [p, q] = path.split("?");
   const params = new URLSearchParams(q || "");
@@ -93,7 +93,7 @@ function renderSummary(ov, vulns, plan) {
     <div class="funnel">
       ${step(f.advisories, "Advisories matching installed versions")}
       ${step(f.tier1, "Cleared by rules: dev-only, or no code path imports it")}
-      ${step(f.tier2, "Cleared by symbol check: named functions never used")}
+      ${step(f.tier2, "Pre-screened by symbol check: named functions unused, still open")}
       ${step(f.agent, "Decided by the Claude agent, with evidence", "agent")}
       ${f.human ? step(f.human, "Decided by a person") : ""}
       ${step(f.affected, "Affected: fix these", "hot")}
@@ -167,7 +167,7 @@ async function renderGraph() {
       { selector: "edge[type='AFFECTS']", style: { "line-color": "#5a2a1e", "target-arrow-color": "#5a2a1e", "line-style": "dashed" } },
       { selector: "edge[type='IMPORTS']", style: { "line-color": "#2d4670", "target-arrow-color": "#2d4670" } },
       { selector: ".faded", style: { opacity: 0.12 } },
-      { selector: ".hot", style: { "line-color": "#ff5b2e", "target-arrow-color": "#ff5b2e", width: 2.5, opacity: 1 } },
+      { selector: "edge.hot", style: { "line-color": "#ff5b2e", "target-arrow-color": "#ff5b2e", width: 2.5, opacity: 1 } },
       { selector: "node.hot", style: { "border-width": 2, "border-color": "#ff5b2e", opacity: 1 } },
     ],
     layout: { name: "cose", animate: false, nodeRepulsion: 9000, idealEdgeLength: 46, numIter: 1200, randomize: true },
@@ -232,7 +232,7 @@ async function showVuln(vid) {
   const reachText = {
     used: `Your code imports <b>${esc(pkg)}</b> directly${r.symbol_hits.length ? ` and touches <code>${r.symbol_hits.map(esc).join("</code>, <code>")}</code>, which the advisory names` : ""}.`,
     reachable: `Your code does not import ${esc(pkg)} itself, but it imports ${r.via.map((v) => `<b>${esc(v.package)}</b>`).join(", ")}, which depend${r.via.length === 1 ? "s" : ""} on it.`,
-    "test-only": `Only test files import ${esc(pkg)} or the packages that pull it in.`,
+    "test-only": `Only test files or build tooling import ${esc(pkg)} or the packages that pull it in.`,
     unreferenced: `No source file imports ${esc(pkg)} or anything on the chains that pull it in. It likely ships with build or dev tooling.`,
   }[r.level];
   $("#detail").innerHTML = `

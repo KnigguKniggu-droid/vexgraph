@@ -1,1 +1,1 @@
-{"project": "owasp-nodegoat", "package": "json-schema", "releases": [{"release": "npm:json-schema@0.2.3", "transitive_dependents": 20, "direct_dependencies_affected": ["cypress", "grunt-retire", "grunt-if", "grunt-npm-install"]}]}
+{"project": "owasp-nodegoat", "package": "json-schema", "releases": [{"release": "npm:json-schema@0.2.3", "transitive_dependents": 20, "direct_dependencies_affected": ["grunt-if", "grunt-npm-install", "cypress", "grunt-retire"]}]}

@@ -1,1 +1,1 @@
-{"project": "owasp-nodegoat", "package": "uuid", "releases": [{"release": "npm:uuid@3.3.2", "transitive_dependents": 10, "direct_dependencies_affected": ["cypress", "grunt-retire", "grunt-if"]}]}
+{"project": "owasp-nodegoat", "package": "uuid", "releases": [{"release": "npm:uuid@3.3.2", "transitive_dependents": 10, "direct_dependencies_affected": ["grunt-if", "cypress", "grunt-retire"]}]}

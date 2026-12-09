@@ -38,7 +38,7 @@ JUSTIFICATIONS = (
     "vulnerable_code_cannot_be_controlled_by_adversary",
     "inline_mitigations_already_exist",
 )
-RULES_AUTHOR = "faultline-rules"
+RULES_AUTHOR = "vexgraph-rules"
 
 
 def _now() -> str:
@@ -387,8 +387,8 @@ def openvex(db: Store, pid: str) -> dict:
     body = json.dumps(statements, sort_keys=True)
     return {
         "@context": "https://openvex.dev/ns/v0.2.0",
-        "@id": f"https://faultline.local/vex/{pid}/{hashlib.sha256(body.encode()).hexdigest()[:16]}",
-        "author": "Faultline (rules, agent and human decisions)",
+        "@id": f"https://vexgraph.local/vex/{pid}/{hashlib.sha256(body.encode()).hexdigest()[:16]}",
+        "author": "Vexgraph (rules, agent and human decisions)",
         "timestamp": _now(),
         "version": 1,
         "statements": statements,

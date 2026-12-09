@@ -1,1 +1,1 @@
-{"project": "owasp-pygoat", "package": "urllib3", "files": []}
+{"project": "owasp-pygoat", "package": "urllib3", "files": [{"path": "dockerized_labs/package_injection_lab/app.py", "test": false, "symbols": ["(string)"], "lines": [200], "snippets": [{"from": 198, "code": "        \"django\": \"4.0.0\",\n        \"pandas\": \"1.5.0\",\n        \"urllib3\": \"1.26.0\",\n    }\n\n    # Simulate checking against a list of known typosquatting packages\n    known_typos = {"}]}]}

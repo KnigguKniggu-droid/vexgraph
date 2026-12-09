@@ -2,8 +2,8 @@
 
 import pytest
 
-from faultline import queries as Q, vex
-from faultline.store import DEFAULT_STORE, Store
+from vexgraph import queries as Q, vex
+from vexgraph.store import DEFAULT_STORE, Store
 
 
 @pytest.fixture(scope="module")

@@ -1,10 +1,10 @@
-/* Faultline UI: plain JS over the JSON API. */
+/* Vexgraph UI: plain JS over the JSON API. */
 const $ = (s) => document.querySelector(s);
 const state = { project: null, vulns: [], cy: null, history: [], selected: null };
 const REACH_LABEL = { used: "used by your code", reachable: "reachable", "test-only": "tests/tooling only", unreferenced: "not referenced" };
 const SEV_RANK = { critical: 4, high: 3, moderate: 2, medium: 2, low: 1, unknown: 0 };
 
-const STATIC = !!window.FAULTLINE_STATIC;
+const STATIC = !!window.VEXGRAPH_STATIC;
 function staticPath(path) {
   const [p, q] = path.split("?");
   const params = new URLSearchParams(q || "");

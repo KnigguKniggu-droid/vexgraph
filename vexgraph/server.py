@@ -15,7 +15,7 @@ from .store import ROOT, Store
 
 WEB = ROOT / "web"
 db = Store()
-app = FastAPI(title="Faultline", version="0.1.0")
+app = FastAPI(title="Vexgraph", version="0.1.0")
 
 
 def _call(fn, *args, **kw):

@@ -1,1 +1,1 @@
-{"project": "owasp-juice-shop", "package": "proxy-addr", "releases": [{"release": "npm:proxy-addr@2.0.7", "transitive_dependents": 2, "direct_dependencies_affected": ["express", "express-ipfilter"]}]}
+{"project": "owasp-juice-shop", "package": "proxy-addr", "releases": [{"release": "npm:proxy-addr@2.0.7", "transitive_dependents": 2, "direct_dependencies_affected": ["express-ipfilter", "express"]}]}

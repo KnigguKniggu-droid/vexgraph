@@ -1,1 +1,1 @@
-{"rows": [{"outcome": "not_affected (tier 1)", "advisories": 185}, {"outcome": "open", "advisories": 35}, {"outcome": "not_affected (tier 2)", "advisories": 1}], "truncated": false, "count": 3}
+{"rows": [{"outcome": "not_affected (tier 1)", "advisories": 185}, {"outcome": "open", "advisories": 35}, {"outcome": "under_investigation (tier 2)", "advisories": 1}], "truncated": false, "count": 3}

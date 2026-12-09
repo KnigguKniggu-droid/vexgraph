@@ -1,1 +1,1 @@
-{"project": "owasp-pygoat", "package": "crispy-bootstrap4", "files": []}
+{"project": "owasp-pygoat", "package": "crispy-bootstrap4", "files": [{"path": "pygoat/settings.py", "test": false, "symbols": ["(string)"], "lines": [47], "snippets": [{"from": 45, "code": "    \"scoring.apps.ScoringConfig\",\n    \"crispy_forms\",\n    \"crispy_bootstrap4\",\n    \"allauth\",\n    \"allauth.account\",\n    \"allauth.socialaccount\",\n    \"allauth.socialaccount.providers.google\","}]}]}

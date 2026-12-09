@@ -29,7 +29,7 @@ code, .mono { font-family: var(--mono); font-size: 12.5px; }
 .top-actions { margin-left: 4px; }
 .store-info { margin-left: auto; color: var(--muted); font-size: 12px; text-align: right; }
 
-.btn { background: var(--paper); color: var(--ink); border: 0; border-radius: 6px; padding: 7px 14px; font-weight: 600; cursor: pointer; }
+.btn { white-space: nowrap; background: var(--paper); color: var(--ink); border: 0; border-radius: 6px; padding: 7px 14px; font-weight: 600; cursor: pointer; }
 .btn:hover { background: #fff; }
 .btn:disabled { opacity: .5; cursor: progress; }
 .btn.ghost { background: transparent; color: var(--paper); border: 1px solid var(--line); }

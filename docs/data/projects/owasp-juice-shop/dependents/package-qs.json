@@ -1,1 +1,1 @@
-{"project": "owasp-juice-shop", "package": "qs", "releases": [{"release": "npm:qs@6.15.3", "transitive_dependents": 6, "direct_dependencies_affected": ["express", "supertest", "cypress"]}]}
+{"project": "owasp-juice-shop", "package": "qs", "releases": [{"release": "npm:qs@6.15.3", "transitive_dependents": 6, "direct_dependencies_affected": ["express", "cypress", "supertest"]}]}

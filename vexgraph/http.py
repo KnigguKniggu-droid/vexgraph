@@ -11,7 +11,7 @@ import httpx
 from .store import ROOT
 
 CACHE = ROOT / "data" / "cache"
-_client = httpx.Client(timeout=30, follow_redirects=True, headers={"User-Agent": "faultline/0.1"})
+_client = httpx.Client(timeout=30, follow_redirects=True, headers={"User-Agent": "vexgraph/0.1"})
 
 
 def _path(key: str) -> Path:

@@ -1,4 +1,4 @@
-"""Every question Faultline answers, as Cypher against the Relate graph.
+"""Every question Vexgraph answers, as Cypher against the Relate graph.
 
 Traversals walk *up* from a vulnerable release towards the project
 (`(r)<-[:DEPENDS_ON*]-(root)`): in a dependency graph that direction

@@ -1,4 +1,4 @@
-"""Command line: python -m faultline <command>."""
+"""Command line: python -m vexgraph <command>."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ DEMO = [
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="faultline", description="Which vulnerable dependencies does your code actually reach?")
+    ap = argparse.ArgumentParser(prog="vexgraph", description="Which vulnerable dependencies does your code actually reach?")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("serve", help="run the web app on http://127.0.0.1:8000")
     sub.add_parser("mcp", help="run the MCP server over stdio")

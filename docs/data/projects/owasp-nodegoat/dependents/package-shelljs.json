@@ -1,1 +1,1 @@
-{"project": "owasp-nodegoat", "package": "shelljs", "releases": [{"release": "npm:shelljs@0.3.0", "transitive_dependents": 4, "direct_dependencies_affected": ["jshint", "grunt-if"]}]}
+{"project": "owasp-nodegoat", "package": "shelljs", "releases": [{"release": "npm:shelljs@0.3.0", "transitive_dependents": 4, "direct_dependencies_affected": ["grunt-if", "jshint"]}]}
