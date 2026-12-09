@@ -98,11 +98,14 @@ def load(store: Store, scan: Scan) -> dict:
         ))
 
     pkgs = {f"{r.ecosystem}:{r.name}" for r in scan.releases.values()}
+    direct = {f"{scan.ecosystem}:{scan.releases[to].name}" for frm, to, _ in scan.edges
+              if frm is None and to in scan.releases}
     frows = [
         {"key": f"{pid}:{f.path}", "path": f.path, "lang": f.language, "test": f.test, "loc": f.loc,
          "text": f.text,
          "imports": [{"pkg": f"{scan.ecosystem}:{name}", "symbols": sorted(i.symbols)[:80], "lines": i.lines[:20]}
-                     for name, i in f.imports.items() if f"{scan.ecosystem}:{name}" in pkgs]}
+                     for name, i in f.imports.items()
+                     if f"{scan.ecosystem}:{name}" in (direct if i.by_string else pkgs)]}
         for f in scan.files
     ]
     frows = [f for f in frows if f["imports"]]

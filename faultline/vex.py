@@ -184,8 +184,10 @@ def _api_like(name: str) -> bool:
 
 
 def run_rules(db: Store, pid: str) -> dict:
-    """Tiers 1 and 2. Only vulns without a current decision are touched, so
-    human and agent decisions are never overwritten."""
+    """Tiers 1 and 2. Agent and human decisions are never touched. Rule
+    decisions are derived data: they are re-checked on every run, and one that
+    no longer holds (say a rescan found the package named in settings.py) is
+    retracted, so the advisory goes back to the inbox."""
     have = current(db, pid)
     reach = reachability(db, pid)
     has_code = db.run("MATCH (:Project {id: $pid})-[:HAS_FILE]->(f) RETURN count(f) AS n", {"pid": pid})[0]["n"] > 0
@@ -197,10 +199,11 @@ def run_rules(db: Store, pid: str) -> dict:
         by_vuln.setdefault(row["id"], []).append(row)
 
     stmts: list[tuple[str, dict]] = []
-    counts = {"tier1": 0, "tier2": 0, "skipped_existing": 0, "left_for_agent": 0}
+    counts = {"tier1": 0, "tier2": 0, "skipped_existing": 0, "left_for_agent": 0, "retracted": 0}
     at = _now()
     for vid, rows in by_vuln.items():
-        if vid in have:
+        prev = have.get(vid)
+        if prev and prev["author"] != RULES_AUTHOR:
             counts["skipped_existing"] += 1
             continue
         r = rows[0]
@@ -217,7 +220,7 @@ def run_rules(db: Store, pid: str) -> dict:
         elif has_code and info["level"] == "test-only":
             d = {"status": "not_affected", "justification": "vulnerable_code_not_in_execute_path", "tier": 1,
                  "confidence": "medium",
-                 "impact_statement": f"{r['package']} and the packages that pull it in are imported only from test files."}
+                 "impact_statement": f"{r['package']} and the packages that pull it in are imported only from test files or build tooling (Gruntfile, *.config.js and the like)."}
         elif has_code and info["level"] == "used" and not info.get("via"):
             names = sorted(n for n in _advisory_identifiers(f"{r['summary']} {r['details']}")
                            if _api_like(n) and n.lower() != r["package"].lower())
@@ -227,6 +230,14 @@ def run_rules(db: Store, pid: str) -> dict:
                 # our code naming them. So this stays open until the agent or a person decides.
                 d = {"status": "under_investigation", "tier": 2, "confidence": "low",
                      "impact_statement": f"Symbol pre-screen: the advisory names {', '.join(names[:6])}, and our source never references them. That suggests, but does not prove, the vulnerable path is unused; {r['package']} can still call them internally."}
+        if prev and d and (prev["status"], prev["tier"], prev["impact_statement"]) == (d["status"], str(d["tier"]), d["impact_statement"]):
+            counts["skipped_existing"] += 1
+            continue
+        if prev:
+            counts["retracted"] += 1
+            stmts.append(("""MATCH (x:VexDecision {author: $a})-[:FOR]->(:Project {id: $pid}),
+                             (x)-[:ASSESSES]->(:Vuln {id: $vid}) DETACH DELETE x""",
+                          {"a": RULES_AUTHOR, "pid": pid, "vid": vid}))
         if d is None:
             counts["left_for_agent"] += 1
             continue

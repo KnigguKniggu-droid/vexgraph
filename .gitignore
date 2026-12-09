@@ -41,11 +41,10 @@ tmp/
 *.log
 
 # Faultline: clones and HTTP cache are rebuilt on demand; the store (data/graph) is committed.
+# Keep the .relate.lock files: Relate needs them to open the directory store. Only .relate.writer is per-process.
 data/repos/
 data/cache/
-data/graph/**/.relate.lock
 data/graph/**/.relate.writer
-data/graph/.relate.lock
 data/graph/.relate.writer
 !data/graph/wal/
 !data/graph/wal/*.log

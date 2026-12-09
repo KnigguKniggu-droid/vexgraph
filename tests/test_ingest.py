@@ -46,3 +46,24 @@ def test_py_imports_map_module_to_distribution():
     assert set(imps) == {"pyyaml", "pillow", "django"}
     assert "load" in imps["pyyaml"].symbols
     assert {"HttpResponse", "JsonResponse", "http"} <= imps["django"].symbols
+
+
+def test_packages_named_in_strings_count_as_used():
+    settings = 'INSTALLED_APPS = [\n    "allauth",\n    "allauth.account",\n]\nlog("hello world")\n'
+    py = ingest_code._py_imports(settings)
+    assert py["django-allauth"].by_string and py["django-allauth"].lines == [2, 3]
+    js = ingest_code._js_imports("const express = require('express')\napp.set('view engine', 'hbs')\nres.render('index.html')\n")
+    assert js["hbs"].by_string and not js["express"].by_string
+    assert "index.html" not in js
+
+
+def test_build_tooling_counts_as_test_code():
+    assert ingest_code.TOOLING_HINT.search("Gruntfile.js")
+    assert ingest_code.TOOLING_HINT.search("frontend/vite.config.ts")
+    assert not ingest_code.TOOLING_HINT.search("src/app.config.ts")
+
+
+def test_requires_txt_sections_become_markers():
+    from faultline.ingest_pypi import _requires_txt
+    assert _requires_txt("a>=1\n\n[crypto]\nb\n\n[:python_version < '3']\nc\n") == [
+        "a>=1", 'b; extra == "crypto"', "c; (python_version < '3')"]

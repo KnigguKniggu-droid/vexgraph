@@ -20,6 +20,8 @@ PY_EXT = {".py"}
 SKIP_DIRS = {"node_modules", ".git", "dist", "build", "coverage", ".venv", "venv", "__pycache__",
              "vendor", "bower_components", ".next", "site-packages"}
 TEST_HINT = re.compile(r"(^|/)(tests?|spec|specs|__tests__|cypress|e2e|test_[^/]*|[^/]*\.(spec|test)\.[a-z]+)(/|$)", re.I)
+# Build and dev tooling: runs on a developer's machine or in CI, never in the deployed app.
+TOOLING_HINT = re.compile(r"(^|/)(gruntfile|gulpfile|karma\.conf|protractor\.conf|webpack\.[\w.]*|(vite|vitest|jest|webpack|rollup|babel|eslint|prettier|postcss|tailwind|playwright|cypress|stylelint|commitlint|tsup|esbuild)\.config)\.[cm]?[jt]s$", re.I)
 MAX_FILE = 200_000
 MAX_FILES = 1500
 MAX_TEXT = 60_000
@@ -42,6 +44,9 @@ JS_REQUIRE_BIND = re.compile(
 )
 PY_IMPORT = re.compile(r"^\s*import\s+([\w\.]+(?:\s+as\s+\w+)?(?:\s*,\s*[\w\.]+(?:\s+as\s+\w+)?)*)", re.M)
 PY_FROM = re.compile(r"^[ \t]*from[ \t]+([\w\.]+)[ \t]+import[ \t]+(\([^)]*\)|[^\n#]+)", re.M)
+# A whole string literal that could name a package or module: frameworks load these at runtime
+# (Django INSTALLED_APPS, include("x.urls"), Express app.set('view engine', 'hbs'), plugin lists).
+STRING_REF = re.compile(r"""(['"])(@?[A-Za-z_][\w.\-]*(?:/[\w.\-]+)?)\1""")
 
 
 @dataclass
@@ -49,6 +54,7 @@ class Import:
     package: str  # registry name: npm 'express', pypi 'django'
     symbols: set[str] = field(default_factory=set)
     lines: list[int] = field(default_factory=list)
+    by_string: bool = False  # only named in a string literal (INSTALLED_APPS, 'view engine', plugin lists)
 
 
 @dataclass
@@ -110,7 +116,22 @@ def _js_imports(text: str) -> dict[str, Import]:
             out[pkg].symbols.add(call.group(1))
         if re.search(rf"(?<![\w$.]){re.escape(name)}\s*\(", text):
             out[pkg].symbols.add("(default)")
+    _string_refs(text, out, lambda lit: None if "." in lit.split("/")[-1] else _js_pkg(lit))
     return out
+
+
+def _string_refs(text: str, out: dict[str, Import], to_pkg) -> None:
+    """Add packages named only in string literals. The loader keeps these only
+    for direct dependencies, so a stray word in a log message can't match
+    some deep transitive package."""
+    for m in STRING_REF.finditer(text):
+        pkg = to_pkg(m.group(2))
+        if not pkg or pkg in out and not out[pkg].by_string:
+            continue
+        imp = out.setdefault(pkg, Import(pkg, by_string=True))
+        imp.symbols.add("(string)")
+        if len(imp.lines) < 20:
+            imp.lines.append(_line_of(text, m.start()))
 
 
 def _py_dist(module: str) -> str:
@@ -144,6 +165,7 @@ def _py_imports(text: str) -> dict[str, Import]:
     for name, dist in aliases.items():
         for call in re.finditer(rf"(?<![\w.]){re.escape(name)}\.(\w+)", text):
             out[dist].symbols.add(call.group(1))
+    _string_refs(text, out, lambda lit: None if "/" in lit or "-" in lit else _py_dist(lit))
     return out
 
 
@@ -168,7 +190,7 @@ def scan_source(root: str) -> list[SourceFile]:
             imps = _py_imports(text) if lang == "python" else _js_imports(text)
             if not imps:
                 continue
-            files.append(SourceFile(rel, lang, bool(TEST_HINT.search(rel)), text.count("\n") + 1,
+            files.append(SourceFile(rel, lang, bool(TEST_HINT.search(rel) or TOOLING_HINT.search(rel)), text.count("\n") + 1,
                                     text[:MAX_TEXT], imps))
             if len(files) >= MAX_FILES:
                 return files

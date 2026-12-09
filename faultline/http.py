@@ -47,3 +47,20 @@ def get_text(url: str) -> str:
     r = _client.get(url)
     r.raise_for_status()
     return r.text
+
+
+def cached(key: str, compute):
+    """Memoise any JSON-able result on disk (used for metadata read out of archives)."""
+    p = _path(key)
+    if p.exists():
+        return json.loads(p.read_text())
+    data = compute()
+    CACHE.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(data))
+    return data
+
+
+def get_bytes(url: str) -> bytes:
+    r = _client.get(url, timeout=120)
+    r.raise_for_status()
+    return r.content

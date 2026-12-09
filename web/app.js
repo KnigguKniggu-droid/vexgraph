@@ -1,7 +1,7 @@
 /* Faultline UI: plain JS over the JSON API. */
 const $ = (s) => document.querySelector(s);
 const state = { project: null, vulns: [], cy: null, history: [], selected: null };
-const REACH_LABEL = { used: "used by your code", reachable: "reachable", "test-only": "tests only", unreferenced: "not referenced" };
+const REACH_LABEL = { used: "used by your code", reachable: "reachable", "test-only": "tests/tooling only", unreferenced: "not referenced" };
 const SEV_RANK = { critical: 4, high: 3, moderate: 2, medium: 2, low: 1, unknown: 0 };
 
 const STATIC = !!window.FAULTLINE_STATIC;
@@ -232,7 +232,7 @@ async function showVuln(vid) {
   const reachText = {
     used: `Your code imports <b>${esc(pkg)}</b> directly${r.symbol_hits.length ? ` and touches <code>${r.symbol_hits.map(esc).join("</code>, <code>")}</code>, which the advisory names` : ""}.`,
     reachable: `Your code does not import ${esc(pkg)} itself, but it imports ${r.via.map((v) => `<b>${esc(v.package)}</b>`).join(", ")}, which depend${r.via.length === 1 ? "s" : ""} on it.`,
-    "test-only": `Only test files import ${esc(pkg)} or the packages that pull it in.`,
+    "test-only": `Only test files or build tooling import ${esc(pkg)} or the packages that pull it in.`,
     unreferenced: `No source file imports ${esc(pkg)} or anything on the chains that pull it in. It likely ships with build or dev tooling.`,
   }[r.level];
   $("#detail").innerHTML = `
