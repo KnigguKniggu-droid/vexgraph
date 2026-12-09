@@ -1,0 +1,26 @@
+name: cold-clone check
+
+# What a judge does: fresh clone, install, run the tests against the
+# committed Relate store, start the server, hit the API, run the benchmark.
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      - run: pytest -q
+      - name: Server answers from the committed store
+        run: |
+          vexgraph serve &
+          for i in $(seq 1 30); do curl -sf localhost:8000/api/status && break; sleep 1; done
+          curl -sf localhost:8000/api/projects/owasp-pygoat | head -c 400
+      - run: python bench/run.py
+      - name: The committed store is unchanged by all of the above
+        run: test -z "$(git status --porcelain data/graph)" || (git status --porcelain data/graph; exit 1)
