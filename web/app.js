@@ -109,6 +109,7 @@ function renderSummary(ov, vulns, plan) {
       <div class="stat"><b>${ov.releases.toLocaleString()}</b><span>packages installed</span></div>
       <div class="stat"><b>${ov.direct}</b><span>direct dependencies</span></div>
     </div>
+    ${ov.receipts?.citations ? `<p class="hint receipts${ov.receipts.failed.length ? " bad" : ""}">Receipts: ${ov.receipts.verified}/${ov.receipts.citations} file:line citations re-checked against the stored source${ov.receipts.failed.length ? `, ${ov.receipts.failed.length} no longer hold` : ""}.</p>` : ""}
     <h3>Change one dependency</h3>
     ${plan.slice(0, 5).map((p) => `
       <div class="fix" data-pkg="${esc(p.dependency)}">

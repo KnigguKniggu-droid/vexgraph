@@ -57,7 +57,7 @@ def export(db: Store, out_dir: str = "docs") -> dict:
     for p in projects:
         pid = p["id"]
         base = f"/api/projects/{pid}"
-        _write(out, base, {**Q.overview(db, pid), "funnel": vex.funnel(db, pid)})
+        _write(out, base, {**Q.overview(db, pid), "funnel": vex.funnel(db, pid), "receipts": vex.verify(db, pid)})
         vulns = Q.vulns(db, pid)
         _write(out, f"{base}/vulns", vulns)
         _write(out, f"{base}/fix-plan", (plan := Q.fix_plan(db, pid)))

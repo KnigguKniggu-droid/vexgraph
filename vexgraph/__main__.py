@@ -25,7 +25,8 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--no-maintainers", action="store_true")
     sub.add_parser("seed", help="scan the three OWASP demo projects")
     for name, hlp in [("rules", "run triage tiers 1 and 2"), ("funnel", "show the triage funnel"),
-                      ("plan", "safe upgrade plan"), ("openvex", "print OpenVEX JSON")]:
+                      ("plan", "safe upgrade plan"), ("openvex", "print OpenVEX JSON"),
+                      ("verify", "re-check every decision's file:line evidence; exit 1 if any fails")]:
         sub.add_parser(name, help=hlp).add_argument("project")
     t = sub.add_parser("triage", help="run the Claude agent (tier 3) on open advisories")
     t.add_argument("project")
@@ -93,6 +94,10 @@ def main(argv: list[str] | None = None) -> int:
         out(vex.run_rules(db, args.project))
     elif args.cmd == "funnel":
         out(vex.funnel(db, args.project))
+    elif args.cmd == "verify":
+        r = vex.verify(db, args.project)
+        out(r)
+        return 1 if r["failed"] else 0
     elif args.cmd == "plan":
         out(vex.upgrade_plan(db, args.project))
     elif args.cmd == "openvex":

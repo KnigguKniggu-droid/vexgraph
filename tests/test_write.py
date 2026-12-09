@@ -82,3 +82,9 @@ def test_sustained_objection_refutes_and_bad_citation_does_not(db):
     assert vid not in vex.current(db, "owasp-pygoat")
     args = vex.decisions(db, "owasp-pygoat", vid)[0]["arguments"]
     assert any(a["sustained"] and a["path"] == "dockerized_labs/a9_uckv_lab/app.py" for a in args)
+
+
+def test_verify_counts_citations(db):
+    _proposal(db)
+    r = vex.verify(db, "owasp-pygoat")
+    assert r["citations"] >= 1 and r["verified"] == r["citations"] and not r["failed"]

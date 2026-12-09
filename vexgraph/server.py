@@ -45,7 +45,7 @@ def projects():
 
 @app.get("/api/projects/{pid}")
 def overview(pid: str):
-    return _call(lambda: {**Q.overview(db, pid), "funnel": vex.funnel(db, pid)})
+    return _call(lambda: {**Q.overview(db, pid), "funnel": vex.funnel(db, pid), "receipts": vex.verify(db, pid)})
 
 
 @app.get("/api/projects/{pid}/vulns")
@@ -86,6 +86,11 @@ def usage(pid: str, package: str):
 @app.get("/api/projects/{pid}/graph")
 def graph(pid: str):
     return _call(Q.risk_graph, db, pid)
+
+
+@app.get("/api/projects/{pid}/verify")
+def verify(pid: str):
+    return _call(vex.verify, db, pid)
 
 
 @app.get("/api/projects/{pid}/decisions")

@@ -130,7 +130,7 @@ Relate features this uses, all in-process from Python (`pip install relate-db`):
 - **Safe upgrade plan:** the minimum bumps that clear everything still open or affected.
 - **OpenVEX export** and a **CI gate** (`vexgraph check <project> --fail-on affected|open`, exit 1 on failure).
 - **Install guard** for coding agents: a Claude Code hook that blocks `npm install` / `pip install` of versions with known high or critical advisories.
-- **MCP server** for coding agents: `get_reachable_vulns`, `explain_path`, `get_vex_evidence`, `safe_upgrade_plan`, `simulate_upgrade`, `record_vex_decision` and more.
+- **MCP server** for coding agents: `get_reachable_vulns`, `explain_path`, `get_vex_evidence`, `safe_upgrade_plan`, `simulate_upgrade`, `verify_receipts`, `record_vex_decision` and more. Approving or rejecting agent proposals is deliberately not an MCP tool: that stays with a person.
 
 ## Setup and run
 
@@ -153,6 +153,7 @@ pip install -e ".[dev]"
 vexgraph serve                     # web UI on http://127.0.0.1:8000, using the committed store
 vexgraph funnel owasp-pygoat       # the triage funnel as JSON
 vexgraph check owasp-nodegoat      # CI gate: exit 1 if anything is affected
+vexgraph verify owasp-pygoat       # re-check every decision's file:line citation; exit 1 if one fails
 vexgraph simulate owasp-pygoat pyyaml 6.0.1   # what-if, rolled back
 vexgraph openvex owasp-juice-shop > juice-shop.openvex.json
 pytest -q                           # tests run against the committed store

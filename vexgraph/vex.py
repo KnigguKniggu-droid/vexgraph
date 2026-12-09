@@ -318,6 +318,21 @@ def prior_decisions(db: Store, vid: str, k: int = 5) -> list[dict]:
 
 # --- remediation ----------------------------------------------------------------
 
+def verify(db: Store, pid: str) -> dict:
+    """Receipts: re-check every live decision's evidence against the stored source.
+    A citation passes when the file is still in the project and the line exists."""
+    checked, failed = 0, []
+    for vid, d in current(db, pid).items():
+        for ev in d["evidence"]:
+            checked += 1
+            problems = check_evidence(db, pid, [ev])
+            if problems:
+                failed.append({"vuln": vid, "decision": d["id"], "evidence": ev, "problems": problems})
+    with_evidence = sum(1 for d in current(db, pid).values() if d["evidence"])
+    return {"citations": checked, "verified": checked - len(failed), "failed": failed,
+            "decisions_with_evidence": with_evidence}
+
+
 # --- review and argument -------------------------------------------------------
 
 REVIEW_VERDICTS = ("approved", "rejected")

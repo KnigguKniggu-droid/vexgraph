@@ -119,8 +119,16 @@ def explain_path(project: str, vuln_id: str) -> str:
 @mcp.tool()
 def get_vex_evidence(project: str, vuln_id: str) -> str:
     """Can I ignore this advisory? Returns the VEX decisions for it (status, justification,
-    tier, author, evidence file:line) and whether each is stale."""
+    tier, author, evidence file:line, review state, the skeptic's arguments) and whether each is stale.
+    Only a decision that is not stale, not rejected and not refuted counts."""
     return _j(vex.decisions(db, project, vuln_id))
+
+
+@mcp.tool()
+def verify_receipts(project: str) -> str:
+    """Re-check every live decision's file:line citations against the stored source.
+    Use before trusting a not_affected decision someone else recorded."""
+    return _j(vex.verify(db, project))
 
 
 @mcp.tool()
