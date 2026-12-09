@@ -48,3 +48,15 @@ def test_rules_never_mark_imported_packages_unreachable(db):
     for vid, d in vex.current(db, "owasp-juice-shop").items():
         if d["tier"] == "1" and "development dependency" not in (d["impact_statement"] or ""):
             assert reach[vid]["level"] in ("unreferenced", "test-only"), vid
+
+
+def test_benchmark_rules_never_silently_wrong(db):
+    """The README's benchmark claim: on the hand-labelled set, the rules clear
+    noise without clearing a single advisory that really affects the app."""
+    import json
+    from pathlib import Path
+    cases = json.loads((Path(__file__).parent.parent / "bench" / "labels.json").read_text())["cases"]
+    cur = {pid: vex.current(db, pid) for pid in {c["project"] for c in cases}}
+    cleared = [c for c in cases if (cur[c["project"]].get(c["vuln"]) or {}).get("status") == "not_affected"]
+    assert not [c for c in cleared if c["truth"] == "affected"]
+    assert len(cleared) >= 10
