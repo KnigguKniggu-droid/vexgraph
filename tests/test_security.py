@@ -1,0 +1,92 @@
+"""Security guards: local-only server, safe cloning, read-only Cypher with a time budget."""
+
+import importlib
+import sys
+
+import pytest
+
+from vexgraph import queries as Q
+from vexgraph import scan
+from vexgraph.store import Store
+
+
+@pytest.fixture()
+def client(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    import vexgraph.store
+    monkeypatch.setattr(vexgraph.store, "Store", lambda *a, **k: None)  # no store needed to test the guards
+    sys.modules.pop("vexgraph.server", None)
+    server = importlib.import_module("vexgraph.server")
+    yield TestClient(server.app, base_url="http://127.0.0.1:8000")
+    sys.modules.pop("vexgraph.server", None)
+
+
+def test_dns_rebinding_host_is_refused(client):
+    r = client.get("/api/projects", headers={"host": "attacker.example:8000"})
+    assert r.status_code == 403
+
+
+def test_cross_site_post_is_refused(client):
+    for origin in ("https://attacker.example", "null"):
+        r = client.post("/api/cypher", json={"query": "RETURN 1"}, headers={"origin": origin})
+        assert r.status_code == 403, origin
+
+
+def test_same_origin_post_passes_the_guard(client):
+    r = client.post("/api/cypher", json={"query": "RETURN 1"}, headers={"origin": "http://localhost:8000"})
+    assert r.status_code != 403
+
+
+def test_pages_carry_security_headers(client):
+    r = client.get("/")
+    assert "frame-ancestors 'none'" in r.headers["content-security-policy"]
+    assert r.headers["x-content-type-options"] == "nosniff"
+
+
+@pytest.mark.parametrize("url", [
+    "https://github.com/owner/repo --upload-pack=touch /tmp/x",
+    "https://github.com/owner/repo/../../other",
+    "https://user:pass@github.com/owner/repo",
+    "ext::sh -c touch% /tmp/x",
+    "file:///etc",
+    "https://github.com.evil.example/owner/repo",
+    "https://github.com/-oops/repo",
+])
+def test_clone_refuses_anything_but_a_plain_repo_url(url, monkeypatch):
+    monkeypatch.setattr(scan.subprocess, "run", lambda *a, **k: pytest.fail("git must not run"))
+    with pytest.raises(ValueError):
+        scan.clone(url)
+
+
+def test_clone_runs_git_on_a_rebuilt_url(monkeypatch, tmp_path):
+    calls = []
+    monkeypatch.setattr(scan, "REPOS", tmp_path)
+    monkeypatch.setattr(scan.subprocess, "run", lambda args, **k: calls.append((args, k)))
+    scan.clone("http://github.com/Owner/my.repo.git/")
+    args, kw = calls[0]
+    assert args[args.index("--") + 1] == "https://github.com/Owner/my.repo.git"
+    assert "core.symlinks=false" in args and kw["env"]["GIT_TERMINAL_PROMPT"] == "0"
+
+
+def test_read_cypher_refuses_writes_and_file_reads(tmp_path):
+    db = Store(str(tmp_path / "g"))
+    try:
+        for q in ["CREATE (:X)", "MATCH (n) DETACH DELETE n", "LOAD CSV FROM 'file:///etc/passwd' AS r RETURN r",
+                  "MATCH (n) CALL { WITH n SET n.x = 1 } RETURN n", "DROP INDEX vuln_embedding IF EXISTS"]:
+            with pytest.raises(PermissionError):
+                Q.read_cypher(db, q)
+    finally:
+        db.close()
+
+
+def test_runaway_read_query_is_cancelled(tmp_path, monkeypatch):
+    db = Store(str(tmp_path / "g"))
+    try:
+        db.run("UNWIND range(1, 3000) AS i CREATE (:N {i: i})")
+        monkeypatch.setattr(Q, "READ_TIMEOUT_S", 1)
+        with pytest.raises(Exception, match="timed out"):
+            Q.read_cypher(db, "MATCH (a:N), (b:N), (c:N) RETURN count(*) AS n")
+        assert Q.read_cypher(db, "MATCH (n:N) RETURN count(n) AS n")["rows"] == [{"n": 3000}]
+    finally:
+        db.close()

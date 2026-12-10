@@ -101,6 +101,12 @@ class Store:
         """Plan a statement without running it; returns 'r', 'w', 'rw' or 's'."""
         return self._on_thread(lambda: self._conn.classify(query, params or {}).query_type)
 
+    def set_statement_timeout(self, seconds: float | None) -> None:
+        """Cancel any statement that runs longer than this (None clears it); the connection stays usable."""
+        def go():
+            self._conn.statement_timeout = seconds
+        self._on_thread(go)
+
     def plan(self, query: str, params: dict | None = None) -> dict:
         """Relate's plan for a statement, without running it."""
         def go():

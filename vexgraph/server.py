@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
@@ -17,6 +18,44 @@ from .store import ROOT, Store
 WEB = ROOT / "web"
 db = Store()
 app = FastAPI(title="Vexgraph", version="0.1.0")
+
+# The server is meant for localhost. Any web page you open can still send requests to it, so:
+# - a Host check stops DNS rebinding (an attacker's domain re-pointed at 127.0.0.1 to read the API
+#   or run the agent on your ANTHROPIC_API_KEY);
+# - an Origin check stops other sites from posting scans, decisions or reviews (CSRF).
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "[::1]"} | {
+    h.strip().lower() for h in os.environ.get("VEXGRAPH_ALLOWED_HOSTS", "").split(",") if h.strip()}
+SECURITY_HEADERS = {
+    "Content-Security-Policy": "default-src 'self'; script-src 'self'; connect-src 'self'; "
+                               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+                               "font-src https://fonts.gstatic.com; img-src 'self' data: blob:; "
+                               "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "X-Frame-Options": "DENY",
+}
+
+
+def _hostname(netloc: str) -> str:
+    netloc = netloc.strip().lower()
+    if netloc.startswith("["):
+        return netloc[: netloc.find("]") + 1]
+    return netloc.rsplit(":", 1)[0] if ":" in netloc else netloc
+
+
+@app.middleware("http")
+async def local_only(request, call_next):
+    host = request.headers.get("host", "")
+    if _hostname(host) not in LOCAL_HOSTS:
+        return JSONResponse({"detail": f"Host '{host}' is not allowed. Set VEXGRAPH_ALLOWED_HOSTS to serve it."}, 403)
+    origin = request.headers.get("origin")
+    if request.method not in ("GET", "HEAD", "OPTIONS") and origin is not None:
+        if origin == "null" or _hostname(urlsplit(origin).netloc) not in LOCAL_HOSTS:
+            return JSONResponse({"detail": "Cross-site requests are refused."}, 403)
+    response = await call_next(request)
+    for k, v in SECURITY_HEADERS.items():
+        response.headers.setdefault(k, v)
+    return response
 
 
 def _call(fn, *args, **kw):
