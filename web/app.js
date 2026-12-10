@@ -423,13 +423,15 @@ async function showVuln(vid) {
     } catch (err) { $("#sim-out").innerHTML = `<p class="hint">${esc(err.message)}</p>`; }
   });
   $("#show-cypher").addEventListener("click", () => {
-    $("#query").value = `// How ${vid} reaches ${pid}, and which of our files import anything on the way
-MATCH (proj:Project {id: '${pid}'})-[:INCLUDES]->(r:Release)<-[:AFFECTS]-(v:Vuln {id: '${vid}'})
-MATCH path = SHORTEST 5 (proj)-[:DEPENDS_ON {project: '${pid}'}]->{1,13}(r)  // breadth-first: never enumerates every path
+    const lit = (x) => String(x).replace(/[\\']/g, "\\$&").replace(/[\r\n]/g, " ");  // ids come from the URL: keep them inside the quotes
+    const [qp, qv] = [lit(pid), lit(vid)];
+    $("#query").value = `// How ${qv.replace(/[*/]/g, "")} reaches ${qp}, and which of our files import anything on the way
+MATCH (proj:Project {id: '${qp}'})-[:INCLUDES]->(r:Release)<-[:AFFECTS]-(v:Vuln {id: '${qv}'})
+MATCH path = SHORTEST 5 (proj)-[:DEPENDS_ON {project: '${qp}'}]->{1,13}(r)  // breadth-first: never enumerates every path
 WHERE all(n IN nodes(path) WHERE single(m IN nodes(path) WHERE m = n))  // lockfiles have cycles: no revisits
 WITH v, path ORDER BY length(path) LIMIT 5
 UNWIND nodes(path) AS hop
-OPTIONAL MATCH (hop)-[:VERSION_OF]->(:Package)<-[i:IMPORTS]-(f:SourceFile)<-[:HAS_FILE]-(:Project {id: '${pid}'})
+OPTIONAL MATCH (hop)-[:VERSION_OF]->(:Package)<-[i:IMPORTS]-(f:SourceFile)<-[:HAS_FILE]-(:Project {id: '${qp}'})
 RETURN [n IN nodes(path) | coalesce(n.name + '@' + n.version, n.id)] AS chain,
        hop.name AS package, collect(DISTINCT f.path + ':' + toString(i.lines[0]))[0..3] AS imported_at`;
     tab("cypher");
