@@ -1,7 +1,7 @@
 /* Vexgraph UI: plain JS over the JSON API. */
 const $ = (s) => document.querySelector(s);
 const state = { project: null, vulns: [], cy: null, history: [], selected: null };
-const REVIEW_LABEL = { proposed: "awaiting your review", approved: "approved", rejected: "rejected: back in the inbox", refuted: "refuted by the skeptic: back in the inbox" };
+const REVIEW_LABEL = { proposed: "awaiting your review", approved: "approved", rejected: "rejected: back in the inbox", refuted: "refuted by the skeptic: back in the inbox", needs_rereview: "back for review: it leaned on a rejected decision" };
 const REACH_LABEL = { used: "used by your code", reachable: "reachable", "test-only": "tests/tooling only", unreferenced: "not referenced" };
 const SEV_RANK = { critical: 4, high: 3, moderate: 2, medium: 2, low: 1, unknown: 0 };
 
@@ -372,7 +372,7 @@ async function showVuln(vid) {
       ${t.evidence.map((e) => `<div class="mono">evidence: ${esc(e.path)}:${esc(e.line)}</div>`).join("")}
       ${(t.arguments || []).filter((a) => !(a.role === "defender" && a.claim === t.impact_statement)).sort((a, b) => (a.role === "defender" ? 0 : 1) - (b.role === "defender" ? 0 : 1) || (a.at || "").localeCompare(b.at || "")).map((a) => `<div class="argument ${esc(a.role)}${a.sustained && a.role === "skeptic" ? " sustained" : ""}"><b>${a.role === "skeptic" ? (a.sustained ? "Skeptic: objection sustained" : "Skeptic: no valid objection") : "Defence"}</b> ${esc(a.claim)}${a.path ? ` <span class="mono">${esc(a.path)}:${esc(a.line)}</span>` : ""}</div>`).join("")}
       ${t.review_reason && t.review !== "refuted" ? `<div class="hint">Review: ${esc(t.review_reason)} (${esc(t.reviewer || "")})</div>` : ""}
-      ${t.review === "proposed" && !t.stale ? `<div class="review-actions" data-id="${esc(t.id)}"><input placeholder="Reason (required to reject)"><button class="btn small" data-v="approved">Approve</button><button class="btn small" data-v="rejected">Reject</button></div>` : ""}
+      ${(t.review === "proposed" || t.review === "needs_rereview") && !t.stale ? `<div class="review-actions" data-id="${esc(t.id)}"><input placeholder="Reason (required to reject)"><button class="btn small" data-v="approved">Approve</button><button class="btn small" data-v="rejected">Reject</button></div>` : ""}
       <div class="who">${esc(t.author)}${t.model ? " · " + esc(t.model) : ""}${t.prompt_hash ? " · prompt " + esc(t.prompt_hash) : ""} · ${esc(t.created_at)}</div></div>`;
     }).join("") || `<p class="hint">No decision yet: it sits in the inbox and counts as open.</p>`}
     <form class="triage-form" id="triage-form">
@@ -392,9 +392,10 @@ async function showVuln(vid) {
   `;
   document.querySelectorAll(".review-actions").forEach((box) => box.querySelectorAll("button").forEach((b) => b.addEventListener("click", async () => {
     try {
-      await api(`/api/decisions/${box.dataset.id}/review`, { method: "POST", body: { verdict: b.dataset.v, reason: box.querySelector("input").value } });
+      const r = await api(`/api/decisions/${box.dataset.id}/review`, { method: "POST", body: { verdict: b.dataset.v, reason: box.querySelector("input").value } });
       await selectProject(pid);
-      showVuln(vid);
+      await showVuln(vid);
+      if (r.tainted?.length) $("#detail").insertAdjacentHTML("afterbegin", `<div class="notice">${r.tainted.length} later decision${r.tainted.length === 1 ? "" : "s"} leaned on the one you rejected (through the graph's INFORMED_BY edges) and ${r.tainted.length === 1 ? "is" : "are"} back for review.</div>`);
     } catch (err) { alertInline(err.message); }
   })));
   $("#copy-link").addEventListener("click", async (e) => {

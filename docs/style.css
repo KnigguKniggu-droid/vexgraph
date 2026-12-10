@@ -199,7 +199,7 @@ dialog::backdrop { background: rgba(5, 7, 9, .7); }
 .argument.defender { border-left-color: var(--ok); }
 .review-actions { display: flex; gap: 6px; margin: 6px 0; }
 .review-actions input { flex: 1; min-width: 0; }
-.tag.review-proposed { color: var(--amber); border-color: #5a4a24; }
+.tag.review-proposed, .tag.review-needs_rereview { color: var(--amber); border-color: #5a4a24; }
 .tag.review-approved { color: var(--ok); border-color: #2d5a48; }
 .tag.review-rejected, .tag.review-refuted { color: var(--fault); border-color: #6a2d1d; }
 .receipts { margin-top: 8px; }

@@ -294,7 +294,7 @@ def funnel(db: Store, pid: str) -> dict:
         key = {"1": "tier1", "2": "tier2", "3": "agent"}.get(tier, "human")
         out[key] += 1
         out[d["status"]] = out.get(d["status"], 0) + 1
-        out["awaiting_review"] += d["review"] == "proposed"
+        out["awaiting_review"] += d["review"] in ("proposed", "needs_rereview")
     out["open_severe"] = open_severe
     return out
 
@@ -419,7 +419,24 @@ def review(db: Store, decision_id: str, verdict: str, reason: str, reviewer: str
     )
     if not rows:
         raise KeyError(decision_id)
-    return rows[0]
+    out = rows[0]
+    if verdict == "rejected":
+        out["tainted"] = taint(db, decision_id)
+    return out
+
+
+def taint(db: Store, decision_id: str) -> list[str]:
+    """A rejected decision taints every later decision that leaned on it, directly or through
+    others (INFORMED_BY paths): unless a person already rejected them, they go back for review."""
+    rows = db.run(
+        """MATCH (bad:VexDecision {id: $id})<-[:INFORMED_BY*1..5]-(later:VexDecision)
+        WHERE later.id <> $id AND NOT coalesce(later.review, '') IN ['rejected', 'refuted']
+        SET later.review = 'needs_rereview', later.review_reason = 'leaned on rejected decision ' + $id,
+            later.reviewer = 'ledger'
+        RETURN DISTINCT later.id AS id""",
+        {"id": decision_id},
+    )
+    return sorted(r["id"] for r in rows)
 
 
 def argue(db: Store, pid: str, decision_id: str, role: str, claim: str, sustained: bool,
