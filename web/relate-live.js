@@ -115,3 +115,41 @@ export function queryPlan(db, query, params) {
   if (env.error) throw new Error(env.error);
   return { queryType: env.queryType, plan: env.plan };
 }
+
+/* ---- record a decision in the in-browser graph (this tab only; nothing is saved) ---- */
+const STATUSES = ["affected", "not_affected", "under_investigation"];
+const JUSTIFICATIONS = ["component_not_present", "vulnerable_code_not_present", "vulnerable_code_not_in_execute_path",
+  "vulnerable_code_cannot_be_controlled_by_adversary", "inline_mitigations_already_exist"];
+export function recordDecision(db, pid, vid, d) {
+  if (!STATUSES.includes(d.status)) throw new Error(`status must be one of ${STATUSES.join(", ")}`);
+  if (d.status === "not_affected" && !JUSTIFICATIONS.includes(d.justification))
+    throw new Error(`not_affected needs a justification: one of ${JUSTIFICATIONS.join(", ")}`);
+  const q = (query, params) => exec(db, query, params).rows;
+  const problems = [];
+  for (const ev of d.evidence || []) {
+    const f = q(`MATCH (:Project {id: $pid})-[:HAS_FILE]->(f:SourceFile {path: $path}) RETURN f.loc AS loc`, { pid, path: ev.path });
+    if (!f.length) problems.push(`${ev.path} is not a source file of ${pid}`);
+    else if (ev.line && !(ev.line > 0 && ev.line <= f[0].loc)) problems.push(`${ev.path} has ${f[0].loc} lines, not ${ev.line}`);
+  }
+  // Fails closed, like the server: evidence that doesn't check out downgrades the call.
+  if (problems.length) d = { ...d, status: "under_investigation", justification: null,
+    impact_statement: `${d.impact_statement || ""} [Downgraded: evidence did not check out: ${problems.join("; ")}]`, evidence: [] };
+  const rel = q(`MATCH (:Project {id: $pid})-[:INCLUDES]->(r:Release)<-[:AFFECTS]-(:Vuln {id: $vid}) RETURN r.key AS k ORDER BY k LIMIT 1`, { pid, vid });
+  if (!rel.length) throw new Error(`${vid} does not affect any release installed in ${pid}`);
+  const id = (crypto.randomUUID && crypto.randomUUID()) || String(Math.random()).slice(2);
+  q(`MATCH (v:Vuln {id: $vid}), (p:Project {id: $pid}), (r:Release {key: $rel})
+     CREATE (x:VexDecision {id: $id, status: $status, justification: $justification, impact_statement: $impact,
+             action_statement: $action, tier: '3', confidence: 'medium', author: $author, model: $model,
+             created_at: $at, review: 'proposed', session: 'browser'})
+     CREATE (x)-[:ASSESSES]->(v), (x)-[:FOR]->(p), (x)-[:FOR_VERSION]->(r)`,
+    { vid, pid, rel: rel[0].k, id, status: d.status, justification: d.justification || null, impact: d.impact_statement || "",
+      action: d.action_statement || "", author: d.author, model: d.model, at: new Date().toISOString() });
+  for (const ev of d.evidence || [])
+    q(`MATCH (x:VexDecision {id: $id}), (:Project {id: $pid})-[:HAS_FILE]->(f:SourceFile {path: $path}) CREATE (x)-[:EVIDENCE {line: $line}]->(f)`,
+      { id, pid, path: ev.path, line: ev.line || 0 });
+  for (const inf of d.informed_by || [])
+    q(`MATCH (x:VexDecision {id: $id}), (y:VexDecision {id: $prior}) CREATE (x)-[:INFORMED_BY {score: $score}]->(y)`,
+      { id, prior: inf.decision, score: inf.score || 0 });
+  return { id, project: pid, vuln: vid, release: rel[0].k, status: d.status, justification: d.justification || null,
+           impact_statement: d.impact_statement, evidence: d.evidence || [], evidence_problems: problems };
+}

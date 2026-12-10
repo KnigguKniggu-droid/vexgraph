@@ -10,7 +10,7 @@ Vexgraph puts your app's source files, its full dependency tree and every matchi
 > 2. `vexgraph serve` and open http://127.0.0.1:8000. The committed store already holds three scanned OWASP projects, and the page opens on the clearest story in it.
 > 3. Click any advisory in the **Inbox**: you'll see the chain that brings it in, the line of your code that imports it, and the recorded decision.
 > 4. Open the **Cypher** tab. Every view is a query you can run yourself; writes are refused.
-> 5. Optional: `export ANTHROPIC_API_KEY=...` and press **Run the triage agent**. Without a key, it replays the last recorded run, if the store holds one.
+> 5. Optional, the live agent: on the Pages demo, open the **Agent** tab, paste your Anthropic key into the box and press **Run the triage agent**. Claude runs from your tab, and every tool call it makes is Cypher on the Relate graph in your browser; the decisions it records land in that in-browser graph (see them in the Cypher tab). Locally: `export ANTHROPIC_API_KEY=...` and the same button. Without a key, both show the recorded run.
 > 6. `python bench/run.py` prints the benchmark table below from the committed store.
 
 ## Does it work? A benchmark
@@ -131,7 +131,7 @@ Relate features this uses, all in-process from Python (`pip install relate-db`):
 | `classify()` (plan a statement without running it) | the Cypher console and the agent's `read_cypher` tool only run statements Relate classifies as read-only |
 | Uniqueness constraints and property indexes | `vexgraph/store.py` |
 | Directory store with a concurrent read-only process | web app and MCP server at once |
-| Relate WASM (`@relate/relate-wasm` 1.6.0) in a Web Worker, `execute(..., {readOnly: true})` | the GitHub Pages demo rebuilds the committed graph in the browser and answers any read-only Cypher; CI checks that every example query returns the same row count as the Python server (`tests/wasm_check.mjs`) |
+| Relate WASM (`@relate/relate-wasm` 1.6.0) in a Web Worker: `execute(..., {readOnly: true})`, `classify()`, `begin()`/`rollback()` | the GitHub Pages demo rebuilds the committed graph in the browser and answers any read-only Cypher, shows Relate's query plan, runs the what-if upgrade inside a rolled-back transaction, and serves the browser agent's tools; CI checks every example query and two upgrades against the server's answers (`tests/wasm_check.mjs`, `tests/agent_tools_check.mjs`) |
 
 ## What it does
 
@@ -190,7 +190,8 @@ vexgraph scan ./package-lock.json --name my-app  # lockfile only: no code reacha
 
 ### The Claude agent (optional, needs your own key)
 
-- **Provider and model:** Anthropic, `claude-sonnet-5-5` by default, to keep a run on your key cheap. Set `VEXGRAPH_MODEL=claude-opus-5-5` for the model the committed benchmark run used. Each run prints its token count and estimated cost, and stores both on the run.
+- **Where the key goes:** on the Pages demo, the key box at the top of the Agent tab (kept in that tab's memory only, sent only to api.anthropic.com, never stored); locally, the `ANTHROPIC_API_KEY` environment variable or `ant auth login`.
+- **Provider and model:** Anthropic, `claude-sonnet-5-5` by default (Opus 5.5 selectable on Pages), to keep a run on your key cheap. Set `VEXGRAPH_MODEL=claude-opus-5-5` for the model the committed benchmark run used. Each run prints its token count and estimated cost, and stores both on the run.
 - **Reproduce the benchmark's agent column:** `VEXGRAPH_MODEL=claude-opus-5-5 python bench/agent_run.py` decides the 22 labelled advisories the rules left open (the agent sees advisory ids, never the labels), runs the skeptic on every not_affected call, then `python bench/run.py` scores it. `--dry-run` lists the advisories without calling the API.
 - **Where the key goes:** the environment variable `ANTHROPIC_API_KEY` in the shell where you start `vexgraph serve` (or sign in once with `ant auth login`). Never commit it.
 - **Without a key:** everything except live agent runs works. The **Run the triage agent** button replays the recorded run stored in the graph and labels it as recorded.
@@ -251,7 +252,7 @@ If the lookup itself fails (offline, registry down), the guard lets the command 
 
 ## Built with
 
-[Relate](https://relatedb.ai) (Apache-2.0; the WASM build `@relate/relate-wasm` 1.6.0 is vendored in `web/vendor/relate/`), FastAPI, Uvicorn, httpx, packaging, node-semver, the MCP Python SDK, the Anthropic Python SDK, and Cytoscape.js (MIT, vendored in `web/vendor/`). Data comes from the npm registry and advisory database, PyPI's JSON API and the OSV export. Fonts are Archivo and JetBrains Mono, from Google Fonts.
+[Relate](https://relatedb.ai) (Apache-2.0; the WASM build `@relate/relate-wasm` 1.6.0 is vendored in `web/vendor/relate/`), FastAPI, Uvicorn, httpx, packaging, node-semver, the MCP Python SDK, the Anthropic Python SDK, the Anthropic TypeScript SDK (1.19.0, MIT, bundled for the browser in `web/vendor/anthropic-sdk.mjs`), and Cytoscape.js (MIT, vendored in `web/vendor/`). Data comes from the npm registry and advisory database, PyPI's JSON API and the OSV export. Fonts are Archivo and JetBrains Mono, from Google Fonts.
 
 **AI disclosure:** this project was built with substantial help from Claude (Anthropic): Claude Code wrote most of the code, tests and this README under the author's direction and review, and helped research the hackathon rules and competing entries. At runtime, the optional triage agent calls Claude (`claude-sonnet-5-5` by default; the committed benchmark run used `claude-opus-5-5`) through the Anthropic API; every decision it records stores the model and a hash of the prompt. The benchmark labels were written by reading the demo apps' source, and the reasoning for each is in `bench/labels.json`.
 

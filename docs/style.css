@@ -208,3 +208,7 @@ dialog::backdrop { background: rgba(5, 7, 9, .7); }
 .spotlight b { color: var(--amber); }
 
 pre.plan { font-family: "JetBrains Mono", monospace; font-size: 12px; line-height: 1.5; white-space: pre-wrap; color: var(--paper); background: rgba(255,255,255,0.03); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 0; }
+.keybox .keyrow { display: flex; gap: 8px; margin-top: 8px; }
+.keybox input { flex: 1; min-width: 0; background: var(--ink); color: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-family: "JetBrains Mono", monospace; }
+.keybox select { background: var(--ink); color: var(--paper); border: 1px solid var(--line); border-radius: 6px; }
+.msg .answer { margin-top: 8px; white-space: pre-wrap; }

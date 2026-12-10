@@ -8,7 +8,7 @@ const SEV_RANK = { critical: 4, high: 3, moderate: 2, medium: 2, low: 1, unknown
 const STATIC = !!window.VEXGRAPH_STATIC;
 
 /* On the static snapshot, real Relate (WASM) runs in a worker and answers Cypher in the tab. */
-const live = { worker: null, state: "off", info: null, next: 0, waiting: new Map(), readyWaiters: [] };
+const live = { worker: null, state: "off", info: null, next: 0, waiting: new Map(), readyWaiters: [], key: null, model: "claude-sonnet-5-5" };
 function startLive() {
   try {
     live.worker = new Worker("./relate-worker.js", { type: "module" });
@@ -97,6 +97,7 @@ async function boot() {
   if (STATIC) {
     $("#store-info").innerHTML += `<br><b style="color:var(--amber)">Static snapshot: real Relate in your browser</b>`;
     $("#tab-cypher").insertAdjacentHTML("afterbegin", `<p class="hint live-badge" id="live-badge"></p>`);
+    setupKeyBox();
     startLive();
     showLiveBadge();
   }
@@ -283,6 +284,7 @@ function chainHtml(ch, hotLast = true) {
 }
 
 async function showVuln(vid) {
+  state.vuln = vid;
   tab("detail");
   $("#detail").innerHTML = `<div class="empty">Loading ${esc(vid)}…</div>`;
   const pid = state.project;
@@ -430,16 +432,91 @@ function traceHtml(trace) {
   return `<div class="trace">${trace.map((t) => `<div>→ ${esc(t.tool)}(${esc(JSON.stringify(t.input))})</div>`).join("")}</div>`;
 }
 async function runAgent(path, body, question) {
+  if (STATIC && live.key) return runLiveAgent(body, question);
   addMsg("user", esc(question));
   const pending = addMsg("bot", "Working through the graph…");
   try {
     const r = await api(path, { method: "POST", body });
-    pending.innerHTML = (r.replay ? `<span class="replay">Recorded run from ${esc(r.at)} (${esc(r.model || "")}). Add a key to run it live.</span><br>` : "") + esc(r.answer) + traceHtml(r.trace);
+    pending.innerHTML = (r.replay ? `<span class="replay">Recorded run from ${esc(r.at)} (${esc(r.model || "")}).${STATIC ? " Paste your key above to run it live in this tab." : " Add a key to run it live."}</span><br>` : "") + esc(r.answer) + traceHtml(r.trace);
     state.history.push({ role: "user", content: question }, { role: "assistant", content: r.answer });
     if (!r.replay && r.trace?.some((t) => t.tool === "record_vex_decision")) await selectProject(state.project);
   } catch (e) {
     pending.classList.add("err");
     pending.textContent = e.message;
+  }
+}
+
+/* On Pages: Claude runs from this tab with the judge's own key; its tools are Cypher on the in-browser Relate graph. */
+function setupKeyBox() {
+  $("#tab-agent").insertAdjacentHTML("afterbegin", `<div class="notice keybox">
+    <b>Run the agent live, here.</b> Paste your own Anthropic API key: Claude then triages from this tab, and every tool call is Cypher on the Relate graph running in your browser. The key stays in this tab's memory (never stored) and goes only to api.anthropic.com. Without a key you see the recorded run.
+    <div class="keyrow"><input id="api-key" type="password" placeholder="sk-ant-..." autocomplete="off">
+    <select id="api-model"><option value="claude-sonnet-5-5">Sonnet 5.5 (cheaper)</option><option value="claude-opus-5-5">Opus 5.5</option></select>
+    <button class="btn small" id="key-go">Use key</button></div><div class="hint" id="key-state"></div></div>`);
+  $("#key-go").addEventListener("click", () => {
+    const k = $("#api-key").value.trim();
+    live.key = k || null;
+    live.model = $("#api-model").value;
+    $("#api-key").value = "";
+    $("#key-state").textContent = live.key
+      ? `Key set for this tab (${live.model}). "Run the triage agent" now triages the advisory you have open, or the 3 most severe undecided ones. A run costs a few cents.`
+      : "Key cleared.";
+  });
+  $("#api-model").addEventListener("change", () => { live.model = $("#api-model").value; });
+}
+async function runLiveAgent(body, question) {
+  const pid = state.project;
+  let vulns = null;
+  if (!body.question) {
+    if (state.vuln) vulns = [state.vuln];
+    else {
+      const open = await liveQuery(`MATCH (p:Project {id: $pid})-[:INCLUDES]->(r:Release)<-[:AFFECTS]-(v:Vuln)
+        WHERE NOT EXISTS { MATCH (x:VexDecision)-[:ASSESSES]->(v), (x)-[:FOR]->(p) }
+        RETURN DISTINCT v.id AS id, CASE v.severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'moderate' THEN 2 ELSE 3 END AS rank
+        ORDER BY rank, id LIMIT 3`, { pid });
+      vulns = open.rows.map((r) => r.id);
+    }
+    question = `Triage ${vulns.join(", ")} in ${pid}, live`;
+  }
+  addMsg("user", esc(question));
+  const pending = addMsg("bot", `<span class="replay">Running live in this tab: ${esc(live.model)} with your key, tools on the Relate WASM graph.</span><div class="trace"></div><div class="hint live-cost"></div>`);
+  const traceEl = pending.querySelector(".trace");
+  const costEl = pending.querySelector(".live-cost");
+  try {
+    const { runBrowserAgent } = await import("./browser-agent.js");
+    const r = await runBrowserAgent({
+      apiKey: live.key, model: live.model, project: pid, vulns, question: body.question || null,
+      cypher: (query, params) => liveCall({ query, params }),
+      write: (project, vuln, decision) => liveCall({ op: "record", pid: project, vuln, decision }),
+      onStep: (s) => {
+        if (s.tool) {
+          traceEl.insertAdjacentHTML("beforeend", `<div>→ ${esc(s.tool)}(${esc(JSON.stringify(s.input).slice(0, 160))})</div>`);
+          pending.scrollIntoView({ block: "end" });
+        }
+        if (s.usage) {
+          const inTok = (s.usage.input_tokens || 0) + (s.usage.cache_read_input_tokens || 0) + (s.usage.cache_creation_input_tokens || 0);
+          costEl.textContent = `${inTok.toLocaleString()} input / ${(s.usage.output_tokens || 0).toLocaleString()} output tokens, about $${(s.cost || 0).toFixed(2)} on your key`;
+        }
+      },
+    });
+    pending.insertAdjacentHTML("beforeend", `<div class="answer">${esc(r.answer)}</div>`);
+    if (r.trace.some((t) => t.tool === "record_vex_decision")) {
+      pending.insertAdjacentHTML("beforeend", `<p><button class="linkish see-decisions">See the decisions it recorded, in Cypher</button></p>`);
+      pending.querySelector(".see-decisions").addEventListener("click", () => {
+        $("#query").value = `MATCH (x:VexDecision {session: 'browser'})-[:ASSESSES]->(v:Vuln)
+OPTIONAL MATCH (x)-[e:EVIDENCE]->(f:SourceFile)
+OPTIONAL MATCH (x)-[:INFORMED_BY]->(prior:VexDecision)
+RETURN v.id, x.status, x.justification, x.impact_statement, f.path + ':' + toString(e.line) AS evidence,
+       count(prior) AS informed_by, x.model, x.created_at
+ORDER BY x.created_at DESC LIMIT 25`;
+        tab("cypher");
+        runCypher();
+      });
+    }
+    state.history.push({ role: "user", content: question }, { role: "assistant", content: r.answer });
+  } catch (e) {
+    pending.classList.add("err");
+    pending.insertAdjacentHTML("beforeend", `<div>${esc(e.status === 401 ? "The API rejected that key (401)." : e.message)}</div>`);
   }
 }
 $("#ask").addEventListener("submit", (e) => {

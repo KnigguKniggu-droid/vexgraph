@@ -1,0 +1,2 @@
+Bundled from npm @anthropic-ai/sdk@1.19.0 (MIT) with esbuild --bundle --format=esm --platform=browser --minify.
+Exports: Anthropic, betaTool.

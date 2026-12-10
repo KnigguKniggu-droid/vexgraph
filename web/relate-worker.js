@@ -1,6 +1,6 @@
 /* Relate WASM in a Web Worker, so loading the graph never blocks the page. */
 import init, { RelateDb } from "./vendor/relate/relate.js";
-import { buildGraph, readQuery, simulateUpgrade, queryPlan } from "./relate-live.js";
+import { buildGraph, readQuery, simulateUpgrade, queryPlan, recordDecision } from "./relate-live.js";
 
 let db = null;
 const ready = (async () => {
@@ -19,6 +19,7 @@ onmessage = async ({ data }) => {
     if (!db) throw new Error("Relate WASM did not load");
     const result = data.op === "simulate" ? simulateUpgrade(db, data.pid, data.package, data.version)
       : data.op === "plan" ? queryPlan(db, data.query, data.params)
+      : data.op === "record" ? recordDecision(db, data.pid, data.vuln, data.decision)
       : readQuery(db, data.query, data.params);
     postMessage({ type: "result", id: data.id, result });
   } catch (e) {

@@ -27,5 +27,7 @@ jobs:
           node-version: "22"
       - name: The Pages snapshot rebuilds in Relate WASM and answers like the server
         run: node tests/wasm_check.mjs docs
+      - name: The in-browser agent's tools work on that graph
+        run: node tests/agent_tools_check.mjs
       - name: The committed store is unchanged by all of the above
         run: test -z "$(git status --porcelain data/graph)" || (git status --porcelain data/graph; exit 1)

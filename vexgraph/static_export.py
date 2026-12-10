@@ -58,13 +58,24 @@ def export(db: Store, out_dir: str = "docs") -> dict:
     html = html.replace('<script src="./vendor/cytoscape.min.js"></script>',
                         '<script>window.VEXGRAPH_STATIC = true;</script>\n  <script src="./vendor/cytoscape.min.js"></script>')
     (out / "index.html").write_text(html)
-    for name in ("app.js", "style.css", "relate-worker.js", "relate-live.js"):
+    for name in ("app.js", "style.css", "relate-worker.js", "relate-live.js", "browser-agent.js"):
         shutil.copy(WEB / name, out / name)
     shutil.copytree(WEB / "vendor", out / "vendor", dirs_exist_ok=True)
     (out / ".nojekyll").write_text("")
 
     (out / "data").mkdir(parents=True, exist_ok=True)
     (out / "data" / "graph.json").write_text(json.dumps(graph_dump(db), default=str, separators=(",", ":")))
+    # For the in-browser agent: source text per project (fetched only when the agent reads a file)
+    # and the same system prompt the server's agent uses.
+    from . import agent
+    src = out / "data" / "source"
+    src.mkdir(parents=True, exist_ok=True)
+    for p in db.run("MATCH (p:Project) RETURN p.id AS id"):
+        rows = db.run("MATCH (:Project {id: $pid})-[:HAS_FILE]->(f:SourceFile) RETURN f.path AS path, f.text AS text",
+                      {"pid": p["id"]})
+        (src / f"{p['id']}.json").write_text(json.dumps({r["path"]: r["text"] for r in rows}, separators=(",", ":")))
+    (out / "data" / "agent").mkdir(parents=True, exist_ok=True)
+    (out / "data" / "agent" / "system.json").write_text(json.dumps({"system": agent.SYSTEM, "triage": agent.TARGETED_PROMPT}))
     files = 1
     _write(out, "/api/status", {"store": "data/graph (snapshot)", "counts": db.counts(), "agent": False, "static": True,
                                      "spotlight": vex.spotlight(db)})
