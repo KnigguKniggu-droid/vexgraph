@@ -85,7 +85,12 @@ class Store:
         self._jobs.put((fn, fut))
         return fut.result()
 
+    log: list[str] | None = None  # when a list, run() appends each query (used to show an agent tool's Cypher)
+
     def run(self, query: str, params: dict | None = None) -> list[dict]:
+        if self.log is not None:
+            self.log.append(query)
+
         def go():
             cur = self._conn.execute(query, params or {})
             return [{k: _plain(v) for k, v in row.items()} for row in cur]

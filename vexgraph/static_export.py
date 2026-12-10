@@ -112,6 +112,29 @@ def export(db: Store, out_dir: str = "docs") -> dict:
                 pass
         run = vex.last_run(db, pid, "triage")
         if run:
-            _write(out, f"/api/agent/replay/{pid}", run)
+            _write(out, f"/api/agent/replay/{pid}", with_cypher(db, run))
     size = sum(f.stat().st_size for f in out.rglob("*") if f.is_file())
     return {"out": str(out), "json_files": files, "bytes": size}
+
+
+def with_cypher(db, run: dict) -> dict:
+    """Attach to each recorded tool call the Cypher that tool runs on Relate, by re-running
+    the read-only tools with query logging on. Results are not kept: the store has moved on
+    since the run, but the queries a tool issues for the same input are the same."""
+    from . import agent
+    tools = {t.name: t for t in agent.build_tools(db, "export")}
+    trace = []
+    for step in run.get("trace", []):
+        name = step["tool"]
+        tool = tools.get(name) or tools.get(name.split(":", 1)[-1])
+        queries: list[str] = []
+        if tool is not None and name.split(":", 1)[-1] not in ("record_vex_decision", "file_objection"):
+            db.log = queries
+            try:
+                tool.call(step.get("input") or {})
+            except Exception:
+                pass
+            finally:
+                db.log = None
+        trace.append({**step, "cypher": ["\n".join(l.strip() for l in q.strip().splitlines()) for q in dict.fromkeys(queries)][:4]})
+    return {**run, "trace": trace}

@@ -14,6 +14,11 @@ function startLive() {
     live.worker = new Worker("./relate-worker.js", { type: "module" });
   } catch (e) { live.state = "failed"; return; }
   live.state = "loading";
+  setTimeout(() => {  // a worker that never reports back (old browser, blocked WASM) must not hang the page
+    if (live.state !== "loading") return;
+    live.state = "failed"; live.info = { error: "timed out loading the graph" };
+    live.readyWaiters.splice(0).forEach((f) => f()); showLiveBadge();
+  }, 45000);
   live.worker.onmessage = ({ data }) => {
     if (data.type === "ready" || data.type === "failed") {
       live.state = data.type; live.info = data;
@@ -32,7 +37,8 @@ function showLiveBadge() {
   el.innerHTML = live.state === "ready"
     ? `Live Relate WASM 1.6.0 in your browser: ${live.info.nodes.toLocaleString()} nodes, ${live.info.rels.toLocaleString()} relationships, loaded in ${(live.info.ms / 1000).toFixed(1)} s. Any read-only Cypher works.`
     : live.state === "loading" ? "Loading Relate WASM 1.6.0 and the graph into your browser..."
-    : "Relate WASM couldn't start in this browser; the example queries below still show pre-computed results.";
+    : `Relate WASM couldn't start in this browser${live.info?.error ? ` (${esc(live.info.error)})` : ""}. A current Chrome or Edge is recommended. Everything else still works: the example queries below show pre-computed results, and the Agent tab shows the recorded run.`;
+  el.classList.toggle("failed", live.state === "failed");
 }
 async function liveCall(msg) {
   if (live.state === "loading") await new Promise((r) => live.readyWaiters.push(r));
@@ -437,9 +443,19 @@ function addMsg(cls, html) {
   el.scrollIntoView({ block: "end" });
   return el;
 }
+// One tool call, with the Cypher it ran on Relate folded underneath.
+function stepHtml(t) {
+  const call = `${esc(t.tool)}(${esc(JSON.stringify(t.input || {}).slice(0, 160))})`;
+  const qs = t.cypher || [];
+  if (!qs.length) return `<div class="step">→ ${call}</div>`;
+  return `<details class="step"><summary>→ ${call} <span class="cy-tag">${qs.length} Cypher</span></summary>${qs.map((q) => `<pre class="plan">${esc(q)}</pre>`).join("")}</details>`;
+}
+const cypherLine = (q) => `<details class="step"><summary>&nbsp;&nbsp;⤷ <span class="cy-tag">Cypher</span> ${esc(q.trim().split("\n")[0].slice(0, 110))}</summary><pre class="plan">${esc(q.trim())}</pre></details>`;
 function traceHtml(trace) {
   if (!trace?.length) return "";
-  return `<div class="trace">${trace.map((t) => `<div>→ ${esc(t.tool)}(${esc(JSON.stringify(t.input))})</div>`).join("")}</div>`;
+  const nq = trace.reduce((n, t) => n + (t.cypher?.length || 0), 0);
+  const head = nq ? `<div class="trace-head">${trace.length} tool calls by the agent${trace.some((t) => t.tool.startsWith("skeptic:")) ? " and the skeptic" : ""}, running ${nq} Cypher queries on the Relate graph. Open any call to see its query.</div>` : "";
+  return `<div class="trace">${head}${trace.map(stepHtml).join("").replace('<details class="step">', '<details class="step" open>')}</div>`;
 }
 async function runAgent(path, body, question) {
   if (STATIC && live.key) return runLiveAgent(body, question);
@@ -475,6 +491,8 @@ function setupKeyBox() {
   $("#api-model").addEventListener("change", () => { live.model = $("#api-model").value; });
 }
 async function runLiveAgent(body, question) {
+  if (live.state === "loading") await new Promise((r) => live.readyWaiters.push(r));
+  if (live.state !== "ready") { addMsg("bot err", "The live agent needs Relate WASM, which couldn't start in this browser. Try a current Chrome or Edge; the recorded run is still available without a key."); return; }
   const pid = state.project;
   let vulns = null;
   if (!body.question) {
@@ -496,11 +514,11 @@ async function runLiveAgent(body, question) {
     const { runBrowserAgent } = await import("./browser-agent.js");
     const r = await runBrowserAgent({
       apiKey: live.key, model: live.model, project: pid, vulns, question: body.question || null,
-      cypher: (query, params) => liveCall({ query, params }),
+      cypher: (query, params) => { traceEl.insertAdjacentHTML("beforeend", cypherLine(query)); return liveCall({ query, params }); },
       write: (project, vuln, decision) => liveCall({ op: "record", pid: project, vuln, decision }),
       onStep: (s) => {
         if (s.tool) {
-          traceEl.insertAdjacentHTML("beforeend", `<div>→ ${esc(s.tool)}(${esc(JSON.stringify(s.input).slice(0, 160))})</div>`);
+          traceEl.insertAdjacentHTML("beforeend", stepHtml(s));
           pending.scrollIntoView({ block: "end" });
         }
         if (s.usage) {
