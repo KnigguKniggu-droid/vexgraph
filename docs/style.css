@@ -248,6 +248,7 @@ pre.plan { font-family: "JetBrains Mono", monospace; font-size: 12px; line-heigh
 @media (max-width: 960px) {
   .top { flex-wrap: wrap; row-gap: 8px; }
   .store-info { flex: 1 1 100%; text-align: left; margin-left: 0; }
+}
 
 /* ---- first impression: header pill, intro strip, full-height layout ---- */
 body { display: flex; flex-direction: column; }
