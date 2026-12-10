@@ -343,13 +343,15 @@ def verify(db: Store, pid: str) -> dict:
 
 def spotlight(db: Store) -> dict | None:
     """The advisory the UI opens on first load: the clearest end-to-end story
-    in the store. A confirmed affected with evidence beats a sustained skeptic
-    objection, which beats a package loaded only by name (the trap a plain
-    import check gets wrong)."""
+    in the store. The qs trap in NodeGoat (the story the README and video tell)
+    comes first when present, then a confirmed affected with evidence, then a
+    sustained skeptic objection, then a package loaded only by name."""
     curated = db.run("""MATCH (:Project {id: 'owasp-nodegoat'})-[:INCLUDES]->(:Release {key: 'npm:qs@6.5.2'})<-[:AFFECTS]-(v:Vuln {id: 'GHSA-hrpp-h998-j3pp'})
                         RETURN v.id AS id""")
     best_story = {"project": "owasp-nodegoat", "vuln": "GHSA-hrpp-h998-j3pp",
                   "why": "No file imports qs, so a plain import check clears this. But Express parses every query string with qs (allowPrototypes on), so attacker input reaches the prototype pollution. Vexgraph follows the chain and keeps it open."} if curated else None
+    if best_story:
+        return best_story
     for pid in [p["id"] for p in db.run("MATCH (p:Project) RETURN p.id AS id ORDER BY id")]:
         for d in current(db, pid).values():
             if d["status"] == "affected" and d["evidence"]:

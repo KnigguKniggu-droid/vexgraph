@@ -213,3 +213,10 @@ pre.plan { font-family: "JetBrains Mono", monospace; font-size: 12px; line-heigh
 .keybox select { background: var(--ink); color: var(--paper); border: 1px solid var(--line); border-radius: 6px; }
 .msg .answer { margin-top: 8px; white-space: pre-wrap; }
 .linkbtn { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+.answer { white-space: pre-wrap; }
+.answer table.mdtable { border-collapse: collapse; margin: 6px 0; font-size: 12.5px; white-space: normal; }
+.answer table.mdtable th, .answer table.mdtable td { border: 1px solid var(--line); padding: 3px 7px; text-align: left; vertical-align: top; }
+.answer code { font-family: var(--mono); font-size: 12px; }
+.answer table.mdtable { width: 100%; table-layout: fixed; }
+.answer table.mdtable td, .answer table.mdtable th { overflow-wrap: anywhere; }
+.answer table.mdtable code { white-space: normal; }

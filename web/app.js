@@ -219,7 +219,7 @@ async function renderGraph() {
     maxZoom: 1.8,
     minZoom: 0.15,
     style: [
-      { selector: "node", style: { "background-color": "#9aa4af", label: "data(label)", color: "#c9c4b9", "font-size": 9, "font-family": "JetBrains Mono, monospace", width: 10, height: 10, "text-valign": "bottom", "text-margin-y": 3, "min-zoomed-font-size": 7 } },
+      { selector: "node", style: { "background-color": "#9aa4af", label: "data(label)", color: "#c9c4b9", "font-size": 9, "font-family": "JetBrains Mono, monospace", width: 10, height: 10, "text-valign": "bottom", "text-margin-y": 3, "text-background-color": "#101317", "text-background-opacity": 0.85, "text-background-padding": 1, "text-background-shape": "roundrectangle", "min-zoomed-font-size": 7 } },
       { selector: "node[kind='project']", style: { "background-color": "#ece7dc", width: 26, height: 26, "font-size": 13, "font-weight": 700, color: "#ece7dc" } },
       { selector: "node[kind='vuln']", style: { "background-color": "data(color)", shape: "diamond", width: 13, height: 13, label: "" } },
       { selector: "node[kind='vuln'][reach='used']", style: { width: 17, height: 17 } },
@@ -232,7 +232,7 @@ async function renderGraph() {
       { selector: "edge.hot", style: { "line-color": "#ff5b2e", "target-arrow-color": "#ff5b2e", width: 2.5, opacity: 1 } },
       { selector: "node.hot", style: { "border-width": 2, "border-color": "#ff5b2e", opacity: 1 } },
     ],
-    layout: { name: "cose", animate: false, nodeRepulsion: 9000, idealEdgeLength: 46, numIter: 1200, randomize: true },
+    layout: { name: "cose", animate: false, nodeRepulsion: 14000, nodeOverlap: 20, idealEdgeLength: 54, numIter: 1200, randomize: true },
   });
   applyHideCold();
   state.cy.on("tap", "node", (evt) => {
@@ -442,7 +442,7 @@ async function runAgent(path, body, question) {
   const pending = addMsg("bot", "Working through the graph…");
   try {
     const r = await api(path, { method: "POST", body });
-    pending.innerHTML = (r.replay ? `<span class="replay">Recorded run from ${esc(r.at)} (${esc(r.model || "")}).${STATIC ? " Paste your key above to run it live in this tab." : " Add a key to run it live."}</span><br>` : "") + esc(r.answer) + traceHtml(r.trace);
+    pending.innerHTML = (r.replay ? `<span class="replay">Recorded run from ${esc(r.at)} (${esc(r.model || "")}).${STATIC ? " Paste your key above to run it live in this tab." : " Add a key to run it live."}</span><br>` : "") + `<div class="answer">${md(r.answer)}</div>` + traceHtml(r.trace);
     state.history.push({ role: "user", content: question }, { role: "assistant", content: r.answer });
     if (!r.replay && r.trace?.some((t) => t.tool === "record_vex_decision")) await selectProject(state.project);
   } catch (e) {
@@ -504,7 +504,7 @@ async function runLiveAgent(body, question) {
         }
       },
     });
-    pending.insertAdjacentHTML("beforeend", `<div class="answer">${esc(r.answer)}</div>`);
+    pending.insertAdjacentHTML("beforeend", `<div class="answer">${md(r.answer)}</div>`);
     if (r.trace.some((t) => t.tool === "record_vex_decision")) {
       pending.insertAdjacentHTML("beforeend", `<p><button class="linkish see-decisions">See the decisions it recorded, in Cypher</button></p>`);
       pending.querySelector(".see-decisions").addEventListener("click", () => {
@@ -597,14 +597,31 @@ ORDER BY v.id LIMIT 25`],
   ["Same bug class, vector + graph", `MATCH (seed:Vuln)-[:AFFECTS]->(:Release)<-[:INCLUDES]-(:Project {id: $pid})
 WITH seed LIMIT 1
 MATCH (v:Vuln)
-SEARCH v IN (VECTOR INDEX vuln_embedding FOR seed.embedding LIMIT 8) SCORE AS score
+SEARCH v IN (VECTOR INDEX vuln_embedding FOR seed.embedding LIMIT 9) SCORE AS score
+WITH seed, v, score WHERE v <> seed
 OPTIONAL MATCH (v)-[:AFFECTS]->(r:Release)<-[:INCLUDES]-(p:Project)
-RETURN seed.id AS like, v.id, v.summary, score, collect(DISTINCT p.id) AS projects`],
+RETURN seed.id AS like, v.id, v.summary, score, collect(DISTINCT p.id) AS projects ORDER BY score DESC`],
 ];
 function renderExamples() {
   $("#examples").innerHTML = EXAMPLES.map(([n], i) => `<button data-i="${i}">${esc(n)}</button>`).join("");
   $("#examples").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { $("#query").value = EXAMPLES[b.dataset.i][1]; runCypher(); }));
 }
+// Minimal markdown for agent answers: escapes first, then bold, inline code and pipe tables.
+function md(text) {
+  const inline = (t) => esc(t).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+  const out = []; const lines = String(text || "").split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    if (/^\s*\|.*\|\s*$/.test(lines[i]) && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] || "")) {
+      const cells = (l) => l.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+      let html = `<table class="mdtable"><tr>${cells(lines[i]).map((c) => `<th>${inline(c)}</th>`).join("")}</tr>`;
+      i += 2;
+      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) { html += `<tr>${cells(lines[i]).map((c) => `<td>${inline(c)}</td>`).join("")}</tr>`; i++; }
+      i--; out.push(html + "</table>");
+    } else out.push(inline(lines[i].replace(/^#{1,4}\s+/, "")) + "\n");
+  }
+  return out.join("");
+}
+
 async function runCypher() {
   $("#result").innerHTML = `<div class="hint">Running…</div>`;
   try {
