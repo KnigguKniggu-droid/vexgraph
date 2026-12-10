@@ -58,7 +58,7 @@ def export(db: Store, out_dir: str = "docs") -> dict:
     html = html.replace('<script src="./vendor/cytoscape.min.js"></script>',
                         '<script>window.VEXGRAPH_STATIC = true;</script>\n  <script src="./vendor/cytoscape.min.js"></script>')
     (out / "index.html").write_text(html)
-    for name in ("app.js", "style.css", "relate-worker.js", "relate-live.js", "browser-agent.js"):
+    for name in ("app.js", "style.css", "relate-worker.js", "relate-live.js", "browser-agent.js", "tour.js"):
         shutil.copy(WEB / name, out / name)
     shutil.copytree(WEB / "vendor", out / "vendor", dirs_exist_ok=True)
     (out / ".nojekyll").write_text("")
