@@ -87,7 +87,7 @@ def export(db: Store, out_dir: str = "docs") -> dict:
         shutil.rmtree(out / "data")
     out.mkdir(parents=True, exist_ok=True)
     (out / "index.html").write_text(pages_html())
-    for name in ("app.js", "style.css", "relate-worker.js", "relate-live.js", "browser-agent.js", "tour.js"):
+    for name in ("app.js", "style.css", "relate-worker.js", "relate-live.js", "browser-agent.js", "tour.js", "graph3d.js"):
         shutil.copy(WEB / name, out / name)
     shutil.copytree(WEB / "vendor", out / "vendor", dirs_exist_ok=True)
     (out / ".nojekyll").write_text("")
