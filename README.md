@@ -5,15 +5,33 @@
 Vexgraph puts your app's source files, its full dependency tree and every matching security advisory into one [Relate](https://relatedb.ai) graph. Deterministic rules and a Claude agent then walk that graph and record a decision for each advisory. Each decision is linked to the version it judged and to the file and line it rests on.
 
 > **Judges start here**
-> 0. No install: **https://kniggukniggu-droid.github.io/vexgraph/** runs the same UI, and its Cypher tab runs **real Relate (WASM 1.6.0) in your browser** on the whole graph: 6,255 nodes, 15,395 relationships, loaded in about 2 seconds. Type any read-only query, vector and full-text `SEARCH` included.
+> 0. No install: **https://kniggukniggu-droid.github.io/vexgraph/** (Chrome or Edge recommended) runs the same UI, and its Cypher tab runs **real Relate (WASM 1.6.0) in your browser** on the whole graph: 6,255 nodes, 15,395 relationships, loaded in about 2 seconds. Type any read-only query, vector and full-text `SEARCH` included.
 > 1. `pip install -e .` (Python 3.10+, `git` on your PATH)
 > 2. `vexgraph serve` and open http://127.0.0.1:8000. The committed store already holds three scanned OWASP projects, and the page opens on the clearest story in it.
-> 3. Click any advisory in the **Inbox**: you'll see the chain that brings it in, the line of your code that imports it, and the recorded decision.
+> 3. Click any advisory in the **Vulnerabilities** tab: you'll see the chain that brings it in, the line of your code that imports it, and the recorded decision.
 > 4. Open the **Cypher** tab. Every view is a query you can run yourself; writes are refused.
 > 5. Optional, the live agent: on the Pages demo, open the **Agent** tab, paste your Anthropic key into the box and press **Run the triage agent**. Claude runs from your tab, and every tool call it makes is Cypher on the Relate graph in your browser; the decisions it records land in that in-browser graph (see them in the Cypher tab). Locally: `export ANTHROPIC_API_KEY=...` and the same button. Without a key, both show the recorded run.
 > 6. `python bench/run.py` prints the benchmark table below from the committed store.
 >
 > Every advisory has its own link: open one and press **copy link to this**, e.g. [the qs trap in NodeGoat](https://kniggukniggu-droid.github.io/vexgraph/?project=owasp-nodegoat&vuln=GHSA-hrpp-h998-j3pp).
+
+**One workflow:** settle each advisory once, in the UI or by letting the agent propose and a person approve, then enforce it everywhere: `vexgraph check` fails CI on anything affected, the OpenVEX export feeds your scanner, and Claude Code reads the same decisions over MCP while the install guard stops it adding known-bad versions.
+
+One Relate store does four jobs in that loop:
+
+```mermaid
+flowchart LR
+  SRC["Your source files<br/>(imports, lines)"] --> G
+  DEP["Lockfile<br/>(full dependency tree)"] --> G
+  ADV["Advisories<br/>(npm, PyPI)"] --> G
+  G[("One Relate graph<br/>6,255 nodes")]
+  G -- "variable-length paths" --> R1["1 Reachability:<br/>does our code reach it?"]
+  G -- "begin / rollback" --> R2["2 What-if upgrade:<br/>what clears, what goes stale"]
+  G -- "vector SEARCH" --> R3["3 Memory:<br/>prior and rejected decisions"]
+  G -- "read-only Cypher tools" --> R4["4 Claude agent + skeptic"]
+  R1 & R2 & R3 & R4 --> D["VEX decisions,<br/>stored back in the graph"]
+  D --> OUT["vexgraph check (CI) · OpenVEX · MCP · install guard"]
+```
 
 ## Does it work? A benchmark
 
@@ -151,7 +169,7 @@ Relate features this uses, all in-process from Python (`pip install relate-db`):
 - **Living decisions.** A decision points at the exact version it judged. Bump the version and the decision goes stale by itself. No bookkeeping, it's one pattern match.
 - **What-if upgrades.** It shows which advisories a bump clears and which decisions would go stale. This runs in a Relate transaction that is rolled back.
 - **Safe upgrade plan:** the minimum bumps that clear everything still open or affected.
-- **OpenVEX export** and a **CI gate** (`vexgraph check <project> --fail-on affected|open`, exit 1 on failure).
+- **OpenVEX export**, valid against the official OpenVEX 0.2.0 JSON schema (`tests/test_openvex_schema.py` checks all three projects), and a **CI gate** (`vexgraph check <project> --fail-on affected|open`, exit 1 on failure).
 - **Install guard** for coding agents: a Claude Code hook that blocks `npm install` / `pip install` of versions with known high or critical advisories.
 - **MCP server** for coding agents: `get_reachable_vulns`, `explain_path`, `get_vex_evidence`, `safe_upgrade_plan`, `simulate_upgrade`, `verify_receipts`, `record_vex_decision` and more. Approving or rejecting agent proposals is deliberately not an MCP tool: that stays with a person.
 

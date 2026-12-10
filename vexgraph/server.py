@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -107,6 +108,8 @@ def openvex(pid: str):
 
 @app.get("/api/projects/{pid}/simulate")
 def simulate(pid: str, package: str, version: str):
+    if not re.fullmatch(r"v?\d+(\.\d+){0,3}([-+.][0-9A-Za-z.-]+)?", version.strip()):
+        raise HTTPException(400, "Not a version number.")
     return _call(vex.simulate_upgrade, db, pid, package, version)
 
 
