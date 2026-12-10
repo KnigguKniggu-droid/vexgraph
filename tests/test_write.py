@@ -114,3 +114,20 @@ def test_decision_records_what_informed_it(db):
         "informed_by": [{"decision": p["decision"], "score": p["score"]} for p in prior[:2]]})
     n = db.run("MATCH (:VexDecision {id: $id})-[i:INFORMED_BY]->(:VexDecision) RETURN count(i) AS n", {"id": d["id"]})
     assert n[0]["n"] == 2
+
+
+def test_rejection_taints_decisions_that_leaned_on_it(db):
+    v = _open_vuln(db, "pyyaml")
+    base = vex.record(db, "owasp-pygoat", v["id"], {"status": "not_affected", "impact_statement": "first",
+                                                     "justification": "vulnerable_code_not_present", "tier": 3})
+    mid = vex.record(db, "owasp-pygoat", v["id"], {"status": "not_affected", "impact_statement": "second", "tier": 3,
+                                                    "justification": "vulnerable_code_not_present",
+                                                    "informed_by": [{"decision": base["id"], "score": 0.9}]})
+    top = vex.record(db, "owasp-pygoat", v["id"], {"status": "under_investigation", "impact_statement": "third", "tier": 3,
+                                                    "informed_by": [{"decision": mid["id"], "score": 0.8}]})
+    r = vex.review(db, base["id"], "rejected", "the call site is reachable")
+    assert r["tainted"] == sorted([mid["id"], top["id"]])
+    rows = db.run("MATCH (x:VexDecision) WHERE x.id IN $ids RETURN x.review AS r, x.review_reason AS why",
+                  {"ids": [mid["id"], top["id"]]})
+    assert {x["r"] for x in rows} == {"needs_rereview"} and all(base["id"] in x["why"] for x in rows)
+    assert vex.review(db, mid["id"], "approved", "")["review"] == "approved"  # a person can clear it again

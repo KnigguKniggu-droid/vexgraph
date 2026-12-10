@@ -3,6 +3,7 @@ import init, { RelateDb } from "./vendor/relate/relate.js";
 import { buildGraph, readQuery, simulateUpgrade, queryPlan, recordDecision } from "./relate-live.js";
 
 let db = null;
+const STATEMENT_MS = 10000;
 const ready = (async () => {
   const t0 = performance.now();
   await init({ module_or_path: new URL("./vendor/relate/relate_bg.wasm", import.meta.url) });
@@ -19,6 +20,7 @@ const ready = (async () => {
   postMessage({ type: "progress", stage: "building the graph in Relate", mb: got / 1048576 });
   const dump = JSON.parse(await new Blob(parts).text());
   db = buildGraph(RelateDb, dump);
+  db.setStatementTimeout(STATEMENT_MS);  // Relate ends a runaway statement itself and stays usable
   const counts = readQuery(db, "MATCH (n) RETURN count(n) AS nodes").rows[0];
   const rels = readQuery(db, "MATCH ()-[r]->() RETURN count(r) AS rels").rows[0];
   postMessage({ type: "ready", nodes: counts.nodes, rels: rels.rels, ms: Math.round(performance.now() - t0) });
@@ -34,6 +36,9 @@ onmessage = async ({ data }) => {
       : readQuery(db, data.query, data.params);
     postMessage({ type: "result", id: data.id, result });
   } catch (e) {
-    postMessage({ type: "result", id: data.id, error: String(e && e.message || e) });
+    const msg = String(e && e.message || e);
+    postMessage({ type: "result", id: data.id, error: /timed out/i.test(msg)
+      ? `Relate stopped this query after ${STATEMENT_MS / 1000} s (its statement timeout). Add a LIMIT or bound the path length (for example [*1..3]) and run it again.`
+      : msg });
   }
 };
