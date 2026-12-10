@@ -90,3 +90,21 @@ def test_runaway_read_query_is_cancelled(tmp_path, monkeypatch):
         assert Q.read_cypher(db, "MATCH (n:N) RETURN count(n) AS n")["rows"] == [{"n": 3000}]
     finally:
         db.close()
+
+
+def test_pages_page_keeps_its_csp():
+    """`vexgraph export-static` rebuilds docs/index.html from web/index.html: the key-protecting CSP must survive."""
+    import base64
+    import hashlib
+    import re
+
+    from vexgraph.static_export import pages_html
+    from vexgraph.store import ROOT
+
+    html = pages_html()
+    csp = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', html).group(1)
+    assert "connect-src 'self' https://api.anthropic.com;" in csp and "script-src 'self'" in csp
+    assert '<meta name="referrer" content="no-referrer">' in html
+    for inline in re.findall(r"<script>(.*?)</script>", html, re.S):  # every inline script is allowed by hash
+        assert f"'sha256-{base64.b64encode(hashlib.sha256(inline.encode()).digest()).decode()}'" in csp
+    assert (ROOT / "docs" / "index.html").read_text() == html, "docs/index.html is stale: run `vexgraph export-static`"

@@ -4,6 +4,8 @@ scheme in web/app.js: /api/a/b?k=v -> data/a/b/k-v.json."""
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import re
 import shutil
@@ -14,6 +16,36 @@ from . import queries as Q, vex
 from .store import ROOT, SCHEMA, Store
 
 WEB = ROOT / "web"
+STATIC_FLAG = "window.VEXGRAPH_STATIC = true;"
+VIEWPORT = '<meta name="viewport" content="width=device-width, initial-scale=1">'
+
+
+def pages_csp() -> str:
+    """The Pages demo holds the judge's Anthropic key in the tab: scripts only from the site (plus the one
+    inline flag, by hash), network calls only to the site and api.anthropic.com."""
+    flag_hash = base64.b64encode(hashlib.sha256(STATIC_FLAG.encode()).digest()).decode()
+    return ("default-src 'self'; "
+            f"script-src 'self' 'wasm-unsafe-eval' 'sha256-{flag_hash}'; "
+            "worker-src 'self'; "
+            "connect-src 'self' https://api.anthropic.com; "
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+            "font-src https://fonts.gstatic.com; "
+            "img-src 'self' data: blob:; "
+            "object-src 'none'; base-uri 'none'; form-action 'self'")
+
+
+def pages_html() -> str:
+    html = (WEB / "index.html").read_text().replace("/static/", "./")
+    html = html.replace('<script src="./vendor/cytoscape.min.js"></script>',
+                        f'<script>{STATIC_FLAG}</script>\n  <script src="./vendor/cytoscape.min.js"></script>')
+    head = (VIEWPORT + "\n"
+            "  <!-- Your API key lives in this tab: scripts may only come from this site, and network calls may only go to\n"
+            "       this site and api.anthropic.com, so even injected markup could not send the key anywhere else. -->\n"
+            f'  <meta http-equiv="Content-Security-Policy" content="{pages_csp()}">\n'
+            '  <meta name="referrer" content="no-referrer">')
+    if html.count(VIEWPORT) != 1 or html.count(f"<script>{STATIC_FLAG}</script>") != 1:
+        raise RuntimeError("web/index.html changed shape: the Pages CSP can't be added, so refusing to export without it")
+    return html.replace(VIEWPORT, head)
 
 
 def _enc(v: str) -> str:
@@ -54,10 +86,7 @@ def export(db: Store, out_dir: str = "docs") -> dict:
     if (out / "data").exists():
         shutil.rmtree(out / "data")
     out.mkdir(parents=True, exist_ok=True)
-    html = (WEB / "index.html").read_text().replace("/static/", "./")
-    html = html.replace('<script src="./vendor/cytoscape.min.js"></script>',
-                        '<script>window.VEXGRAPH_STATIC = true;</script>\n  <script src="./vendor/cytoscape.min.js"></script>')
-    (out / "index.html").write_text(html)
+    (out / "index.html").write_text(pages_html())
     for name in ("app.js", "style.css", "relate-worker.js", "relate-live.js", "browser-agent.js", "tour.js"):
         shutil.copy(WEB / name, out / name)
     shutil.copytree(WEB / "vendor", out / "vendor", dirs_exist_ok=True)
