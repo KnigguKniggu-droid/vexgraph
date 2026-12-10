@@ -41,3 +41,77 @@ export function readQuery(db, query, params, limit = 200) {
   const env = exec(db, query, params, { readOnly: true });
   return { rows: env.rows.slice(0, limit), count: env.rows.length, truncated: env.rows.length > limit, ms: env.elapsed_ms };
 }
+
+/* ---- what-if upgrade, live: same steps as vex.simulate_upgrade on the server ---- */
+function vkey(v) {
+  return String(v).replace(/^[v=]/, "").split(/[-+]/)[0].split(".").map((x) => parseInt(x, 10) || 0);
+}
+function cmp(a, b) {
+  const x = vkey(a), y = vkey(b);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const d = (x[i] || 0) - (y[i] || 0);
+    if (d) return d < 0 ? -1 : 1;
+  }
+  return 0;
+}
+function satisfies(version, range) {
+  // npm advisory ranges: "<1.2.3", ">=1.0.0 <1.2.3", joined by "||". Unparseable means affected.
+  return range.split("||").some((clause) => {
+    const parts = clause.trim().match(/(>=|<=|>|<|=)?\s*[v\d][\w.\-+]*/g);
+    if (!parts) return true;
+    return parts.every((p) => {
+      const [, op = "=", ver] = p.match(/^(>=|<=|>|<|=)?\s*(.+)$/);
+      const c = cmp(version, ver);
+      return { ">=": c >= 0, "<=": c <= 0, ">": c > 0, "<": c < 0, "=": c === 0 }[op];
+    });
+  });
+}
+export function stillAffected(eco, version, affectedRange, fixedIn) {
+  if (eco === "npm") {
+    const rng = affectedRange.includes(" ") ? affectedRange.slice(affectedRange.indexOf(" ") + 1) : affectedRange;
+    return satisfies(version, rng);
+  }
+  if (fixedIn && fixedIn.length) return fixedIn.every((f) => cmp(version, f) < 0);
+  return true;
+}
+
+export function simulateUpgrade(db, pid, pkg, version) {
+  const q = (query, params) => exec(db, query, params).rows;
+  const cur = q(`MATCH (:Project {id: $pid})-[:INCLUDES]->(r:Release) WHERE toLower(r.name) = toLower($name)
+                 RETURN r.key AS key, r.ecosystem AS eco, r.name AS name, r.version AS version ORDER BY r.key`, { pid, name: pkg });
+  if (!cur.length) throw new Error(`${pkg} is not installed in ${pid}`);
+  const old = cur[0];
+  const newKey = `${old.eco}:${old.name}@${version}`;
+  const advisories = q(`MATCH (v:Vuln)-[:AFFECTS]->(:Release {key: $k})
+                        RETURN v.id AS id, v.affected_range AS rng, v.fixed_in AS fixed`, { k: old.key });
+  const still = advisories.filter((a) => stillAffected(old.eco, version, a.rng || "", a.fixed || [])).map((a) => a.id);
+  const cleared = [...new Set(advisories.map((a) => a.id))].filter((id) => !still.includes(id)).sort();
+  const count = `MATCH (:Project {id: $pid})-[:INCLUDES]->(:Release)<-[:AFFECTS]-(v:Vuln) RETURN count(DISTINCT v) AS n`;
+  const before = q(count, { pid })[0].n;
+  const t0 = performance.now();
+  db.begin();
+  let stale, after;
+  try {
+    q(`MATCH (p:Project {id: $pid})-[i:INCLUDES]->(r:Release {key: $old})
+       MERGE (n:Release {key: $new}) SET n.name = r.name, n.version = $ver, n.ecosystem = r.ecosystem
+       CREATE (p)-[:INCLUDES {dev: i.dev, inferred: false}]->(n)
+       DELETE i`, { pid, old: old.key, new: newKey, ver: version });
+    q(`UNWIND $ids AS vid MATCH (v:Vuln {id: vid}), (n:Release {key: $new}) MERGE (v)-[:AFFECTS]->(n)`, { ids: still, new: newKey });
+    stale = q(`MATCH (x:VexDecision)-[:FOR]->(p:Project {id: $pid}), (x)-[:FOR_VERSION]->(r:Release {key: $old}), (x)-[:ASSESSES]->(v:Vuln)
+               WHERE NOT (p)-[:INCLUDES]->(r)
+               RETURN v.id AS vuln, x.status AS status, x.author AS author`, { pid, old: old.key });
+    after = q(count, { pid })[0].n;
+  } finally {
+    db.rollback();
+  }
+  const check = q(count, { pid })[0].n;
+  return { package: old.name, from: old.version, to: version, cleared, still_affecting: still,
+           vulns_before: before, vulns_after: after, decisions_that_go_stale: stale,
+           rolled_back: check === before, ms: Math.round(performance.now() - t0), live: true };
+}
+
+export function queryPlan(db, query, params) {
+  const env = JSON.parse(db.classify(query, params ? JSON.stringify(params) : null));
+  if (env.error) throw new Error(env.error);
+  return { queryType: env.queryType, plan: env.plan };
+}

@@ -34,12 +34,13 @@ function showLiveBadge() {
     : live.state === "loading" ? "Loading Relate WASM 1.6.0 and the graph into your browser..."
     : "Relate WASM couldn't start in this browser; the example queries below still show pre-computed results.";
 }
-async function liveQuery(query, params) {
+async function liveCall(msg) {
   if (live.state === "loading") await new Promise((r) => live.readyWaiters.push(r));
   if (live.state !== "ready") return null;
   const id = ++live.next;
-  return new Promise((resolve, reject) => { live.waiting.set(id, { resolve, reject }); live.worker.postMessage({ id, query, params }); });
+  return new Promise((resolve, reject) => { live.waiting.set(id, { resolve, reject }); live.worker.postMessage({ id, ...msg }); });
 }
+const liveQuery = (query, params) => liveCall({ query, params });
 function staticPath(path) {
   const [p, q] = path.split("?");
   const params = new URLSearchParams(q || "");
@@ -49,9 +50,20 @@ function staticPath(path) {
 }
 async function api(path, opts = {}) {
   if (STATIC) {
+    const sim = path.match(/^\/api\/projects\/([^/]+)\/simulate\?(.*)$/);
+    if (sim) {
+      const q = new URLSearchParams(sim[2]);
+      const r = await liveCall({ op: "simulate", pid: decodeURIComponent(sim[1]), package: q.get("package"), version: q.get("version") });
+      if (r) return r;
+      throw new Error("Relate WASM isn't running in this browser, so the upgrade can't be simulated here.");
+    }
     if (opts.method && opts.method !== "GET") {
       if (path.startsWith("/api/agent/triage")) path = `/api/agent/replay/${opts.body.project}`;
-      else if (path === "/api/cypher") {
+      else if (path === "/api/cypher/plan") {
+        const r = await liveCall({ op: "plan", query: opts.body.query, params: opts.body.params });
+        if (r) return r;
+        throw new Error("Relate WASM isn't running in this browser, so the plan isn't available here.");
+      } else if (path === "/api/cypher") {
         const r = await liveQuery(opts.body.query, opts.body.params);
         if (r) return r;
         const hit = EXAMPLES.findIndex(([, q]) => q === opts.body.query);
@@ -344,7 +356,7 @@ async function showVuln(vid) {
   $("#sim-go").addEventListener("click", async () => {
     try {
       const r = await api(`/api/projects/${pid}/simulate?package=${encodeURIComponent(pkg)}&version=${encodeURIComponent($("#sim-ver").value)}`);
-      $("#sim-out").innerHTML = `<div class="reach-box ${r.cleared.length ? "" : "used"}" style="margin-top:8px">${esc(r.package)} ${esc(r.from)} → ${esc(r.to)}: clears <b>${r.cleared.length}</b> advisor${r.cleared.length === 1 ? "y" : "ies"}, ${r.still_affecting.length} still apply. Project goes from ${r.vulns_before} to ${r.vulns_after}. ${r.decisions_that_go_stale.length} recorded decision${r.decisions_that_go_stale.length === 1 ? "" : "s"} would go stale. Rolled back: nothing was saved.</div>`;
+      $("#sim-out").innerHTML = `<div class="reach-box ${r.cleared.length ? "" : "used"}" style="margin-top:8px">${esc(r.package)} ${esc(r.from)} → ${esc(r.to)}: clears <b>${r.cleared.length}</b> advisor${r.cleared.length === 1 ? "y" : "ies"}, ${r.still_affecting.length} still apply. Project goes from ${r.vulns_before} to ${r.vulns_after}. ${r.decisions_that_go_stale.length} recorded decision${r.decisions_that_go_stale.length === 1 ? "" : "s"} would go stale. ${r.live ? `Ran live in Relate WASM in your browser: <code>begin()</code>, rewrite the graph, measure, <code>rollback()</code> (${r.ms} ms). Nothing was saved.` : "Rolled back: nothing was saved."}</div>`;
     } catch (err) { $("#sim-out").innerHTML = `<p class="hint">${esc(err.message)}</p>`; }
   });
   $("#show-cypher").addEventListener("click", () => {
@@ -517,13 +529,31 @@ async function runCypher() {
     const r = await api("/api/cypher", { method: "POST", body: { query: $("#query").value, params: { pid: state.project } } });
     const cols = r.rows.length ? Object.keys(r.rows[0]) : [];
     const cell = (v) => esc(typeof v === "object" && v !== null ? JSON.stringify(v) : v);
-    $("#result").innerHTML = `<p class="hint">${r.count} row${r.count === 1 ? "" : "s"}${r.truncated ? " (first 200 shown)" : ""}</p>
+    $("#result").innerHTML = `<p class="hint">${r.count} row${r.count === 1 ? "" : "s"}${r.truncated ? " (first 200 shown)" : ""}${r.ms != null ? ` in ${r.ms.toFixed(1)} ms, live in Relate WASM` : ""}</p>
       <table><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr>${r.rows.map((row) => `<tr>${cols.map((c) => `<td>${cell(row[c])}</td>`).join("")}</tr>`).join("")}</table>`;
   } catch (e) {
     $("#result").innerHTML = `<div class="msg bot err">${esc(e.message)}</div>`;
   }
 }
+function planLines(node, depth = 0, out = []) {
+  if (!node) return out;
+  const est = node.estimated_rows != null ? ` ~${node.estimated_rows} rows` : "";
+  out.push(`${"  ".repeat(depth)}${depth ? "└ " : ""}${node.operator}${est}${node.details ? `  ${node.details}` : ""}`);
+  (node.children || []).forEach((c) => planLines(c, depth + 1, out));
+  return out;
+}
+async function explainCypher() {
+  $("#result").innerHTML = `<div class="hint">Planning…</div>`;
+  try {
+    const r = await api("/api/cypher/plan", { method: "POST", body: { query: $("#query").value, params: { pid: state.project } } });
+    const kind = { r: "read-only", w: "write", rw: "read-write", s: "schema" }[r.queryType] || r.queryType;
+    $("#result").innerHTML = `<p class="hint">Relate's plan, without running it. Relate classifies this statement as <b>${esc(kind)}</b>${r.queryType === "r" ? "" : ", so Run will refuse it"}.</p><pre class="plan">${esc(planLines(r.plan && r.plan.root).join("\n"))}</pre>`;
+  } catch (e) {
+    $("#result").innerHTML = `<div class="msg bot err">${esc(e.message)}</div>`;
+  }
+}
 $("#run").addEventListener("click", runCypher);
+$("#explain").addEventListener("click", explainCypher);
 $("#query").addEventListener("keydown", (e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") runCypher(); });
 
 /* ---------- scan ---------- */

@@ -576,7 +576,7 @@ def simulate_upgrade(db: Store, pid: str, package: str, version: str) -> dict:
     The change is made inside a Relate transaction, measured, and rolled back."""
     cur = db.run(
         """MATCH (:Project {id: $pid})-[:INCLUDES]->(r:Release) WHERE toLower(r.name) = toLower($name)
-        RETURN r.key AS key, r.ecosystem AS eco, r.name AS name, r.version AS version""",
+        RETURN r.key AS key, r.ecosystem AS eco, r.name AS name, r.version AS version ORDER BY r.key""",
         {"pid": pid, "name": package},
     )
     if not cur:

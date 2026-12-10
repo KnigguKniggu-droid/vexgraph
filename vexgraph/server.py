@@ -145,6 +145,11 @@ def cypher(body: CypherIn):
     return _call(Q.read_cypher, db, body.query, body.params)
 
 
+@app.post("/api/cypher/plan")
+def cypher_plan(body: CypherIn):
+    return _call(db.plan, body.query, body.params)
+
+
 class DecisionIn(BaseModel):
     project: str
     vuln: str

@@ -96,6 +96,13 @@ class Store:
         """Plan a statement without running it; returns 'r', 'w', 'rw' or 's'."""
         return self._on_thread(lambda: self._conn.classify(query, params or {}).query_type)
 
+    def plan(self, query: str, params: dict | None = None) -> dict:
+        """Relate's plan for a statement, without running it."""
+        def go():
+            r = self._conn.classify(query, params or {})
+            return {"queryType": r.query_type, "plan": _plain(r.plan)}
+        return self._on_thread(go)
+
     def transaction(self, statements: list[tuple[str, dict]]) -> None:
         """Run several writes atomically: all of them land, or none do."""
 

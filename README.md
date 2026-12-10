@@ -217,13 +217,12 @@ The repo ships a project [`.mcp.json`](.mcp.json) with two servers: Vexgraph's t
 The committed store is a plain Relate directory store, so the stock `relate` CLI opens it directly ([install](https://relatedb.ai/docs/get-started/agent-quickstart.md)). Its schema is mirrored, git-diffable, in [`data/graph/.relate/schema/schema.cypher`](data/graph/.relate/schema/schema.cypher).
 
 ```bash
-relate --database data/graph --read-only --mode envelope \
-  "MATCH (v:Vuln)-[:AFFECTS]->(r:Release) RETURN r.name AS package, count(v) AS advisories ORDER BY advisories DESC LIMIT 5"
-relate serve --mcp stdio --database data/graph --read-only   # Relate's read_cypher / get_schema tools
+relate --database data/graph --read-only --mode envelope "MATCH (v:Vuln)-[:AFFECTS]->(r:Release) RETURN r.name AS package, count(v) AS advisories ORDER BY advisories DESC LIMIT 5"
+relate serve --mcp stdio --database data/graph --read-only   # Relate's read_cypher (argument: statement) / get_schema tools
 relate skill install --agent claude-code                     # teaches your agent Relate's Cypher dialect
 ```
 
-Our CI runs everything through the Python package, not the CLI; these commands follow Relate's agent quickstart.
+Checked with relate 1.6.0 in Windows PowerShell against the committed store (6,255 nodes): the query runs, the MCP server starts and the skill installs. Our CI runs everything through the Python package, not the CLI.
 
 ### Guard a coding agent's installs (Claude Code hook)
 
