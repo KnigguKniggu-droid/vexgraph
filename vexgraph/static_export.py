@@ -49,14 +49,31 @@ def graph_dump(db: Store) -> dict:
     return {"relate": "1.6.0", "schema": SCHEMA, "nodes": nodes, "rels": rels}
 
 
+def _csp(inline_script: str) -> str:
+    """The Pages demo holds the judge's API key in the tab, so it ships a CSP: scripts only from this
+    site (plus the one inline line, by hash) and network calls only to this site and api.anthropic.com."""
+    import base64
+    import hashlib
+    h = base64.b64encode(hashlib.sha256(inline_script.encode()).digest()).decode()
+    return ("  <!-- Your API key lives in this tab: scripts may only come from this site, and network calls may only go to\n"
+            "       this site and api.anthropic.com, so even injected markup could not send the key anywhere else. -->\n"
+            f"  <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-{h}'; "
+            "worker-src 'self'; connect-src 'self' https://api.anthropic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+            "font-src https://fonts.gstatic.com; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'\">\n"
+            '  <meta name="referrer" content="no-referrer">')
+
+
 def export(db: Store, out_dir: str = "docs") -> dict:
     out = ROOT / out_dir if not Path(out_dir).is_absolute() else Path(out_dir)
     if (out / "data").exists():
         shutil.rmtree(out / "data")
     out.mkdir(parents=True, exist_ok=True)
     html = (WEB / "index.html").read_text().replace("/static/", "./")
+    inline = "window.VEXGRAPH_STATIC = true;"
     html = html.replace('<script src="./vendor/cytoscape.min.js"></script>',
-                        '<script>window.VEXGRAPH_STATIC = true;</script>\n  <script src="./vendor/cytoscape.min.js"></script>')
+                        f'<script>{inline}</script>\n  <script src="./vendor/cytoscape.min.js"></script>')
+    html = html.replace('<meta name="viewport" content="width=device-width, initial-scale=1">',
+                        '<meta name="viewport" content="width=device-width, initial-scale=1">\n' + _csp(inline), 1)
     (out / "index.html").write_text(html)
     for name in ("app.js", "style.css", "relate-worker.js", "relate-live.js", "browser-agent.js", "tour.js"):
         shutil.copy(WEB / name, out / name)
