@@ -108,17 +108,24 @@ def load(store: Store, scan: Scan) -> dict:
                      if f"{scan.ecosystem}:{name}" in (direct if i.by_string else pkgs)]}
         for f in scan.files
     ]
-    frows = [f for f in frows if f["imports"]]
+    # Every source file is stored, not only the ones that import a package: the agent
+    # needs to read the glue (route tables, app setup) that decides what is reachable.
     for b in _batches(frows, 100):
         stmts.append((
             """UNWIND $rows AS row MATCH (p:Project {id: $pid})
             MERGE (f:SourceFile {key: row.key})
               SET f.path = row.path, f.language = row.lang, f.test = row.test, f.loc = row.loc, f.text = row.text
-            CREATE (p)-[:HAS_FILE]->(f)
+            CREATE (p)-[:HAS_FILE]->(f)""",
+            {"rows": b, "pid": pid},
+        ))
+    irows = [{"key": f["key"], "imports": f["imports"]} for f in frows if f["imports"]]
+    for b in _batches(irows, 100):
+        stmts.append((
+            """UNWIND $rows AS row MATCH (f:SourceFile {key: row.key})
             WITH f, row UNWIND row.imports AS imp
             MATCH (pk:Package {key: imp.pkg})
             CREATE (f)-[:IMPORTS {symbols: imp.symbols, lines: imp.lines}]->(pk)""",
-            {"rows": b, "pid": pid},
+            {"rows": b},
         ))
 
     store.transaction(stmts)

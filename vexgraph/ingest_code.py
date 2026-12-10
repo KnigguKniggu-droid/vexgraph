@@ -187,7 +187,7 @@ def _py_imports(text: str) -> dict[str, Import]:
 
 
 def scan_source(root: str) -> list[SourceFile]:
-    """Source files that import something. Stops at MAX_FILES; check len() == MAX_FILES."""
+    """Every app source file, with what it imports. Stops at MAX_FILES; check len() == MAX_FILES."""
     files: list[SourceFile] = []
     base = Path(root)
     for dirpath, dirnames, filenames in os.walk(base):
@@ -206,8 +206,6 @@ def scan_source(root: str) -> list[SourceFile]:
             rel = p.relative_to(base).as_posix()
             lang = "python" if ext in PY_EXT else "javascript"
             imps = _py_imports(text) if lang == "python" else _js_imports(text)
-            if not imps:
-                continue
             files.append(SourceFile(rel, lang, bool(TEST_HINT.search(rel) or TOOLING_HINT.search(rel)), text.count("\n") + 1,
                                     text[:MAX_TEXT], imps))
             if len(files) >= MAX_FILES:

@@ -1,6 +1,6 @@
 # Vexgraph
 
-**Your scanner says 543 vulnerabilities. Vexgraph shows which ones your code can actually reach, settles the noise with evidence, and exports the result as OpenVEX.** On the three demo apps its rules close 228 of the 543 without a single wrong "safe" call on our hand-labelled benchmark, and everything they can't prove stays open.
+**Your scanner says 543 vulnerabilities. Vexgraph shows which ones your code can actually reach, settles the noise with evidence, and exports the result as OpenVEX.** On the three demo apps its rules close 228 of the 543 with no AI. On our 31-case hand-labelled benchmark, rules plus a Claude agent and a skeptic agent clear 19 of 21 noise advisories, keep all 10 real ones open and make no wrong "safe" call, for $1.89 of API usage.
 
 Vexgraph puts your app's source files, its full dependency tree and every matching security advisory into one [Relate](https://relatedb.ai) graph. Deterministic rules and a Claude agent then walk that graph and record a decision for each advisory. Each decision is linked to the version it judged and to the file and line it rests on.
 
@@ -22,7 +22,8 @@ We hand-labelled 31 advisories across the three apps by reading their source ([`
 | version match (Dependabot-style) | 0 | 10/10 | 0/21 | n/a (clears nothing) |
 | direct-import check only | 1 | 9/10 | 11/21 | 0.92 |
 | Vexgraph rules (tiers 1-2) | 0 | 10/10 | 9/21 | 1.0 |
-| Claude agent + skeptic, on what rules left open | pending | pending | pending | pending |
+| Claude agent + skeptic, on what rules left open | 0 | 10/10 | 10/12 | 1.0 |
+| Full pipeline (rules, then agent) | 0 | 10/10 | 19/21 | 1.0 |
 
 direct-import check only wrongly cleared: qs GHSA-hrpp-h998-j3pp
 
@@ -30,7 +31,10 @@ direct-import check only wrongly cleared: qs GHSA-hrpp-h998-j3pp
 - Packages loaded by name count too. PyGoat never `import`s django-allauth; Django loads it from `INSTALLED_APPS`. Vexgraph treats string-named direct dependencies as used, so allauth advisories stay open until someone checks which providers are enabled (the SAML advisory in the set is labelled not affected: only the Google provider is on).
 - The rules only clear what they can prove from the graph: dev-only, build tooling, no code path. The 11 "imported but safe" cases need someone to read the call sites, which is the agent's job (the agent column scores only those, after the skeptic).
 - One "unreachable" case stays open on purpose: Juice Shop's tar arrives through sqlite3, which Sequelize loads at runtime from `dialect: 'sqlite'`. tar is only used when sqlite3 installs, but the graph can't prove that, so the rules leave it for the agent.
-- A test (`tests/test_graph.py::test_benchmark_rules_never_silently_wrong`) keeps this claim true for the committed store.
+- **The agent run** (committed in the store, `claude-opus-5-5`, 10 December 2026): the agent got the 22 advisory ids the rules left open, never the labels. It called 8 of the 10 real vulnerabilities affected, including the qs trap, and kept the other 2 (marked's sanitizer bypasses in NodeGoat) under investigation, so none was cleared. It proposed not_affected on 10 of the 12 safe ones. The skeptic agent attacked each of those 10 and found no counter-evidence, so all stand as proposals awaiting a human. Every one cites a file and line that `vexgraph verify` re-checks.
+- **The two safe ones it left open:** swig's file-read advisory in NodeGoat (it needs attacker control of a template path, and the agent would not rule that out without reading the templates) and Pillow GHSA-9v9v in PyGoat (the trigger depends on the lab's Docker image, and Dockerfiles aren't in the graph). Under investigation is the right answer when the evidence isn't there.
+- **Cost:** 3 agent runs plus 10 skeptic reviews, 191 tool calls, $1.89 with prompt caching (each run stores its token counts). The default model for your own key is `claude-sonnet-5-5`, about half that.
+- Tests (`tests/test_graph.py::test_benchmark_rules_never_silently_wrong` and friends) keep these claims true for the committed store. The labels are ours and the set is small, so treat 1.0 precision as "no counter-example found in 31 cases", not a general accuracy figure.
 
 ## On real apps, without a key
 
@@ -223,6 +227,7 @@ If the lookup itself fails (offline, registry down), the guard lets the command 
 - Reachability is static: regex import scanning plus member access on the imported name. Dynamic `require`, re-exports and framework magic can hide a use. String references are matched only for direct dependencies, so a package a framework loads from a different name (Sequelize's `dialect: 'sqlite'` loads `sqlite3`) can still look unreferenced. A package can also be reached through a package that is not in the lockfile. That's why tier 1 and 2 decisions are marked `medium` confidence and keep their reasoning in `impact_statement`.
 - Tier 2 only fires when the vulnerable package is imported directly and no other imported package depends on it, and it never clears anything: a library can call the vulnerable function internally (a Django request parser, a Pillow decoder).
 - Python dependency trees come from PyPI metadata, read from the wheel or sdist when PyPI's JSON has none, with extras followed (`pyjwt[crypto]` brings in cryptography). Dependencies that `requirements.txt` does not pin are resolved to the newest matching release and marked `inferred`.
+- Only application source is in the graph: Dockerfiles, templates and CI config are not, so an advisory that depends on them stays under investigation.
 - Text embeddings are an offline hashing model (no download, no key). They are lexical, not deeply semantic, and the CWE edges carry the semantic grouping.
 - npm advisories give a vulnerable range, not a fixed version. The upgrade plan reads the fix from the range's upper bound when there is one.
 

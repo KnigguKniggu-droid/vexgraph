@@ -60,3 +60,11 @@ def test_benchmark_rules_never_silently_wrong(db):
     cleared = [c for c in cases if (cur[c["project"]].get(c["vuln"]) or {}).get("status") == "not_affected"]
     assert not [c for c in cleared if c["truth"] == "affected"]
     assert len(cleared) >= 9
+
+
+def test_agent_can_read_files_without_package_imports():
+    # app/routes/index.js only requires local files, but it wires every route.
+    from vexgraph import queries as Q
+    db = Store(str(DEFAULT_STORE), read_only=True)
+    r = Q.read_source(db, "owasp-nodegoat", "app/routes/index.js", 1, 3)
+    assert "SessionHandler" in r["lines"]
