@@ -72,6 +72,7 @@ def _dump(x: Any, limit: int = 6000) -> str:
 
 def build_tools(db: Store, author: str):
     from anthropic import beta_tool
+    shown: dict[str, dict[str, float]] = {}  # vuln -> prior decision id -> similarity, for INFORMED_BY
 
     @beta_tool
     def list_projects() -> str:
@@ -217,7 +218,9 @@ def build_tools(db: Store, author: str):
         Args:
             vuln_id: Advisory id.
         """
-        return _dump(vex.prior_decisions(db, vuln_id))
+        rows = vex.prior_decisions(db, vuln_id)
+        shown.setdefault(vuln_id, {}).update({r["decision"]: r["score"] for r in rows})
+        return _dump(rows)
 
     @beta_tool
     def upgrade_plan(project: str) -> str:
@@ -251,6 +254,7 @@ def build_tools(db: Store, author: str):
                 "tier": 3, "confidence": "medium", "author": author, "model": MODEL,
                 "prompt_hash": PROMPT_HASH, "review": "proposed",
                 "evidence": [{"path": evidence_path, "line": evidence_line}] if evidence_path else [],
+                "informed_by": [{"decision": k, "score": v} for k, v in shown.get(vuln_id, {}).items()],
             })
             return _dump(d)
         except Exception as e:

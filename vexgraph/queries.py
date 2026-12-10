@@ -245,7 +245,8 @@ def schema(db: Store) -> dict:
             "Maintainer": "a registry account that can publish a package",
             "SourceFile": "an application source file (path, language, test, loc, text)",
             "VexDecision": "is the project affected? (status, justification, impact_statement, tier 1|2|3|human, author, model, created_at)",
-            "AgentRun": "a recorded agent session (question, answer, trace)",
+            "AgentRun": "a recorded agent session (question, answer, trace, model, usage, cost_usd)",
+            "Argument": "one side of the skeptic's debate on a decision (role defender|skeptic, claim, sustained, line)",
         },
         "relationships": {
             "(Project)-[:DEPENDS_ON {project, spec}]->(Release)": "direct dependency",
@@ -257,6 +258,8 @@ def schema(db: Store) -> dict:
             "(Package)-[:MAINTAINED_BY]->(Maintainer)": "",
             "(Project)-[:HAS_FILE]->(SourceFile)-[:IMPORTS {symbols, lines}]->(Package)": "what the app's own code imports",
             "(VexDecision)-[:ASSESSES]->(Vuln), -[:FOR]->(Project), -[:FOR_VERSION]->(Release), -[:EVIDENCE {line}]->(SourceFile)": "stale when FOR_VERSION is no longer INCLUDED",
+            "(VexDecision)-[:INFORMED_BY {score}]->(VexDecision)": "earlier decisions the agent was shown (vector similarity) before deciding",
+            "(Argument)-[:ABOUT]->(VexDecision), (Argument)-[:CITES]->(SourceFile)": "the skeptic's debate",
         },
         "counts": db.counts(),
         "tip": "Walk dependency chains upward from a Release: (r)<-[:DEPENDS_ON*0..12 {project: $pid}]-(x). It fans in and is fast.",

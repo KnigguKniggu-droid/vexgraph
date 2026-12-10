@@ -23,6 +23,7 @@ Project ids in the demo store: `owasp-nodegoat`, `owasp-juice-shop`, `owasp-pygo
 - `(Project)-[:HAS_FILE]->(SourceFile)-[:IMPORTS {symbols, lines}]->(Package)`. `'(string)'` in `symbols` means the package is loaded by name (INSTALLED_APPS, view engine, ORM dialect), which counts as used.
 - `(VexDecision {status, justification, tier, review, model})-[:ASSESSES]->(Vuln)`, `-[:FOR]->(Project)`, `-[:FOR_VERSION]->(Release)`, `-[:EVIDENCE {line}]->(SourceFile)`.
 - `(Argument {role: 'defender'|'skeptic', sustained})-[:ABOUT]->(VexDecision)`, `-[:CITES]->(SourceFile)`.
+- `(VexDecision)-[:INFORMED_BY {score}]->(VexDecision)`: the earlier decisions the agent was shown before deciding (the judgment ledger). Runs before 10 December 2026 have none.
 - Indexes: vector `vuln_embedding` (256-d), fulltext `vuln_text`, `release_text`.
 
 ## Query catalog (tested on the committed store)
@@ -60,6 +61,12 @@ Same bug class elsewhere (vector search; SEARCH must follow MATCH):
 MATCH (v:Vuln {id: $vid})
 MATCH (o:Vuln) SEARCH o IN (VECTOR INDEX vuln_embedding FOR v.embedding LIMIT 6) SCORE AS s
 WHERE o.id <> v.id RETURN o.id AS id, o.summary AS summary, s LIMIT 5
+```
+
+Decisions that rest on an earlier decision a person later rejected:
+```cypher
+MATCH (x:VexDecision)-[:INFORMED_BY]->(y:VexDecision {review: 'rejected'}), (x)-[:ASSESSES]->(v:Vuln)
+RETURN v.id AS vuln, x.status AS status, y.review_reason AS rejected_because LIMIT 25
 ```
 
 ## Rules

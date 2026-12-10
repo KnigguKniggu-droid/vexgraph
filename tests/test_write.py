@@ -103,3 +103,14 @@ def test_cost_estimate_uses_model_prices():
          "cache_creation_input_tokens": 0}
     assert agent.cost_usd(u, "claude-opus-5-5") == 4.0 + 2.0 + 0.4
     assert agent.cost_usd(u, "unknown-model") is None
+
+
+def test_decision_records_what_informed_it(db):
+    v = _open_vuln(db, "pyyaml")
+    prior = vex.prior_decisions(db, v["id"])
+    assert prior and all(p["decision"] for p in prior)
+    d = vex.record(db, "owasp-pygoat", v["id"], {
+        "status": "under_investigation", "impact_statement": "test", "tier": 3,
+        "informed_by": [{"decision": p["decision"], "score": p["score"]} for p in prior[:2]]})
+    n = db.run("MATCH (:VexDecision {id: $id})-[i:INFORMED_BY]->(:VexDecision) RETURN count(i) AS n", {"id": d["id"]})
+    assert n[0]["n"] == 2

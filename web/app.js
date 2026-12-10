@@ -479,6 +479,27 @@ WHERE (p)-[:INCLUDES]->(r)
 WITH v, collect(x) AS xs
 RETURN CASE WHEN size(xs) = 0 THEN 'open' ELSE xs[0].status + ' (tier ' + xs[0].tier + ')' END AS outcome, count(*) AS advisories
 ORDER BY advisories DESC`],
+  ["Ledger: who settled what", `MATCH (p:Project {id: $pid})-[:INCLUDES]->(:Release)<-[:AFFECTS]-(v:Vuln)
+WITH DISTINCT p, v
+OPTIONAL MATCH (x:VexDecision)-[:ASSESSES]->(v), (x)-[:FOR]->(p)
+WHERE NOT coalesce(x.review, '') IN ['rejected', 'refuted']
+WITH v, x ORDER BY x.created_at DESC
+WITH v, collect(x)[0] AS x
+RETURN CASE WHEN x IS NULL THEN 'nobody yet'
+            WHEN x.tier = '1' THEN 'rules'
+            WHEN x.tier = '2' THEN 'rules (hint only)'
+            WHEN x.tier = '3' AND x.review = 'approved' THEN 'agent, approved by a person'
+            WHEN x.tier = '3' THEN 'agent, awaiting review'
+            ELSE 'a person' END AS decided_by,
+       coalesce(x.status, 'open') AS status, count(*) AS advisories
+ORDER BY advisories DESC`],
+  ["Ledger: AI 'safe' calls nobody signed off", `MATCH (x:VexDecision {status: 'not_affected', tier: '3'})-[:FOR]->(:Project {id: $pid}), (x)-[:ASSESSES]->(v:Vuln)
+WHERE coalesce(x.review, 'proposed') = 'proposed'
+OPTIONAL MATCH (s:Argument {role: 'skeptic'})-[:ABOUT]->(x)
+OPTIONAL MATCH (x)-[:INFORMED_BY]->(prior:VexDecision)
+RETURN v.id, x.model, x.justification, count(DISTINCT s) AS skeptic_checks,
+       count(DISTINCT prior) AS informed_by_prior_decisions
+ORDER BY v.id LIMIT 25`],
   ["Same bug class, vector + graph", `MATCH (seed:Vuln)-[:AFFECTS]->(:Release)<-[:INCLUDES]-(:Project {id: $pid})
 WITH seed LIMIT 1
 MATCH (v:Vuln)

@@ -59,7 +59,7 @@ def prompt_hash(text: str) -> str:
 # --- writing ------------------------------------------------------------------
 
 def _decision_stmt(pid: str, vid: str, release: str | None, d: dict) -> list[tuple[str, dict]]:
-    did = str(uuid.uuid4())
+    did = d.get("id") or str(uuid.uuid4())
     params = {
         "pid": pid, "vid": vid, "release": release, "id": did,
         "status": d["status"], "justification": d.get("justification"),
@@ -84,6 +84,13 @@ def _decision_stmt(pid: str, vid: str, release: str | None, d: dict) -> list[tup
             """MATCH (x:VexDecision {id: $id}), (:Project {id: $pid})-[:HAS_FILE]->(f:SourceFile {path: $path})
             CREATE (x)-[:EVIDENCE {line: $line}]->(f)""",
             {"id": did, "pid": pid, "path": ev["path"], "line": int(ev.get("line") or 0)},
+        ))
+    # Judgment ledger: which earlier decisions (from prior_decisions) this one was shown.
+    for inf in d.get("informed_by") or []:
+        stmts.append((
+            """MATCH (x:VexDecision {id: $id}), (y:VexDecision {id: $prior})
+            CREATE (x)-[:INFORMED_BY {score: $score}]->(y)""",
+            {"id": did, "prior": inf["decision"], "score": float(inf.get("score") or 0)},
         ))
     return stmts
 
@@ -133,6 +140,7 @@ def record(db: Store, pid: str, vid: str, decision: dict) -> dict:
         if not rows:
             raise KeyError(f"{vid} does not affect any release installed in {pid}")
         release = rows[0]["k"]
+    decision = {**decision, "id": decision.get("id") or str(uuid.uuid4())}
     db.transaction(_decision_stmt(pid, vid, release, decision))
     return {"project": pid, "vuln": vid, "release": release, **{k: v for k, v in decision.items() if k != "evidence"},
             "evidence": decision.get("evidence") or [], "evidence_problems": problems}
@@ -306,7 +314,7 @@ def prior_decisions(db: Store, vid: str, k: int = 5) -> list[dict]:
         MATCH (x)-[:FOR]->(p:Project)
         OPTIONAL MATCH (v)-[:CLASSIFIED_AS]->(w:Weakness)
         WITH v, x, p, score, collect(w.id) AS cwes
-        RETURN v.id AS vuln, v.summary AS summary, p.id AS project, x.status AS status,
+        RETURN x.id AS decision, v.id AS vuln, v.summary AS summary, p.id AS project, x.status AS status,
                x.justification AS justification, x.impact_statement AS reason, x.author AS author,
                x.review AS review, x.review_reason AS review_reason, v.id = $vid AS same_advisory,
                cwes, score, any(c IN cwes WHERE c IN $cwes) AS same_cwe
