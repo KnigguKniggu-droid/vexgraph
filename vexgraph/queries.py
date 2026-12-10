@@ -234,7 +234,11 @@ def read_cypher(db: Store, query: str, params: dict | None = None, limit: int = 
     if kind != "r":
         raise PermissionError(f"Only read queries are allowed here (Relate classified this one as '{kind}').")
     # One connection serves every request, so a runaway query (a cartesian product, say) must not hold it.
-    rows = db.run(query, params, timeout=READ_TIMEOUT_S)
+    db.set_statement_timeout(READ_TIMEOUT_S)
+    try:
+        rows = db.run(query, params)
+    finally:
+        db.set_statement_timeout(None)
     return {"rows": rows[:limit], "truncated": len(rows) > limit, "count": len(rows)}
 
 

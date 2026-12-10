@@ -85,23 +85,22 @@ class Store:
         self._jobs.put((fn, fut))
         return fut.result()
 
-    def run(self, query: str, params: dict | None = None, timeout: float | None = None) -> list[dict]:
-        """Run a statement. `timeout` (seconds) cancels it if it runs longer; the connection stays usable."""
+    def run(self, query: str, params: dict | None = None) -> list[dict]:
         def go():
-            if timeout:
-                self._conn.statement_timeout = timeout
-            try:
-                cur = self._conn.execute(query, params or {})
-                return [{k: _plain(v) for k, v in row.items()} for row in cur]
-            finally:
-                if timeout:
-                    self._conn.statement_timeout = None
+            cur = self._conn.execute(query, params or {})
+            return [{k: _plain(v) for k, v in row.items()} for row in cur]
 
         return self._on_thread(go)
 
     def classify(self, query: str, params: dict | None = None) -> str:
         """Plan a statement without running it; returns 'r', 'w', 'rw' or 's'."""
         return self._on_thread(lambda: self._conn.classify(query, params or {}).query_type)
+
+    def set_statement_timeout(self, seconds: float | None) -> None:
+        """Cancel any statement that runs longer than this (None clears it); the connection stays usable."""
+        def go():
+            self._conn.statement_timeout = seconds
+        self._on_thread(go)
 
     def plan(self, query: str, params: dict | None = None) -> dict:
         """Relate's plan for a statement, without running it."""
