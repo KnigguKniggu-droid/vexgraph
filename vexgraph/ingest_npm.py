@@ -97,6 +97,9 @@ def add_vulns(scan: Scan) -> None:
                         source="npm advisory database",
                     )
                     scan.vulns[vid] = v
+                elif rng and rng not in v.affected_range:
+                    # npm splits one GHSA into several advisories, one per release line
+                    v.affected_range += f" || {rng}"
                 for ver in hit:
                     v.release_keys.add(f"{ECO}:{name}@{ver}")
 

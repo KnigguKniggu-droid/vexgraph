@@ -1,1 +1,1 @@
-{"project": "owasp-juice-shop", "package": "typescript-eslint", "releases": [{"release": "npm:typescript-eslint@8.65.0", "transitive_dependents": 1, "direct_dependencies_affected": ["neostandard", "typescript-eslint"]}]}
+{"project": "owasp-juice-shop", "package": "typescript-eslint", "releases": [{"release": "npm:typescript-eslint@8.65.0", "transitive_dependents": 1, "direct_dependencies_affected": ["typescript-eslint", "neostandard"]}]}

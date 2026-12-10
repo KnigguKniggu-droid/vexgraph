@@ -88,3 +88,10 @@ def test_verify_counts_citations(db):
     _proposal(db)
     r = vex.verify(db, "owasp-pygoat")
     assert r["citations"] >= 1 and r["verified"] == r["citations"] and not r["failed"]
+
+
+def test_fix_version_picks_the_release_line_of_the_installed_version():
+    assert vex._fix_version("qs <6.2.4 || >=6.5.0 <6.5.3", [], "6.5.2") == "6.5.3"
+    assert vex._fix_version("qs <6.2.4 || >=6.5.0 <6.5.3", [], "6.1.0") == "6.2.4"
+    assert vex._fix_version("x <=1.2.3", [], "1.0.0") is None
+    assert vex._fix_version("", ["2.0", "1.5"], "1.0") == "1.5"

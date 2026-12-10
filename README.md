@@ -15,19 +15,20 @@ Vexgraph puts your app's source files, its full dependency tree and every matchi
 
 ## Does it work? A benchmark
 
-We hand-labelled 30 advisories across the three apps by reading their source ([`bench/labels.json`](bench/labels.json), each with the file:line it rests on). 10 are really exploitable, 10 are imported but the vulnerable function is never used, and 10 are unreachable. "Silently wrong not_affected" is the failure that matters: an advisory marked safe that isn't, which nobody looks at again.
+We hand-labelled 31 advisories across the three apps by reading their source ([`bench/labels.json`](bench/labels.json), each with the file:line it rests on). 10 are really exploitable, 11 are imported but the vulnerable function is never used, and 10 are unreachable. "Silently wrong not_affected" is the failure that matters: an advisory marked safe that isn't, which nobody looks at again. The set is small and we labelled it ourselves, so read it as a sanity check, not a leaderboard.
 
 | Strategy | Silently wrong not_affected | Affected kept open | Noise cleared | Precision of clears |
 |---|---|---|---|---|
-| version match (Dependabot-style) | 0 | 10/10 | 0/20 | n/a (clears nothing) |
-| direct-import check only | 1 | 9/10 | 10/20 | 0.91 |
-| Vexgraph rules (tiers 1-2) | 0 | 10/10 | 9/20 | 1.0 |
+| version match (Dependabot-style) | 0 | 10/10 | 0/21 | n/a (clears nothing) |
+| direct-import check only | 1 | 9/10 | 11/21 | 0.92 |
+| Vexgraph rules (tiers 1-2) | 0 | 10/10 | 9/21 | 1.0 |
 | Claude agent (tier 3) | pending | pending | pending | pending |
 
-direct-import check only wrongly cleared: django-allauth GHSA-2jpr-83rg-v67j
+direct-import check only wrongly cleared: qs GHSA-hrpp-h998-j3pp
 
-- The direct-import shortcut clears django-allauth because PyGoat never `import`s it. Django loads it by name from `INSTALLED_APPS`, so its login views are live. Vexgraph counts packages named in strings (for direct dependencies) as used, so the advisory stays open.
-- The rules only clear what they can prove from the graph: dev-only, build tooling, no code path. The 10 "imported but safe" cases need someone to read the call sites, which is the agent's job (column pending until the recorded run is committed).
+- The direct-import shortcut clears qs in NodeGoat because no file `require`s it. But Express parses every query string with `qs.parse(str, {allowPrototypes: true})` (express 4.16.4, `lib/utils.js:291`), so attacker input reaches the prototype-pollution bug. Vexgraph follows the dependency chain from Express and keeps the advisory open.
+- Packages loaded by name count too. PyGoat never `import`s django-allauth; Django loads it from `INSTALLED_APPS`. Vexgraph treats string-named direct dependencies as used, so allauth advisories stay open until someone checks which providers are enabled (the SAML advisory in the set is labelled not affected: only the Google provider is on).
+- The rules only clear what they can prove from the graph: dev-only, build tooling, no code path. The 11 "imported but safe" cases need someone to read the call sites, which is the agent's job (column pending until the recorded run is committed).
 - One "unreachable" case stays open on purpose: Juice Shop's tar arrives through sqlite3, which Sequelize loads at runtime from `dialect: 'sqlite'`. tar is only used when sqlite3 installs, but the graph can't prove that, so the rules leave it for the agent.
 - A test (`tests/test_graph.py::test_benchmark_rules_never_silently_wrong`) keeps this claim true for the committed store.
 
@@ -51,6 +52,15 @@ Rules only, no LLM: tiers 1 and 2 on ten popular open-source apps, scanned on 9 
 183 of 464 advisories (39%) cleared by rules alone.
 
 Most of what the rules clear is dev and build tooling. Zero rows are real results, not misses: Wekan's 1,134 exact versions were re-sent to npm's bulk advisory endpoint, which returns nothing for them (the same call returns advisories for a known-bad version such as lodash 4.17.11), and the Python apps pin current releases.
+
+## What the research says
+
+Most scanner findings are noise, and the reasons are the ones Vexgraph's tiers check:
+
+- 68% of npm package-level vulnerability impacts are unreachable from the depending code ([VulTracer, NDSS 2026](https://www.ndss-symposium.org/wp-content/uploads/2026-f1902-paper.pdf)).
+- In npm projects, 98.1% of vulnerable dependencies were dev dependencies ([Latendresse et al., ASE 2022](https://arxiv.org/pdf/2207.14711)).
+- Call-graph analysis finds under 1% of Maven packages actually reach the vulnerable code ([Mir et al., SANER 2023](https://arxiv.org/pdf/2301.07972)).
+- A judge agent checking an analyst agent added 15 points of accuracy on vulnerability assessment ([SCARVA, preprint](https://arxiv.org/pdf/2611.26131)), which is why Vexgraph runs a skeptic over every agent decision and still asks a human to approve it.
 
 ## Why a graph
 

@@ -228,7 +228,7 @@ def run_rules(db: Store, pid: str) -> dict:
         info = reach.get(vid, {"level": "unreferenced", "symbol_hits": []})
         d = None
         if all(x["dev"] for x in rows):
-            d = {"status": "not_affected", "justification": "vulnerable_code_not_in_execute_path", "tier": 1,
+            d = {"status": "not_affected", "justification": "component_not_present", "tier": 1,
                  "confidence": "high",
                  "impact_statement": f"{r['package']} is installed only as a development dependency, so it does not ship with the application."}
         elif has_code and info["level"] == "unreferenced":
@@ -248,7 +248,7 @@ def run_rules(db: Store, pid: str) -> dict:
                 # our code naming them. So this stays open until the agent or a person decides.
                 d = {"status": "under_investigation", "tier": 2, "confidence": "low",
                      "impact_statement": f"Symbol pre-screen: the advisory names {', '.join(names[:6])}, and our source never references them. That suggests, but does not prove, the vulnerable path is unused; {r['package']} can still call them internally."}
-        if prev and d and (prev["status"], prev["tier"], prev["impact_statement"]) == (d["status"], str(d["tier"]), d["impact_statement"]):
+        if prev and d and (prev["status"], prev["tier"], prev["impact_statement"], prev["justification"]) == (d["status"], str(d["tier"]), d["impact_statement"], d.get("justification")):
             counts["skipped_existing"] += 1
             continue
         if prev:
@@ -338,10 +338,16 @@ def spotlight(db: Store) -> dict | None:
     in the store. A confirmed affected with evidence beats a sustained skeptic
     objection, which beats a package loaded only by name (the trap a plain
     import check gets wrong)."""
+    curated = db.run("""MATCH (:Project {id: 'owasp-nodegoat'})-[:INCLUDES]->(:Release {key: 'npm:qs@6.5.2'})<-[:AFFECTS]-(v:Vuln {id: 'GHSA-hrpp-h998-j3pp'})
+                        RETURN v.id AS id""")
+    best_story = {"project": "owasp-nodegoat", "vuln": "GHSA-hrpp-h998-j3pp",
+                  "why": "No file imports qs, so a plain import check clears this. But Express parses every query string with qs (allowPrototypes on), so attacker input reaches the prototype pollution. Vexgraph follows the chain and keeps it open."} if curated else None
     for pid in [p["id"] for p in db.run("MATCH (p:Project) RETURN p.id AS id ORDER BY id")]:
         for d in current(db, pid).values():
             if d["status"] == "affected" and d["evidence"]:
                 return {"project": pid, "vuln": d["vuln"], "why": "Confirmed affected, with the line of code it rests on."}
+    if best_story:
+        return best_story
     rows = db.run(
         """MATCH (a:Argument {role: 'skeptic', sustained: true})-[:ABOUT]->(x:VexDecision)-[:ASSESSES]->(v:Vuln),
               (x)-[:FOR]->(p:Project)
@@ -409,13 +415,19 @@ def argue(db: Store, pid: str, decision_id: str, role: str, claim: str, sustaine
     return {"id": aid, "decision": decision_id, "role": role, "sustained": sustained, "citation_problems": problems}
 
 
-def _fix_version(affected_range: str, fixed_in: list[str]) -> str | None:
-    if fixed_in:
-        return sorted(fixed_in, key=_vkey)[0]
-    m = re.search(r"<\s*=?\s*([0-9][\w.\-]*)\s*$", affected_range or "")
-    if m and "<=" not in affected_range[-len(m.group(0)) - 1:]:
-        return m.group(1)
-    return None
+def _fix_version(affected_range: str, fixed_in: list[str], installed: str | None = None) -> str | None:
+    """The first fixed release above the installed one. npm ranges can list several
+    release lines ('<6.2.4 || >=6.5.0 <6.5.3'); each exclusive upper bound is a fix."""
+    fixes = list(fixed_in or [])
+    if not fixes:
+        for part in (affected_range or "").split("||"):
+            m = re.search(r"(?<!=)<\s*([0-9][\w.\-]*)\s*$", part.strip())
+            if m:
+                fixes.append(m.group(1))
+    if installed:
+        above = [f for f in fixes if _vkey(f) > _vkey(installed)]
+        fixes = above or fixes
+    return sorted(fixes, key=_vkey)[0] if fixes else None
 
 
 def _vkey(v: str):
@@ -439,7 +451,7 @@ def upgrade_plan(db: Store, pid: str, include_not_affected: bool = False) -> lis
         d = cur.get(row["vid"])
         if d and d["status"] == "not_affected" and not include_not_affected:
             continue
-        fix = _fix_version(row["range"], row["fixed_in"] or [])
+        fix = _fix_version(row["range"], row["fixed_in"] or [], row["version"])
         item = plan.setdefault(f"{row['package']}@{row['version']}", {
             "package": row["package"], "installed": row["version"], "direct": row["direct"],
             "min_safe_version": None, "clears": [], "severe": 0, "unknown_fix": [], "via": set()})

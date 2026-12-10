@@ -1,1 +1,1 @@
-{"project": "owasp-nodegoat", "package": "trim-newlines", "releases": [{"release": "npm:trim-newlines@1.0.0", "transitive_dependents": 7, "direct_dependencies_affected": ["grunt-if", "grunt-jsbeautifier", "grunt", "grunt-concurrent"]}]}
+{"project": "owasp-nodegoat", "package": "trim-newlines", "releases": [{"release": "npm:trim-newlines@1.0.0", "transitive_dependents": 7, "direct_dependencies_affected": ["grunt", "grunt-if", "grunt-jsbeautifier", "grunt-concurrent"]}]}

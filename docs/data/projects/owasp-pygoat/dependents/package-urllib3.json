@@ -1,1 +1,1 @@
-{"project": "owasp-pygoat", "package": "urllib3", "releases": [{"release": "pypi:urllib3@1.26.9", "transitive_dependents": 4, "direct_dependencies_affected": ["requests", "requests-oauthlib", "urllib3", "django-allauth", "docker"]}]}
+{"project": "owasp-pygoat", "package": "urllib3", "releases": [{"release": "pypi:urllib3@1.26.9", "transitive_dependents": 4, "direct_dependencies_affected": ["docker", "requests", "requests-oauthlib", "django-allauth", "urllib3"]}]}
