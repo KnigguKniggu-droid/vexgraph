@@ -299,6 +299,28 @@ def funnel(db: Store, pid: str) -> dict:
     return out
 
 
+def gate(db: Store, pid: str, fail_on: str = "affected") -> list[dict]:
+    """The advisories that fail a CI check: affected ones, plus undecided or
+    under-investigation ones with fail_on='open'."""
+    cur = current(db, pid)
+    out = []
+    for r in _vuln_rows(db, pid):
+        d = cur.get(r["id"])
+        status = d["status"] if d else "open"
+        if status == "affected" or (fail_on == "open" and status in ("open", "under_investigation")):
+            out.append({"vuln": r["id"], "status": status, "severity": r["severity"]})
+    return sorted({x["vuln"]: x for x in out}.values(), key=lambda x: x["vuln"])
+
+
+def baseline_ids(doc: dict) -> set[str]:
+    """Advisories a baseline already accepts: a `vexgraph check --write-baseline` file, or an
+    OpenVEX document (its affected and under_investigation statements)."""
+    if "statements" in doc:
+        return {s["vulnerability"]["name"] for s in doc["statements"]
+                if s.get("status") in ("affected", "under_investigation")}
+    return {x["vuln"] if isinstance(x, dict) else x for x in doc.get("failing", [])}
+
+
 def prior_decisions(db: Store, vid: str, k: int = 5) -> list[dict]:
     """Decisions already made on similar advisories (vector search, same CWE first),
     for the agent to re-verify rather than reason from scratch."""

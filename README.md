@@ -4,6 +4,16 @@
 
 Vexgraph puts your app's source files, its full dependency tree and every matching security advisory into one [Relate](https://relatedb.ai) graph. Deterministic rules and a Claude agent then walk that graph and record a decision for each advisory. Each decision is linked to the version it judged and to the file and line it rests on.
 
+**Where each judging criterion is answered**
+
+| Criterion | Where to look |
+|---|---|
+| Relate and connected context (30) | The [live demo](https://kniggukniggu-droid.github.io/vexgraph/): its Cypher tab is Relate WASM on the whole graph. [How it uses Relate](#how-it-uses-relate) lists every Relate feature used and why the graph matters. |
+| Functionality and completeness (25) | Steps 0 to 6 below. Every agent tool call shows the Cypher it ran, and `vexgraph check`, `guard`, `verify` and `openvex` all run from the CLI. |
+| Usefulness (20) | [Use case](#use-case), [the benchmark](#does-it-work-a-benchmark) (19 of 21 noise advisories cleared, 0 wrong "safe" calls) and the install guard, which blocks hallucinated package names. |
+| Documentation and reproducibility (15) | This README and [Questions judges ask](#questions-judges-ask). The numbers in this README are recomputed from the store by `tests/test_readme_numbers.py`. |
+| Creativity (10) | An agent and a skeptic argue each call in the graph itself, and earlier rejected calls are found by vector search before the next decision. See [Why a graph](#why-a-graph). |
+
 > **Judges start here**
 > 0. No install: **https://kniggukniggu-droid.github.io/vexgraph/** (Chrome or Edge recommended) runs the same UI, and its Cypher tab runs **real Relate (WASM 1.6.0) in your browser** on the whole graph: 6,255 nodes, 15,395 relationships, loaded in about 2 seconds. Type any read-only query, vector and full-text `SEARCH` included.
 > 1. `pip install -e .` (Python 3.10+, `git` on your PATH)
@@ -15,7 +25,7 @@ Vexgraph puts your app's source files, its full dependency tree and every matchi
 >
 > Every advisory has its own link: open one and press **copy link to this**, e.g. [the qs trap in NodeGoat](https://kniggukniggu-droid.github.io/vexgraph/?project=owasp-nodegoat&vuln=GHSA-hrpp-h998-j3pp).
 
-**One workflow:** settle each advisory once, in the UI or by letting the agent propose and a person approve, then enforce it everywhere: `vexgraph check` fails CI on anything affected, the OpenVEX export feeds your scanner, and Claude Code reads the same decisions over MCP while the install guard stops it adding known-bad versions.
+**One workflow:** settle each advisory once, in the UI or by letting the agent propose and a person approve, then enforce it everywhere: `vexgraph check` fails CI on anything affected (or only on what is new since a baseline), the OpenVEX export feeds your scanner, and Claude Code reads the same decisions over MCP while the install guard stops it adding known-bad versions or packages that don't exist.
 
 One Relate store does four jobs in that loop:
 
@@ -170,7 +180,7 @@ Relate features this uses, all in-process from Python (`pip install relate-db`):
 - **What-if upgrades.** It shows which advisories a bump clears and which decisions would go stale. This runs in a Relate transaction that is rolled back.
 - **Safe upgrade plan:** the minimum bumps that clear everything still open or affected.
 - **OpenVEX export**, valid against the official OpenVEX 0.2.0 JSON schema (`tests/test_openvex_schema.py` checks all three projects), and a **CI gate** (`vexgraph check <project> --fail-on affected|open`, exit 1 on failure).
-- **Install guard** for coding agents: a Claude Code hook that blocks `npm install` / `pip install` of versions with known high or critical advisories.
+- **Install guard** for coding agents: a Claude Code hook that blocks `npm install` / `pip install` of packages the registry has never heard of (hallucinated names, the slopsquatting risk) or of versions with known high or critical advisories, and asks you first when a name is one letter off a package your project already uses.
 - **MCP server** for coding agents: `get_reachable_vulns`, `explain_path`, `get_vex_evidence`, `safe_upgrade_plan`, `simulate_upgrade`, `verify_receipts`, `record_vex_decision` and more. Approving or rejecting agent proposals is deliberately not an MCP tool: that stays with a person.
 
 ## Questions judges ask
@@ -203,6 +213,8 @@ pip install -e ".[dev]"
 vexgraph serve                     # web UI on http://127.0.0.1:8000, using the committed store
 vexgraph funnel owasp-pygoat       # the triage funnel as JSON
 vexgraph check owasp-nodegoat      # CI gate: exit 1 if anything is affected
+vexgraph check owasp-nodegoat --fail-on open --write-baseline vex-baseline.json   # accept today's risk once
+vexgraph check owasp-nodegoat --fail-on open --baseline vex-baseline.json         # then fail only on new advisories
 vexgraph verify owasp-pygoat       # re-check every decision's file:line citation; exit 1 if one fails
 vexgraph simulate owasp-pygoat pyyaml 6.0.1   # what-if, rolled back
 vexgraph openvex owasp-juice-shop > juice-shop.openvex.json
@@ -256,10 +268,15 @@ Checked with relate 1.6.0 in Windows PowerShell against the committed store (6,2
 
 ### Guard a coding agent's installs (Claude Code hook)
 
-`vexgraph guard` looks up the exact versions an `npm install` or `pip install` command would add, in the same advisory sources the scanner uses. As a Claude Code `PreToolUse` hook it blocks installs that bring known high or critical advisories (exit code 2), and the agent sees why and can pick a fixed version. Copy [`examples/claude-code-settings.json`](examples/claude-code-settings.json) into your project's `.claude/settings.json`.
+Coding agents sometimes install packages that don't exist: the model invents a plausible name, and attackers register those names to catch it (slopsquatting). `vexgraph guard` checks every package an `npm install` or `pip install` command names, before it runs. As a Claude Code `PreToolUse` hook it:
+
+- **blocks** a package the registry has never heard of (exit code 2; the agent is told to check the real name);
+- **asks you** when a name is one edit away from a package already in the graph and isn't one itself (`lodahs` next to `lodash`: npm now holds that name as a "security holding package" to keep it from malicious use);
+- **blocks** versions with known high or critical advisories, from the same sources the scanner uses, so the agent can pick a fixed version. Copy [`examples/claude-code-settings.json`](examples/claude-code-settings.json) into your project's `.claude/settings.json`.
 
 ```bash
 vexgraph guard 'npm install lodash@4.17.11'   # prints the advisories for that version
+echo '{"tool_input":{"command":"npm install express-jwt-validator-pro"}}' | vexgraph guard --hook   # exit 2: no such package
 ```
 
 If the lookup itself fails (offline, registry down), the guard lets the command through and says so, so it never wedges the agent.
@@ -269,6 +286,22 @@ If the lookup itself fails (offline, registry down), the guard lets the command 
 - **Relate store:** `data/graph/` (directory mode), committed, including its two `.relate.lock` files (Relate needs them to open the directory). It holds 3 projects, 2,131 releases, 497 advisories, 842 source files and all 270 decisions. Advisory data is a snapshot taken on 9 December 2026; rescan to refresh it. Open it read-only from Python with `relate.connect("data/graph", read_only=True)`.
 - Rebuilt on demand and not committed: `data/repos/` (shallow clones) and `data/cache/` (registry responses).
 - Demo projects: [OWASP NodeGoat](https://github.com/OWASP/NodeGoat), [OWASP Juice Shop](https://github.com/juice-shop/juice-shop) and [OWASP PyGoat](https://github.com/adeyosemanputra/pygoat). These are deliberately vulnerable training apps, which makes them good ground truth.
+
+## Found in Relate
+
+One Relate behaviour we hit that others committing a store to git will hit too, with a repro, for the Relate team:
+
+- **A committed directory store can't be opened without its `.relate.lock` files.** They look like disposable lock files, so a typical `.gitignore` drops them, and then a fresh clone can't open the store. Relate 1.6.0, Python:
+
+  ```python
+  import relate, os
+  db = relate.connect("/tmp/g"); db.execute("CREATE (:T {x: 1})"); db.close()
+  os.remove("/tmp/g/.relate.lock"); os.remove("/tmp/g/wal/.relate.lock")
+  relate.connect("/tmp/g")                  # OperationalError: ambiguous legacy storage role at /tmp/g/wal; explicit offline migration required
+  relate.connect("/tmp/g", read_only=True)  # OperationalError: read-only open requires an existing database at /tmp/g
+  ```
+
+  Both messages point away from the cause. We commit the two lock files (see [Where the data lives](#where-the-data-lives)). A clearer error, or role markers under a name that doesn't read as a lock, would save the next person the hunt.
 
 ## Limits
 

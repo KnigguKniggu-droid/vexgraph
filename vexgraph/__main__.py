@@ -39,6 +39,8 @@ def main(argv: list[str] | None = None) -> int:
     c = sub.add_parser("check", help="CI gate: exit 1 if any advisory is affected (or open, with --fail-on open)")
     c.add_argument("project")
     c.add_argument("--fail-on", choices=["affected", "open"], default="affected")
+    c.add_argument("--baseline", help="fail only on advisories not already in this file (an earlier --write-baseline, or OpenVEX)")
+    c.add_argument("--write-baseline", metavar="FILE", help="save today's failing advisories as the baseline and exit 0")
     m = sub.add_parser("simulate", help="what if the project installed package@version (rolled back)")
     m.add_argument("project")
     m.add_argument("package")
@@ -123,10 +125,22 @@ def main(argv: list[str] | None = None) -> int:
             print(f"tokens: {r['usage']}  est. cost: ${agent.cost_usd(r['usage'])} ({agent.MODEL})", file=sys.stderr)
     elif args.cmd == "check":
         f = vex.funnel(db, args.project)
-        bad = f["affected"] + (f["open"] + f["under_investigation"] if args.fail_on == "open" else 0)
+        failing = vex.gate(db, args.project, args.fail_on)
         print(f"{args.project}: {f['affected']} affected, {f['open']} open, {f['under_investigation']} under investigation, "
               f"{f['not_affected']} not affected ({f['stale']} stale decisions)")
-        return 1 if bad else 0
+        if args.write_baseline:
+            Path(args.write_baseline).write_text(json.dumps(
+                {"project": args.project, "fail_on": args.fail_on, "failing": failing}, indent=1))
+            print(f"baseline: {len(failing)} advisories written to {args.write_baseline}")
+            return 0
+        if args.baseline:
+            known = vex.baseline_ids(json.loads(Path(args.baseline).read_text()))
+            new = [x for x in failing if x["vuln"] not in known]
+            for x in new:
+                print(f"NEW  {x['vuln']}  {x['status']}  {x['severity'] or ''}")
+            print(f"{len(new)} new since the baseline ({len(failing) - len(new)} already accepted)")
+            return 1 if new else 0
+        return 1 if failing else 0
     elif args.cmd == "export-static":
         from .static_export import export
 

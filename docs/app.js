@@ -39,7 +39,8 @@ function startLive() {
   live.worker.onerror = () => { if (live.gen !== gen) return; live.state = "failed"; live.readyWaiters.splice(0).forEach((f) => f()); showLiveBadge(); };
   showLiveBadge();
 }
-// A runaway query can't be interrupted inside WASM, so stop the whole worker and load a fresh one.
+// Backstop: Relate's own statement timeout (10 s, set in the worker) normally ends a runaway query.
+// If the worker still hasn't answered by 15 s, or the user presses Cancel, replace the worker.
 function restartLive(reason) {
   if (!live.worker) return;
   live.worker.terminate();
