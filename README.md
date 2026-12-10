@@ -22,13 +22,13 @@ We hand-labelled 31 advisories across the three apps by reading their source ([`
 | version match (Dependabot-style) | 0 | 10/10 | 0/21 | n/a (clears nothing) |
 | direct-import check only | 1 | 9/10 | 11/21 | 0.92 |
 | Vexgraph rules (tiers 1-2) | 0 | 10/10 | 9/21 | 1.0 |
-| Claude agent (tier 3) | pending | pending | pending | pending |
+| Claude agent + skeptic, on what rules left open | pending | pending | pending | pending |
 
 direct-import check only wrongly cleared: qs GHSA-hrpp-h998-j3pp
 
 - The direct-import shortcut clears qs in NodeGoat because no file `require`s it. But Express parses every query string with `qs.parse(str, {allowPrototypes: true})` (express 4.16.4, `lib/utils.js:291`), so attacker input reaches the prototype-pollution bug. Vexgraph follows the dependency chain from Express and keeps the advisory open.
 - Packages loaded by name count too. PyGoat never `import`s django-allauth; Django loads it from `INSTALLED_APPS`. Vexgraph treats string-named direct dependencies as used, so allauth advisories stay open until someone checks which providers are enabled (the SAML advisory in the set is labelled not affected: only the Google provider is on).
-- The rules only clear what they can prove from the graph: dev-only, build tooling, no code path. The 11 "imported but safe" cases need someone to read the call sites, which is the agent's job (column pending until the recorded run is committed).
+- The rules only clear what they can prove from the graph: dev-only, build tooling, no code path. The 11 "imported but safe" cases need someone to read the call sites, which is the agent's job (the agent column scores only those, after the skeptic).
 - One "unreachable" case stays open on purpose: Juice Shop's tar arrives through sqlite3, which Sequelize loads at runtime from `dialect: 'sqlite'`. tar is only used when sqlite3 installs, but the graph can't prove that, so the rules leave it for the agent.
 - A test (`tests/test_graph.py::test_benchmark_rules_never_silently_wrong`) keeps this claim true for the committed store.
 
@@ -182,7 +182,8 @@ vexgraph scan ./package-lock.json --name my-app  # lockfile only: no code reacha
 
 ### The Claude agent (optional, needs your own key)
 
-- **Provider and model:** Anthropic, `claude-opus-5-5` (override with `VEXGRAPH_MODEL`; `VEXGRAPH_MODEL=claude-sonnet-5-5` is a cheaper run on your key).
+- **Provider and model:** Anthropic, `claude-sonnet-5-5` by default, to keep a run on your key cheap. Set `VEXGRAPH_MODEL=claude-opus-5-5` for the model the committed benchmark run used. Each run prints its token count and estimated cost, and stores both on the run.
+- **Reproduce the benchmark's agent column:** `VEXGRAPH_MODEL=claude-opus-5-5 python bench/agent_run.py` decides the 22 labelled advisories the rules left open (the agent sees advisory ids, never the labels), runs the skeptic on every not_affected call, then `python bench/run.py` scores it. `--dry-run` lists the advisories without calling the API.
 - **Where the key goes:** the environment variable `ANTHROPIC_API_KEY` in the shell where you start `vexgraph serve` (or sign in once with `ant auth login`). Never commit it.
 - **Without a key:** everything except live agent runs works. The **Run the triage agent** button replays the recorded run stored in the graph and labels it as recorded.
 
@@ -229,7 +230,7 @@ If the lookup itself fails (offline, registry down), the guard lets the command 
 
 [Relate](https://relatedb.ai) (Apache-2.0), FastAPI, Uvicorn, httpx, packaging, node-semver, the MCP Python SDK, the Anthropic Python SDK, and Cytoscape.js (MIT, vendored in `web/vendor/`). Data comes from the npm registry and advisory database, PyPI's JSON API and the OSV export. Fonts are Archivo and JetBrains Mono, from Google Fonts.
 
-**AI disclosure:** this project was built with substantial help from Claude (Anthropic): Claude Code wrote most of the code, tests and this README under the author's direction and review, and helped research the hackathon rules and competing entries. At runtime, the optional triage agent calls Claude (`claude-opus-5-5` by default) through the Anthropic API; every decision it records stores the model and a hash of the prompt. The benchmark labels were written by reading the demo apps' source, and the reasoning for each is in `bench/labels.json`.
+**AI disclosure:** this project was built with substantial help from Claude (Anthropic): Claude Code wrote most of the code, tests and this README under the author's direction and review, and helped research the hackathon rules and competing entries. At runtime, the optional triage agent calls Claude (`claude-sonnet-5-5` by default; the committed benchmark run used `claude-opus-5-5`) through the Anthropic API; every decision it records stores the model and a hash of the prompt. The benchmark labels were written by reading the demo apps' source, and the reasoning for each is in `bench/labels.json`.
 
 ## License
 

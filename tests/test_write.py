@@ -95,3 +95,11 @@ def test_fix_version_picks_the_release_line_of_the_installed_version():
     assert vex._fix_version("qs <6.2.4 || >=6.5.0 <6.5.3", [], "6.1.0") == "6.2.4"
     assert vex._fix_version("x <=1.2.3", [], "1.0.0") is None
     assert vex._fix_version("", ["2.0", "1.5"], "1.0") == "1.5"
+
+
+def test_cost_estimate_uses_model_prices():
+    from vexgraph import agent
+    u = {"input_tokens": 1_000_000, "output_tokens": 100_000, "cache_read_input_tokens": 2_000_000,
+         "cache_creation_input_tokens": 0}
+    assert agent.cost_usd(u, "claude-opus-5-5") == 4.0 + 2.0 + 0.4
+    assert agent.cost_usd(u, "unknown-model") is None

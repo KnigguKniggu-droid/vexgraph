@@ -32,6 +32,7 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("project")
     t.add_argument("-n", type=int, default=8)
     t.add_argument("--no-skeptic", action="store_true", help="skip the second agent that challenges not_affected calls")
+    t.add_argument("--vulns", help="comma-separated advisory ids to decide, instead of letting the agent pick -n")
     a = sub.add_parser("ask", help="ask the agent a question")
     a.add_argument("project")
     a.add_argument("question")
@@ -109,7 +110,8 @@ def main(argv: list[str] | None = None) -> int:
             print("Set ANTHROPIC_API_KEY (or run `ant auth login`) to use the agent.", file=sys.stderr)
             return 2
         if args.cmd == "triage":
-            r = agent.triage_project(db, args.project, args.n, skeptic=not args.no_skeptic)
+            r = agent.triage_project(db, args.project, args.n, skeptic=not args.no_skeptic,
+                                     vulns=[v.strip() for v in args.vulns.split(",") if v.strip()] if args.vulns else None)
             vex.save_run(db, args.project, "triage", f"Auto-triage {args.project}", r)
         else:
             r = agent.ask(db, args.question, project=args.project)
@@ -117,6 +119,8 @@ def main(argv: list[str] | None = None) -> int:
         for step in r["trace"]:
             print(f"  -> {step['tool']}({json.dumps(step['input'])[:120]})", file=sys.stderr)
         print(r["answer"])
+        if r.get("usage"):
+            print(f"tokens: {r['usage']}  est. cost: ${agent.cost_usd(r['usage'])} ({agent.MODEL})", file=sys.stderr)
     elif args.cmd == "check":
         f = vex.funnel(db, args.project)
         bad = f["affected"] + (f["open"] + f["under_investigation"] if args.fail_on == "open" else 0)

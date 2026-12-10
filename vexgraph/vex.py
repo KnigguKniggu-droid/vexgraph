@@ -523,11 +523,13 @@ def openvex(db: Store, pid: str) -> dict:
 
 def save_run(db: Store, pid: str | None, kind: str, question: str, result: dict) -> None:
     db.transaction([(
-        """CREATE (a:AgentRun {id: $id, kind: $kind, question: $q, answer: $a, trace: $t, model: $m, at: $at})
+        """CREATE (a:AgentRun {id: $id, kind: $kind, question: $q, answer: $a, trace: $t, model: $m, at: $at,
+                          usage: $u, cost_usd: $c})
         WITH a OPTIONAL MATCH (p:Project {id: $pid})
         FOREACH (_ IN CASE WHEN p IS NULL THEN [] ELSE [1] END | CREATE (a)-[:ABOUT]->(p))""",
         {"id": str(uuid.uuid4()), "kind": kind, "q": question, "a": result.get("answer", ""),
-         "t": json.dumps(result.get("trace", [])), "m": result.get("model"), "at": _now(), "pid": pid},
+         "t": json.dumps(result.get("trace", [])), "m": result.get("model"), "at": _now(), "pid": pid,
+         "u": json.dumps(result.get("usage") or {}), "c": result.get("cost_usd")},
     )])
 
 

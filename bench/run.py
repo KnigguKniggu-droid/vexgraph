@@ -31,16 +31,33 @@ def import_only(db: Store, pid: str, package: str) -> bool:
     return rows[0]["n"] == 0
 
 
-def store_verdicts(db: Store, cases: list[dict], tiers: set[str] | None = None) -> list[bool | None]:
-    """True = cleared. None = this store has no decision of that kind (column pending)."""
+def store_verdicts(db: Store, cases: list[dict], tiers: set[str] | None = None) -> list[bool]:
+    """True = cleared by the current decision. With tiers, only decisions from
+    those tiers count, and anything else is left open (not cleared)."""
     cur = {pid: vex.current(db, pid) for pid in {c["project"] for c in cases}}
     out = []
     for c in cases:
         d = cur[c["project"]].get(c["vuln"])
-        if tiers is not None and (d is None or d["tier"] not in tiers):
+        if tiers is not None and d is not None and d["tier"] not in tiers:
+            d = None
+        out.append(bool(d and d["status"] == "not_affected"))
+    return out
+
+
+def agent_verdicts(db: Store, cases: list[dict]) -> list[bool | None]:
+    """The agent on what the rules left open: its newest tier-3 decision, after the
+    skeptic (a refuted or rejected not_affected counts as kept open).
+    None = no agent decision for that case (not scored)."""
+    rules = store_verdicts(db, cases, tiers={"1", "2"})
+    every = {pid: vex.decisions(db, pid) for pid in {c["project"] for c in cases}}
+    out: list[bool | None] = []
+    for c, ruled in zip(cases, rules):
+        d = next((d for d in every[c["project"]] if d["vuln"] == c["vuln"] and d["tier"] == "3"
+                  and not d["stale"]), None)
+        if ruled or d is None:
             out.append(None)
         else:
-            out.append(bool(d and d["status"] == "not_affected"))
+            out.append(d["status"] == "not_affected" and d["review"] not in ("rejected", "refuted"))
     return out
 
 
@@ -72,9 +89,11 @@ def main() -> None:
     }
     if args.before:
         columns["Vexgraph rules, before fix"] = store_verdicts(Store(args.before, read_only=True), cases)
-    columns["Vexgraph rules (tiers 1-2)"] = store_verdicts(db, cases)
-    agent = store_verdicts(db, cases, tiers={"3"})
-    columns["Claude agent (tier 3)"] = agent
+    columns["Vexgraph rules (tiers 1-2)"] = store_verdicts(db, cases, tiers={"1", "2"})
+    agent = agent_verdicts(db, cases)
+    columns["Claude agent + skeptic, on what rules left open"] = agent
+    if any(x is not None for x in agent):
+        columns["Full pipeline (rules, then agent)"] = store_verdicts(db, cases)
 
     results = {name: score(cases, v) for name, v in columns.items()}
     misses = {name: [c["package"] + " " + c["vuln"] for c, x in zip(cases, v) if x and c["truth"] == "affected"]

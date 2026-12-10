@@ -1,7 +1,7 @@
 """The Vexgraph agent: Claude with graph tools over the Relate store.
 
 Needs your own Anthropic key (ANTHROPIC_API_KEY, or `ant auth login`).
-Model: claude-opus-5-5 by default; set VEXGRAPH_MODEL to change it.
+Model: claude-sonnet-5-5 by default; set VEXGRAPH_MODEL to change it.
 Every tool call and its result are returned as a trace, so the UI can
 show exactly which graph questions the agent asked.
 """
@@ -17,7 +17,24 @@ from typing import Any
 from . import queries as Q, vex
 from .store import Store
 
-MODEL = os.environ.get("VEXGRAPH_MODEL", "claude-opus-5-5")
+MODEL = os.environ.get("VEXGRAPH_MODEL", "claude-sonnet-5-5")
+
+# USD per million tokens: input, output, cache read, 5-minute cache write.
+PRICES = {"claude-opus-5-5": (4.0, 20.0, 0.20, 5.0), "claude-sonnet-5-5": (2.0, 10.0, 0.10, 2.5)}
+USAGE_KEYS = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
+
+
+def _add_usage(total: dict, message) -> None:
+    u = getattr(message, "usage", None)
+    for k in USAGE_KEYS:
+        total[k] = total.get(k, 0) + (getattr(u, k, 0) or 0)
+
+
+def cost_usd(usage: dict, model: str = MODEL) -> float | None:
+    p = PRICES.get(model)
+    if not p:
+        return None
+    return round(sum(usage.get(k, 0) * rate for k, rate in zip(USAGE_KEYS, p)) / 1e6, 2)
 
 SYSTEM = """You are Vexgraph, a dependency-security analyst. You decide whether known
 vulnerabilities actually affect a project, using a Relate graph that links the project's
@@ -267,20 +284,23 @@ def ask(db: Store, question: str, history: list[dict] | None = None, project: st
         output_config={"effort": "medium"},
         betas=["server-side-fallback-2026-07-01"],
         fallbacks="default",
+        cache_control={"type": "ephemeral"},
     )
     trace: list[dict] = []
     final = None
+    usage: dict = {}
     for message in runner:
         final = message
+        _add_usage(usage, message)
         for block in message.content:
             if block.type == "tool_use":
                 trace.append({"tool": block.name, "input": block.input})
     if final is None:
-        return {"answer": "", "trace": trace}
+        return {"answer": "", "trace": trace, "usage": usage}
     if final.stop_reason == "refusal":
-        return {"answer": "The model declined this request.", "trace": trace}
+        return {"answer": "The model declined this request.", "trace": trace, "usage": usage}
     text = "".join(b.text for b in final.content if b.type == "text")
-    return {"answer": text, "trace": trace, "model": final.model}
+    return {"answer": text, "trace": trace, "model": final.model, "usage": usage}
 
 
 TRIAGE_PROMPT = """Triage project '{project}'. The deterministic rules have already cleared what they
@@ -288,6 +308,13 @@ safely can. Take the open vulnerabilities (open_vulns), at most {n}, most reacha
 first. For each: check how it reaches the project and what our code does with the package, then
 record a VEX decision with evidence. Finish with a short summary: how many are affected, what to
 fix first, and the single upgrade that removes the most real risk."""
+
+TARGETED_PROMPT = """Triage project '{project}'. The deterministic rules have already cleared what they
+safely can. Decide each of these open advisories, one VEX decision per advisory, with evidence:
+{ids}
+For each: check how it reaches the project and what our code does with the package. Mark
+not_affected only when you can cite why the vulnerable code cannot be reached; when unsure,
+use under_investigation. Finish with a short summary: how many are affected and what to fix first."""
 
 
 def _run(db: Store, system: str, prompt: str, tools: list, max_iterations: int) -> dict:
@@ -297,13 +324,15 @@ def _run(db: Store, system: str, prompt: str, tools: list, max_iterations: int) 
         model=MODEL, max_tokens=16000, system=system, tools=tools,
         messages=[{"role": "user", "content": prompt}], max_iterations=max_iterations,
         output_config={"effort": "medium"}, betas=["server-side-fallback-2026-07-01"], fallbacks="default",
+        cache_control={"type": "ephemeral"},
     )
-    trace, final = [], None
+    trace, final, usage = [], None, {}
     for message in runner:
         final = message
+        _add_usage(usage, message)
         trace += [{"tool": b.name, "input": b.input} for b in message.content if b.type == "tool_use"]
     text = "".join(b.text for b in final.content if b.type == "text") if final else ""
-    return {"answer": text, "trace": trace}
+    return {"answer": text, "trace": trace, "usage": usage}
 
 
 SKEPTIC_SYSTEM = """You are the skeptic on a dependency-security review. Another analyst concluded
@@ -356,10 +385,17 @@ def skeptic_review(db: Store, project: str, decision: dict) -> dict:
     return out
 
 
-def triage_project(db: Store, project: str, n: int = 8, skeptic: bool = True) -> dict:
-    """Tier 3, then the skeptic on every new not_affected proposal."""
+def triage_project(db: Store, project: str, n: int = 8, skeptic: bool = True,
+                   vulns: list[str] | None = None) -> dict:
+    """Tier 3, then the skeptic on every new not_affected proposal. With vulns,
+    the agent decides exactly those advisories instead of picking n itself."""
     started = vex._now()
-    result = ask(db, TRIAGE_PROMPT.format(project=project, n=n), project=project, max_iterations=40)
+    if vulns:
+        prompt = TARGETED_PROMPT.format(project=project, ids="\n".join(f"- {v}" for v in vulns))
+        result = ask(db, prompt, project=project, max_iterations=max(40, 6 * len(vulns)))
+    else:
+        result = ask(db, TRIAGE_PROMPT.format(project=project, n=n), project=project, max_iterations=40)
+    usage = dict(result.get("usage") or {})
     if skeptic:
         fresh = [d for d in vex.decisions(db, project)
                  if d["tier"] == "3" and d["status"] == "not_affected" and d["review"] == "proposed"
@@ -367,6 +403,10 @@ def triage_project(db: Store, project: str, n: int = 8, skeptic: bool = True) ->
         result["skeptic"] = []
         for d in fresh:
             r = skeptic_review(db, project, d)
+            for k, v in (r.get("usage") or {}).items():
+                usage[k] = usage.get(k, 0) + v
             result["skeptic"].append({"vuln": d["vuln"], "verdict": r["verdict"], "trace": r["trace"]})
             result["trace"] += [{"tool": "skeptic:" + t["tool"], "input": t["input"]} for t in r["trace"]]
+    result["usage"] = usage
+    result["cost_usd"] = cost_usd(usage)
     return result
