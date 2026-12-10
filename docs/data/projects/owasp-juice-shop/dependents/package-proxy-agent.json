@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "proxy-agent", "releases": [{"release": "npm:proxy-agent@8.0.2", "transitive_dependents": 0, "direct_dependencies_affected": ["proxy-agent"]}]}

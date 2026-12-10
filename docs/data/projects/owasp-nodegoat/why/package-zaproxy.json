@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "zaproxy", "chains": [["owasp-nodegoat", "npm:zaproxy@0.2.0"]]}

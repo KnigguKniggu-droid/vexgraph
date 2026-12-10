@@ -1,0 +1,1 @@
+{"project": "owasp-pygoat", "package": "django-crispy-forms", "releases": [{"release": "pypi:django-crispy-forms@2.3", "transitive_dependents": 1, "direct_dependencies_affected": ["crispy-bootstrap4", "django-crispy-forms"]}]}

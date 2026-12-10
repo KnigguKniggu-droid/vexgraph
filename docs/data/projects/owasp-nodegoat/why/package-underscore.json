@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "underscore", "chains": [["owasp-nodegoat", "npm:underscore@1.9.1"], ["owasp-nodegoat", "npm:grunt-retire@0.3.12", "npm:retire@1.1.6", "npm:underscore@1.8.3"]]}

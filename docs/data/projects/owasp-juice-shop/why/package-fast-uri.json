@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "fast-uri", "chains": [["owasp-juice-shop", "npm:@cyclonedx/cyclonedx-npm@4.2.1", "npm:ajv@8.20.0", "npm:fast-uri@3.1.5"], ["owasp-juice-shop", "npm:@cyclonedx/cyclonedx-npm@4.2.1", "npm:ajv-formats@3.0.1", "npm:ajv@8.20.0", "npm:fast-uri@3.1.5"]]}

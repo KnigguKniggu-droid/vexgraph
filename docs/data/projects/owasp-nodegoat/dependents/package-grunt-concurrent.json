@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "grunt-concurrent", "releases": [{"release": "npm:grunt-concurrent@2.3.1", "transitive_dependents": 0, "direct_dependencies_affected": ["grunt-concurrent"]}]}

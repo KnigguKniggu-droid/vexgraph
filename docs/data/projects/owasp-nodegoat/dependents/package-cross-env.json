@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "cross-env", "releases": [{"release": "npm:cross-env@7.0.2", "transitive_dependents": 0, "direct_dependencies_affected": ["cross-env"]}]}

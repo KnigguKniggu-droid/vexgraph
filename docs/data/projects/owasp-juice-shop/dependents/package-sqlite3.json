@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "sqlite3", "releases": [{"release": "npm:sqlite3@5.1.7", "transitive_dependents": 0, "direct_dependencies_affected": ["sqlite3"]}]}

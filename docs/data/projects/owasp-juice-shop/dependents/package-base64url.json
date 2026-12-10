@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "base64url", "releases": [{"release": "npm:base64url@0.0.6", "transitive_dependents": 5, "direct_dependencies_affected": ["jsonwebtoken", "express-jwt"]}]}

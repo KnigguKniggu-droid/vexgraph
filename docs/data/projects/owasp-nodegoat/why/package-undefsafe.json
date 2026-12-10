@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "undefsafe", "chains": [["owasp-nodegoat", "npm:nodemon@1.19.1", "npm:undefsafe@2.0.2"]]}

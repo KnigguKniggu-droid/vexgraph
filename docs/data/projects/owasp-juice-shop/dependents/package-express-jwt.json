@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "express-jwt", "releases": [{"release": "npm:express-jwt@0.1.3", "transitive_dependents": 0, "direct_dependencies_affected": ["express-jwt"]}]}

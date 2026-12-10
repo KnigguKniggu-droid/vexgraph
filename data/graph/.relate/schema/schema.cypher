@@ -1,0 +1,11 @@
+CREATE RANGE INDEX `release_name` FOR (n:`Release`) ON (n.`name`);
+CREATE FULLTEXT INDEX `release_text` FOR (n:`Release`) ON EACH [n.`name`] OPTIONS {indexConfig: {`fulltext.analyzer`: 'standard-no-stop-words',`fulltext.eventually_consistent`: false}};
+CREATE VECTOR INDEX `vuln_embedding` FOR (n:`Vuln`) ON (n.`embedding`) OPTIONS {indexConfig: {`vector.default_search_expansion_factor`: 3.0,`vector.dimensions`: 256,`vector.hnsw.ef_construction`: 100,`vector.hnsw.m`: 16,`vector.quantization.type`: 'BINARY',`vector.similarity_function`: 'COSINE'}};
+CREATE FULLTEXT INDEX `vuln_text` FOR (n:`Vuln`) ON EACH [n.`summary`, n.`details`] OPTIONS {indexConfig: {`fulltext.analyzer`: 'standard-no-stop-words',`fulltext.eventually_consistent`: false}};
+CREATE CONSTRAINT `maintainer_name` FOR (n:`Maintainer`) REQUIRE (n.`name`) IS UNIQUE;
+CREATE CONSTRAINT `package_key` FOR (n:`Package`) REQUIRE (n.`key`) IS UNIQUE;
+CREATE CONSTRAINT `project_id` FOR (n:`Project`) REQUIRE (n.`id`) IS UNIQUE;
+CREATE CONSTRAINT `release_key` FOR (n:`Release`) REQUIRE (n.`key`) IS UNIQUE;
+CREATE CONSTRAINT `source_key` FOR (n:`SourceFile`) REQUIRE (n.`key`) IS UNIQUE;
+CREATE CONSTRAINT `vuln_id` FOR (n:`Vuln`) REQUIRE (n.`id`) IS UNIQUE;
+CREATE CONSTRAINT `weakness_id` FOR (n:`Weakness`) REQUIRE (n.`id`) IS UNIQUE;

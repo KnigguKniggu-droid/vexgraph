@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "grunt-contrib-jshint", "chains": [["owasp-nodegoat", "npm:grunt-contrib-jshint@3.2.0"], ["owasp-nodegoat", "npm:grunt-if@0.2.0", "npm:grunt-contrib-jshint@1.1.0"]]}

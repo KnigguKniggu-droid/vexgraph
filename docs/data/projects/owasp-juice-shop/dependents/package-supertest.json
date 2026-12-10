@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "supertest", "releases": [{"release": "npm:supertest@7.2.2", "transitive_dependents": 0, "direct_dependencies_affected": ["supertest"]}]}

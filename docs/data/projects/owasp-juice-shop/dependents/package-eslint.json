@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "eslint", "releases": [{"release": "npm:eslint@9.39.5", "transitive_dependents": 0, "direct_dependencies_affected": ["eslint"]}]}

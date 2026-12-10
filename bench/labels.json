@@ -1,0 +1,316 @@
+{
+  "about": "Hand-labelled ground truth for 31 advisories across the three demo projects. 'affected' means the vulnerable code is reachable from the deployed app with attacker-influenced input, so clearing it would be a silently wrong not_affected. 'not_affected' means a careful reviewer would close it. Labelled by reading the app source at the commit in data/repos; 'evidence' gives the file and line the label rests on. Confidence is ours, not the advisory's.",
+  "labelled": "2026-12-09",
+  "cases": [
+    {
+      "project": "owasp-juice-shop",
+      "vuln": "GHSA-c7hr-j4mj-j2w6",
+      "package": "jsonwebtoken",
+      "kind": "exploitable",
+      "truth": "affected",
+      "confidence": "high",
+      "evidence": "routes/verify.ts:125",
+      "why": "jwt.verify(token, publicKey) on a request token with jsonwebtoken 0.4.0, which accepts alg=none (the unsigned-JWT challenge)."
+    },
+    {
+      "project": "owasp-juice-shop",
+      "vuln": "GHSA-6g6m-m6h5-w9gf",
+      "package": "express-jwt",
+      "kind": "exploitable",
+      "truth": "affected",
+      "confidence": "high",
+      "evidence": "lib/insecurity.ts:52",
+      "why": "expressJwt({secret}) with no algorithms list guards authenticated routes."
+    },
+    {
+      "project": "owasp-juice-shop",
+      "vuln": "GHSA-8g4m-cjm2-96wq",
+      "package": "notevil",
+      "kind": "exploitable",
+      "truth": "affected",
+      "confidence": "high",
+      "evidence": "routes/b2bOrder.ts",
+      "why": "notevil eval runs orderLinesData from the request body: the sandbox escape is the B2B RCE challenge."
+    },
+    {
+      "project": "owasp-juice-shop",
+      "vuln": "GHSA-5mrr-rgp6-x4gr",
+      "package": "marsdb",
+      "kind": "exploitable",
+      "truth": "affected",
+      "confidence": "high",
+      "evidence": "routes/showProductReviews.ts:36",
+      "why": "reviewsCollection.find({$where: 'this.product == ' + id}) with id from the URL."
+    },
+    {
+      "project": "owasp-juice-shop",
+      "vuln": "GHSA-3j7m-hmh3-9jmp",
+      "package": "sanitize-html",
+      "kind": "exploitable",
+      "truth": "affected",
+      "confidence": "medium",
+      "evidence": "lib/insecurity.ts",
+      "why": "sanitize-html 1.4.2 cleans user-supplied HTML (feedback, reviews) before it is rendered."
+    },
+    {
+      "project": "owasp-juice-shop",
+      "vuln": "GHSA-5v7r-6r5c-r473",
+      "package": "file-type",
+      "kind": "exploitable",
+      "truth": "affected",
+      "confidence": "medium",
+      "evidence": "routes/profileImageFileUpload.ts:23",
+      "why": "fileType.fromBuffer(buffer) on an uploaded file: a malformed ASF upload hangs the parser."
+    },
+    {
+      "project": "owasp-juice-shop",
+      "vuln": "GHSA-5p4m-2wfm-xmqj",
+      "package": "js-yaml",
+      "kind": "exploitable",
+      "truth": "affected",
+      "confidence": "medium",
+      "evidence": "routes/fileUpload.ts:114",
+      "why": "yaml.load(data) on an uploaded .yml file; the vm timeout limits but does not remove the CPU burn."
+    },
+    {
+      "project": "owasp-nodegoat",
+      "vuln": "GHSA-vfvf-mqq8-rwqc",
+      "package": "marked",
+      "kind": "exploitable",
+      "truth": "affected",
+      "confidence": "high",
+      "evidence": "app/views/memos.html:31",
+      "why": "marked(doc.memo) renders user memos with sanitize:true (server.js:126); this advisory is the entity bypass of that sanitizer."
+    },
+    {
+      "project": "owasp-nodegoat",
+      "vuln": "GHSA-7px7-7xjx-hxm8",
+      "package": "marked",
+      "kind": "exploitable",
+      "truth": "affected",
+      "confidence": "high",
+      "evidence": "app/views/memos.html:31",
+      "why": "Same memo rendering path; data: URIs in user markdown become live links."
+    },
+    {
+      "project": "owasp-nodegoat",
+      "vuln": "GHSA-hrpp-h998-j3pp",
+      "package": "qs",
+      "kind": "exploitable",
+      "truth": "affected",
+      "confidence": "high",
+      "evidence": "server.js (express app)",
+      "why": "TRAP: no file imports qs. Express 4.16.4 parses every query string with qs.parse(str, {allowPrototypes: true}) (lib/utils.js:291), and qs 6.5.2 is in the vulnerable range >=6.5.0 <6.5.3, so a crafted query string reaches the prototype pollution."
+    },
+    {
+      "project": "owasp-nodegoat",
+      "vuln": "GHSA-cf4h-3jhx-xvhq",
+      "package": "underscore",
+      "kind": "imported_safe",
+      "truth": "not_affected",
+      "confidence": "high",
+      "evidence": "config/config.js:1",
+      "why": "underscore is only used for _.extend on config objects; the advisory is _.template with a variable option."
+    },
+    {
+      "project": "owasp-nodegoat",
+      "vuln": "GHSA-2rq5-699j-x7p6",
+      "package": "swig",
+      "kind": "imported_safe",
+      "truth": "not_affected",
+      "confidence": "medium",
+      "evidence": "server.js:116",
+      "why": "The file read needs an attacker-written template; NodeGoat's templates are files in the repo and users only supply data."
+    },
+    {
+      "project": "owasp-pygoat",
+      "vuln": "GHSA-993g-76c3-p5m4",
+      "package": "pyjwt",
+      "kind": "imported_safe",
+      "truth": "not_affected",
+      "confidence": "high",
+      "evidence": "dockerized_labs/sec_misconfig/app.py:117",
+      "why": "SSRF is in PyJWKClient; the app only calls jwt.encode/jwt.decode with a fixed HS256 secret."
+    },
+    {
+      "project": "owasp-pygoat",
+      "vuln": "GHSA-pxh4-856f-4h89",
+      "package": "pyjwt",
+      "kind": "imported_safe",
+      "truth": "not_affected",
+      "confidence": "high",
+      "evidence": "dockerized_labs/sec_misconfig/app.py:117",
+      "why": "Needs PyJWK/PyJWKClient with an oct JWK; no JWKs anywhere in the app."
+    },
+    {
+      "project": "owasp-pygoat",
+      "vuln": "GHSA-9wx4-h78v-vm56",
+      "package": "requests",
+      "kind": "imported_safe",
+      "truth": "not_affected",
+      "confidence": "high",
+      "evidence": "dockerized_labs/ssrf_lab/app.py:37",
+      "why": "Bug is in a reused Session after verify=False; the app makes single requests.get calls with default verification."
+    },
+    {
+      "project": "owasp-pygoat",
+      "vuln": "GHSA-gc5v-m9x4-r6x2",
+      "package": "requests",
+      "kind": "imported_safe",
+      "truth": "not_affected",
+      "confidence": "high",
+      "evidence": "dockerized_labs/ssrf_lab/app.py:37",
+      "why": "extract_zipped_paths only runs when requests itself is imported from a zip archive."
+    },
+    {
+      "project": "owasp-pygoat",
+      "vuln": "GHSA-4x4j-2g7c-83w6",
+      "package": "pillow",
+      "kind": "imported_safe",
+      "truth": "not_affected",
+      "confidence": "high",
+      "evidence": "dockerized_labs/a9_uckv_lab/app.py",
+      "why": "WindowsViewer (Image.show on Windows) is never called; the app runs in a Linux container."
+    },
+    {
+      "project": "owasp-pygoat",
+      "vuln": "GHSA-9v9v-9qvf-h2hj",
+      "package": "pillow",
+      "kind": "imported_safe",
+      "truth": "not_affected",
+      "confidence": "medium",
+      "evidence": "Dockerfile",
+      "why": "WMF/EMF rendering exists only in Windows builds of Pillow; the deployment is Linux."
+    },
+    {
+      "project": "owasp-juice-shop",
+      "vuln": "GHSA-hjrf-2m68-5959",
+      "package": "jsonwebtoken",
+      "kind": "imported_safe",
+      "truth": "not_affected",
+      "confidence": "medium",
+      "evidence": "routes/verify.ts:125",
+      "why": "Needs a key-retrieval function as secretOrPublicKey; Juice Shop passes a static key string."
+    },
+    {
+      "project": "owasp-nodegoat",
+      "vuln": "GHSA-mh5c-679w-hh4r",
+      "package": "mongodb",
+      "kind": "imported_safe",
+      "truth": "not_affected",
+      "confidence": "medium",
+      "evidence": "server.js",
+      "why": "The crash needs an attacker-chosen collection name; NodeGoat's collection names are constants."
+    },
+    {
+      "project": "owasp-pygoat",
+      "vuln": "GHSA-2jpr-83rg-v67j",
+      "package": "django-allauth",
+      "kind": "imported_safe",
+      "truth": "not_affected",
+      "confidence": "high",
+      "evidence": "pygoat/settings.py:51",
+      "why": "Loaded by name from INSTALLED_APPS (settings.py:48), so its views are live, but the open redirect needs SAML IdP-initiated SSO. PyGoat enables only the Google provider (settings.py:51), and the 0.52.0 release has no SAML module. A plain import check reaches the right answer without proof; Vexgraph keeps it open until someone reads the advisory."
+    },
+    {
+      "project": "owasp-nodegoat",
+      "vuln": "GHSA-34x7-hfp2-rc4v",
+      "package": "tar",
+      "kind": "unreachable",
+      "truth": "not_affected",
+      "confidence": "high",
+      "evidence": "Gruntfile.js",
+      "why": "tar arrives through grunt-npm-install and nodemon (build and dev tooling), never loaded by the server."
+    },
+    {
+      "project": "owasp-nodegoat",
+      "vuln": "GHSA-w457-6q6x-cgp9",
+      "package": "handlebars",
+      "kind": "unreachable",
+      "truth": "not_affected",
+      "confidence": "high",
+      "evidence": "package.json devDependencies",
+      "why": "handlebars 4.0.5 is a dev-only dependency (test coverage reporting); the app renders with swig."
+    },
+    {
+      "project": "owasp-nodegoat",
+      "vuln": "GHSA-qh2h-chj9-jffq",
+      "package": "growl",
+      "kind": "unreachable",
+      "truth": "not_affected",
+      "confidence": "high",
+      "evidence": "package.json devDependencies",
+      "why": "growl comes with mocha, a dev dependency."
+    },
+    {
+      "project": "owasp-nodegoat",
+      "vuln": "GHSA-fjxv-7rqg-78g4",
+      "package": "form-data",
+      "kind": "unreachable",
+      "truth": "not_affected",
+      "confidence": "high",
+      "evidence": "package.json devDependencies",
+      "why": "Only via request in dev tooling (grunt-retire, zaproxy)."
+    },
+    {
+      "project": "owasp-nodegoat",
+      "vuln": "GHSA-qqgx-2p2h-9c37",
+      "package": "ini",
+      "kind": "unreachable",
+      "truth": "not_affected",
+      "confidence": "medium",
+      "evidence": "Gruntfile.js",
+      "why": "Pulled in by npm/nodemon tooling chains; the server never parses ini files."
+    },
+    {
+      "project": "owasp-juice-shop",
+      "vuln": "GHSA-34x7-hfp2-rc4v",
+      "package": "tar",
+      "kind": "unreachable",
+      "truth": "not_affected",
+      "confidence": "medium",
+      "evidence": "package.json",
+      "why": "Production dependency, but only used by sqlite3/node-gyp at install time to unpack prebuilt binaries."
+    },
+    {
+      "project": "owasp-juice-shop",
+      "vuln": "GHSA-5jgf-p345-68v8",
+      "package": "fast-uri",
+      "kind": "unreachable",
+      "truth": "not_affected",
+      "confidence": "high",
+      "evidence": "package.json devDependencies",
+      "why": "Dev-only (ajv under the lint/build toolchain)."
+    },
+    {
+      "project": "owasp-juice-shop",
+      "vuln": "GHSA-v75r-vx73-82pj",
+      "package": "@cyclonedx/cyclonedx-npm",
+      "kind": "unreachable",
+      "truth": "not_affected",
+      "confidence": "high",
+      "evidence": "package.json devDependencies",
+      "why": "SBOM generator run in CI only."
+    },
+    {
+      "project": "owasp-pygoat",
+      "vuln": "GHSA-3936-cmfr-pm3m",
+      "package": "black",
+      "kind": "unreachable",
+      "truth": "not_affected",
+      "confidence": "high",
+      "evidence": "requirements.txt",
+      "why": "Code formatter listed in requirements; nothing imports it at runtime."
+    },
+    {
+      "project": "owasp-pygoat",
+      "vuln": "GHSA-px8h-6qxv-m22q",
+      "package": "werkzeug",
+      "kind": "unreachable",
+      "truth": "not_affected",
+      "confidence": "medium",
+      "evidence": "dockerized_labs/*/requirements.txt",
+      "why": "The Django app never imports werkzeug 2.1.2; the Flask labs pin their own werkzeug in separate containers."
+    }
+  ]
+}

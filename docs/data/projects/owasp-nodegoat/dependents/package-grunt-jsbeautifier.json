@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "grunt-jsbeautifier", "releases": [{"release": "npm:grunt-jsbeautifier@0.2.13", "transitive_dependents": 0, "direct_dependencies_affected": ["grunt-jsbeautifier"]}]}

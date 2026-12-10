@@ -1,0 +1,1 @@
+{"project": "owasp-pygoat", "package": "pyyaml", "chains": [["owasp-pygoat", "pypi:pyyaml@5.1"], ["owasp-pygoat", "pypi:pre-commit@4.5.1", "pypi:pyyaml@5.1"]]}

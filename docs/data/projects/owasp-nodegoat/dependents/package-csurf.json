@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "csurf", "releases": [{"release": "npm:csurf@1.9.0", "transitive_dependents": 0, "direct_dependencies_affected": ["csurf"]}]}

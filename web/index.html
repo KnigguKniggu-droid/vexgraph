@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vexgraph</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Cpath d=%22M2 20 L10 14 L15 19 L21 8 L30 13%22 fill=%22none%22 stroke=%22%23ff5b2e%22 stroke-width=%223.5%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 20 L10 14 L15 19 L21 8 L30 13" /></svg>
+      <span>Vexgraph</span>
+    </div>
+    <label class="picker">
+      <span class="sr">Project</span>
+      <select id="project"></select>
+    </label>
+    <div class="top-actions">
+      <button id="open-scan" class="btn">Scan a project</button>
+      <button id="show-plan" class="btn ghost">Upgrade plan</button>
+      <a id="openvex" class="btn ghost" download>OpenVEX</a>
+    </div>
+    <div id="store-info" class="store-info"></div>
+  </header>
+
+  <main class="layout">
+    <aside class="summary" id="summary">
+      <div class="empty">Loading the graph…</div>
+    </aside>
+
+    <section class="canvas">
+      <div class="canvas-head">
+        <h2>Risk graph</h2>
+        <div class="legend">
+          <span><i class="dot project"></i>project</span>
+          <span><i class="dot release"></i>package</span>
+          <span><i class="dot vuln used"></i>vuln, used by your code</span>
+          <span><i class="dot vuln reachable"></i>reachable</span>
+          <span><i class="dot vuln cold"></i>not referenced</span>
+          <span><i class="dot file"></i>your source file</span>
+        </div>
+        <div class="canvas-tools">
+          <label><input type="checkbox" id="hide-cold"> Hide unreferenced</label>
+          <button class="btn ghost" id="fit">Fit</button>
+        </div>
+      </div>
+      <div id="cy"></div>
+    </section>
+
+    <section class="panel">
+      <nav class="tabs" role="tablist">
+        <button data-tab="vulns" class="on">Vulnerabilities</button>
+        <button data-tab="detail">Detail</button>
+        <button data-tab="agent">Agent</button>
+        <button data-tab="cypher">Cypher</button>
+      </nav>
+
+      <div class="tab on" id="tab-vulns">
+        <div class="filters">
+          <select id="f-vex">
+            <option value="open">Inbox: no decision yet</option>
+            <option value="affected">Affected</option>
+            <option value="not_affected">Not affected</option>
+            <option value="under_investigation">Under investigation</option>
+            <option value="stale">Stale decisions</option>
+            <option value="">Everything</option>
+          </select>
+          <select id="f-reach">
+            <option value="">All reachability</option>
+            <option value="used">Used by your code</option>
+            <option value="reachable">Reachable</option>
+            <option value="test-only">Tests only</option>
+            <option value="unreferenced">Not referenced</option>
+          </select>
+          <select id="f-sev">
+            <option value="">All severities</option>
+            <option value="critical">Critical</option>
+            <option value="high">High+</option>
+          </select>
+          <input id="f-text" placeholder="Filter by package or text">
+        </div>
+        <div id="vuln-list" class="list"></div>
+      </div>
+
+      <div class="tab" id="tab-detail">
+        <div id="detail" class="detail"><div class="empty">Pick a vulnerability or a package in the list or the graph.</div></div>
+      </div>
+
+      <div class="tab" id="tab-agent">
+        <div id="agent-off" class="notice hidden">
+          The agent needs your own Anthropic key. Set <code>ANTHROPIC_API_KEY</code> (or run <code>ant auth login</code>) and restart the server. Everything else works without it.
+        </div>
+        <div class="agent-actions">
+          <button class="btn" id="auto-triage">Run the triage agent</button>
+          <span class="hint">Claude takes the open advisories the rules could not settle, reads your call sites, and records an OpenVEX decision with evidence for each.</span>
+        </div>
+        <div id="chat" class="chat"></div>
+        <form id="ask" class="ask">
+          <input id="question" placeholder="Ask about this project, e.g. Which critical vuln does our code actually call?" autocomplete="off">
+          <button class="btn">Ask</button>
+        </form>
+      </div>
+
+      <div class="tab" id="tab-cypher">
+        <div class="examples" id="examples"></div>
+        <textarea id="query" spellcheck="false">MATCH (p:Project) RETURN p.id, p.name, p.ecosystem</textarea>
+        <div class="cypher-actions">
+          <button class="btn" id="run">Run (read-only)</button>
+          <button class="btn ghost" id="explain">Show plan</button>
+          <span class="hint">Runs in Relate's read-only mode; writes are refused.</span>
+        </div>
+        <div id="result" class="result"></div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="scan-dialog">
+    <form method="dialog" class="scan-form" id="scan-form">
+      <h3>Scan a project</h3>
+      <p>Point Vexgraph at a public repo. It clones it, reads <code>package-lock.json</code> or <code>requirements.txt</code>, pulls advisories, and maps which packages your own code imports.</p>
+      <label>Repository URL <input id="scan-url" placeholder="https://github.com/owner/repo"></label>
+      <div class="or">or upload just a lockfile (no code reachability)</div>
+      <label>Lockfile <input type="file" id="scan-file" accept=".json,.txt"></label>
+      <label>Project name <input id="scan-name" placeholder="optional for a URL, required for an upload"></label>
+      <div class="scan-actions">
+        <button value="cancel" class="btn ghost">Cancel</button>
+        <button id="scan-go" value="default" class="btn">Scan</button>
+      </div>
+      <div id="scan-status" class="hint"></div>
+    </form>
+  </dialog>
+
+  <script src="/static/vendor/cytoscape.min.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

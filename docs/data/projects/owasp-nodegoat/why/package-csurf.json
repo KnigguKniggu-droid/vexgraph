@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "csurf", "chains": [["owasp-nodegoat", "npm:csurf@1.9.0"]]}

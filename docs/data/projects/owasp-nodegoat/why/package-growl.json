@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "growl", "chains": [["owasp-nodegoat", "npm:mocha@2.5.3", "npm:growl@1.9.2"]]}

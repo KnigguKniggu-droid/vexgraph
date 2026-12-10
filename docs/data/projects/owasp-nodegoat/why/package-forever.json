@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "forever", "chains": [["owasp-nodegoat", "npm:forever@2.0.0"]]}

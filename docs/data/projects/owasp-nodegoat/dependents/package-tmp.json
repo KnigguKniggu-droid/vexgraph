@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "tmp", "releases": [{"release": "npm:tmp@0.0.24", "transitive_dependents": 1, "direct_dependencies_affected": ["selenium-webdriver"]}, {"release": "npm:tmp@0.1.0", "transitive_dependents": 1, "direct_dependencies_affected": ["cypress"]}]}

@@ -1,0 +1,1 @@
+{"project": "owasp-pygoat", "package": "werkzeug", "releases": [{"release": "pypi:werkzeug@2.1.2", "transitive_dependents": 0, "direct_dependencies_affected": ["werkzeug"]}]}

@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "express-session", "releases": [{"release": "npm:express-session@1.15.6", "transitive_dependents": 0, "direct_dependencies_affected": ["express-session"]}]}

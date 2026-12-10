@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "websocket-driver", "chains": [["owasp-nodegoat", "npm:grunt-contrib-watch@1.1.0", "npm:tiny-lr@1.1.1", "npm:faye-websocket@0.10.0", "npm:websocket-driver@0.7.0"]]}

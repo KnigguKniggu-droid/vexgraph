@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "adm-zip", "releases": [{"release": "npm:adm-zip@0.4.4", "transitive_dependents": 1, "direct_dependencies_affected": ["selenium-webdriver"]}]}

@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "@ai-sdk/openai-compatible", "releases": [{"release": "npm:@ai-sdk/openai-compatible@2.0.63", "transitive_dependents": 0, "direct_dependencies_affected": ["@ai-sdk/openai-compatible"]}]}

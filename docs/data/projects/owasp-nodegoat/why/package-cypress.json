@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "cypress", "chains": [["owasp-nodegoat", "npm:cypress@3.3.1"]]}

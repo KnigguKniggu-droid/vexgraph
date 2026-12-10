@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "marked", "chains": [["owasp-nodegoat", "npm:marked@0.3.5"]]}

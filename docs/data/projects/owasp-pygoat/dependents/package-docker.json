@@ -1,0 +1,1 @@
+{"project": "owasp-pygoat", "package": "docker", "releases": [{"release": "pypi:docker@7.1.0", "transitive_dependents": 0, "direct_dependencies_affected": ["docker"]}]}

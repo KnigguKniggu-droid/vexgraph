@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "nodemon", "files": [{"path": "Gruntfile.js", "test": true, "symbols": ["(string)"], "lines": [88], "snippets": [{"from": 86, "code": "        },\n        concurrent: {\n            tasks: [\"nodemon\", \"watch\"],\n            options: {\n                logConcurrentOutput: true\n            }\n        },"}]}]}

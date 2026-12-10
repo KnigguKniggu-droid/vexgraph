@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "y18n", "chains": [["owasp-nodegoat", "npm:forever@2.0.0", "npm:nconf@0.10.0", "npm:yargs@3.32.0", "npm:y18n@3.2.1"], ["owasp-nodegoat", "npm:grunt-if@0.2.0", "npm:grunt-contrib-nodeunit@1.0.0", "npm:nodeunit@0.9.5", "npm:tap@7.1.2", "npm:nyc@7.1.0", "npm:yargs@4.8.1", "npm:y18n@3.2.1"]]}

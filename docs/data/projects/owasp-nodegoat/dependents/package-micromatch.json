@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "micromatch", "releases": [{"release": "npm:micromatch@2.3.11", "transitive_dependents": 6, "direct_dependencies_affected": ["grunt-if"]}, {"release": "npm:micromatch@3.1.10", "transitive_dependents": 10, "direct_dependencies_affected": ["grunt-cli", "nodemon", "forever"]}]}

@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "getobject", "releases": [{"release": "npm:getobject@0.1.0", "transitive_dependents": 4, "direct_dependencies_affected": ["grunt", "grunt-if", "grunt-jsbeautifier"]}]}

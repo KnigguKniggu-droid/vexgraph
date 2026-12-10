@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "mixin-deep", "releases": [{"release": "npm:mixin-deep@1.3.1", "transitive_dependents": 17, "direct_dependencies_affected": ["grunt-cli", "nodemon", "forever"]}]}

@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "@tootallnate/once", "chains": [["owasp-juice-shop", "npm:sqlite3@5.1.7", "npm:node-gyp@8.4.1", "npm:make-fetch-happen@9.1.0", "npm:http-proxy-agent@4.0.1", "npm:@tootallnate/once@1.1.2"]]}

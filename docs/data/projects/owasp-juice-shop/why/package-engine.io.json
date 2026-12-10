@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "engine.io", "chains": [["owasp-juice-shop", "npm:socket.io@4.8.4", "npm:engine.io@6.6.11"]]}

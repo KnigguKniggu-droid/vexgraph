@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "handlebars", "releases": [{"release": "npm:handlebars@4.7.9", "transitive_dependents": 1, "direct_dependencies_affected": ["hbs"]}]}

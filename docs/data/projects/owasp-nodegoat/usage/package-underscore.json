@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "underscore", "files": [{"path": "config/config.js", "test": false, "symbols": [], "lines": [1], "snippets": [{"from": 1, "code": "const _ = require(\"underscore\");\nconst path = require(\"path\");\nconst util = require(\"util\");\n\nconst finalEnv = process.env.NODE_ENV || \"development\";"}]}]}

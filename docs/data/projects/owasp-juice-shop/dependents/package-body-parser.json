@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "body-parser", "releases": [{"release": "npm:body-parser@1.20.6", "transitive_dependents": 1, "direct_dependencies_affected": ["express"]}]}

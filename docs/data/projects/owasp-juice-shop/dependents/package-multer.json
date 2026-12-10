@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "multer", "releases": [{"release": "npm:multer@2.4.0", "transitive_dependents": 0, "direct_dependencies_affected": ["multer"]}]}

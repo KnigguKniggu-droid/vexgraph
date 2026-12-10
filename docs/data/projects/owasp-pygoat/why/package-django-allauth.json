@@ -1,0 +1,1 @@
+{"project": "owasp-pygoat", "package": "django-allauth", "chains": [["owasp-pygoat", "pypi:django-allauth@0.52.0"]]}

@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "grunt-mocha-test", "chains": [["owasp-nodegoat", "npm:grunt-mocha-test@0.12.7"]]}

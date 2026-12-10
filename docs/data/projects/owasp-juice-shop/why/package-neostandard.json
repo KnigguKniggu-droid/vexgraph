@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "neostandard", "chains": [["owasp-juice-shop", "npm:neostandard@0.13.0"]]}

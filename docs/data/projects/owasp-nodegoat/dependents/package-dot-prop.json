@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "dot-prop", "releases": [{"release": "npm:dot-prop@4.2.0", "transitive_dependents": 3, "direct_dependencies_affected": ["nodemon"]}]}

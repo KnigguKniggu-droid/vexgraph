@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "sshpk", "releases": [{"release": "npm:sshpk@1.16.0", "transitive_dependents": 18, "direct_dependencies_affected": ["grunt-if", "cypress", "grunt-retire", "grunt-npm-install"]}, {"release": "npm:sshpk@1.10.1", "transitive_dependents": 15, "direct_dependencies_affected": ["grunt-if", "grunt-retire", "grunt-npm-install"]}]}

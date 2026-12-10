@@ -1,0 +1,1 @@
+{"project": "owasp-pygoat", "package": "pre-commit", "releases": [{"release": "pypi:pre-commit@4.5.1", "transitive_dependents": 0, "direct_dependencies_affected": ["pre-commit"]}]}

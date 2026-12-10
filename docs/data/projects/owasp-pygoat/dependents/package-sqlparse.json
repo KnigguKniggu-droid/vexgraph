@@ -1,0 +1,1 @@
+{"project": "owasp-pygoat", "package": "sqlparse", "releases": [{"release": "pypi:sqlparse@0.3.1", "transitive_dependents": 4, "direct_dependencies_affected": ["crispy-bootstrap4", "sqlparse", "django-crispy-forms", "django-allauth", "django"]}]}

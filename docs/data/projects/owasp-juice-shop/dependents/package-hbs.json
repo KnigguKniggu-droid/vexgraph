@@ -1,0 +1,1 @@
+{"project": "owasp-juice-shop", "package": "hbs", "releases": [{"release": "npm:hbs@4.2.1", "transitive_dependents": 0, "direct_dependencies_affected": ["hbs"]}]}

@@ -1,0 +1,1 @@
+{"project": "owasp-nodegoat", "package": "proxy-addr", "releases": [{"release": "npm:proxy-addr@2.0.4", "transitive_dependents": 1, "direct_dependencies_affected": ["express"]}]}

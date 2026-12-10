@@ -1,0 +1,2 @@
+# Keep the Relate store byte-for-byte on Windows (no CRLF conversion).
+data/graph/** -text
