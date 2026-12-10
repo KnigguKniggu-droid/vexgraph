@@ -91,6 +91,8 @@ The relationships that settle the question are the ones a flat list cannot hold:
 
 Who it is for: a developer or security engineer who has to answer "can we ship with this?", and the coding agent that's about to add or bump a dependency.
 
+This is an idea from Relate's own idea list, built out. [Dependency Radar](https://github.com/jexp/relate-ideas/blob/main/Project/dependency-radar.md) asks for lockfiles as a graph where one query says whether you're exposed and through which path, "guilt by reachability" instead of guilt by transitivity. [The Judgment Ledger](https://github.com/jexp/relate-ideas/blob/main/Project/the-judgment-ledger.md) asks for every model call stored as a node on the data it judged, with provenance. [Transitive Dependency Networks](https://github.com/jexp/relate-ideas/blob/main/Project/transitive-dependency-networks.md) reads the same dependency graph as structure. Vexgraph combines all three: reachability from your own source files, and an auditable ledger of rule, agent, skeptic and human decisions on top of it.
+
 ## How it uses Relate
 
 - **Mode: directory** (`data/graph/`).
@@ -205,6 +207,21 @@ vexgraph ask owasp-juice-shop "Which critical advisory does our code actually ca
 ```
 
 Then ask your agent, for example, "Can I ignore GHSA-8q59-q68h-6hv4 in owasp-pygoat?" It calls `get_vex_evidence` and `explain_path`, and gets the decision, the chain and the line of code. If the web app is running, the MCP server opens the store read-only.
+
+The repo ships a project [`.mcp.json`](.mcp.json) with two servers: Vexgraph's typed tools, and Relate's own read-only MCP server on the same store. It also ships a Claude Code skill, [`.claude/skills/vexgraph/SKILL.md`](.claude/skills/vexgraph/SKILL.md), with the graph model, a tested query catalog and the rules an agent should follow (undecided means open, never approve its own calls).
+
+### Open the store with Relate's own tools
+
+The committed store is a plain Relate directory store, so the stock `relate` CLI opens it directly ([install](https://relatedb.ai/docs/get-started/agent-quickstart.md)). Its schema is mirrored, git-diffable, in [`data/graph/.relate/schema/schema.cypher`](data/graph/.relate/schema/schema.cypher).
+
+```bash
+relate --database data/graph --read-only --mode envelope \
+  "MATCH (v:Vuln)-[:AFFECTS]->(r:Release) RETURN r.name AS package, count(v) AS advisories ORDER BY advisories DESC LIMIT 5"
+relate serve --mcp stdio --database data/graph --read-only   # Relate's read_cypher / get_schema tools
+relate skill install --agent claude-code                     # teaches your agent Relate's Cypher dialect
+```
+
+Our CI runs everything through the Python package, not the CLI; these commands follow Relate's agent quickstart.
 
 ### Guard a coding agent's installs (Claude Code hook)
 

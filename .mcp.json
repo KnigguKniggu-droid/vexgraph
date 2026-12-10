@@ -1,0 +1,6 @@
+{
+  "mcpServers": {
+    "vexgraph": { "command": "vexgraph", "args": ["mcp"] },
+    "relate": { "command": "relate", "args": ["serve", "--mcp", "stdio", "--database", "data/graph", "--read-only"] }
+  }
+}
