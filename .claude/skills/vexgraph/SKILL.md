@@ -66,9 +66,10 @@ MATCH (o:Vuln) SEARCH o IN (VECTOR INDEX vuln_embedding FOR v.embedding LIMIT 6)
 WHERE o.id <> v.id RETURN o.id AS id, o.summary AS summary, s LIMIT 5
 ```
 
-Decisions that rest, directly or through others, on an earlier decision a person later rejected. Rejecting a decision sets these to `review: 'needs_rereview'` automatically; treat them as unsettled:
+Decisions that rest, directly or through others, on an earlier decision a person later rejected. Rejecting a decision sets these to `review: 'needs_rereview'` automatically; treat them as unsettled. (A decision made after the rejection read it and learned from it, so the `created_at` filter leaves it out.)
 ```cypher
 MATCH (x:VexDecision)-[:INFORMED_BY*1..5]->(y:VexDecision {review: 'rejected'}), (x)-[:ASSESSES]->(v:Vuln)
+WHERE x.created_at < y.reviewed_at
 RETURN DISTINCT v.id AS vuln, x.status AS status, x.review AS review, y.review_reason AS rejected_because LIMIT 25
 ```
 

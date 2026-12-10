@@ -33,6 +33,10 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("-n", type=int, default=8)
     t.add_argument("--no-skeptic", action="store_true", help="skip the second agent that challenges not_affected calls")
     t.add_argument("--vulns", help="comma-separated advisory ids to decide, instead of letting the agent pick -n")
+    t.add_argument("--learn", action="store_true",
+                   help="decide the -n open advisories most like ones a person reviewed, reading those reviews first")
+    rv = sub.add_parser("review", help="approve or reject the agent's proposed decisions, one by one")
+    rv.add_argument("project", nargs="?", help="only this project (default: all)")
     a = sub.add_parser("ask", help="ask the agent a question")
     a.add_argument("project")
     a.add_argument("question")
@@ -107,13 +111,23 @@ def main(argv: list[str] | None = None) -> int:
         out(vex.openvex(db, args.project))
     elif args.cmd == "simulate":
         out(vex.simulate_upgrade(db, args.project, args.package, args.version))
+    elif args.cmd == "review":
+        return review_loop(db, args.project)
     elif args.cmd in ("triage", "ask"):
         if not agent.available():
             print("Set ANTHROPIC_API_KEY (or run `ant auth login`) to use the agent.", file=sys.stderr)
             return 2
         if args.cmd == "triage":
-            r = agent.triage_project(db, args.project, args.n, skeptic=not args.no_skeptic,
-                                     vulns=[v.strip() for v in args.vulns.split(",") if v.strip()] if args.vulns else None)
+            ids = [v.strip() for v in args.vulns.split(",") if v.strip()] if args.vulns else None
+            if args.learn and not ids:
+                targets = vex.relearn_targets(db, args.project, args.n)
+                if not targets:
+                    print("No open advisory resembles a reviewed one yet. Run `vexgraph review` first.", file=sys.stderr)
+                    return 1
+                for t in targets:
+                    print(f"  {t['vuln']}  like {t['like']} ({t['review']}, similarity {t['score']})", file=sys.stderr)
+                ids = [t["vuln"] for t in targets]
+            r = agent.triage_project(db, args.project, args.n, skeptic=not args.no_skeptic, vulns=ids, learn=args.learn)
             vex.save_run(db, args.project, "triage", f"Auto-triage {args.project}", r)
         else:
             r = agent.ask(db, args.question, project=args.project)
@@ -146,6 +160,56 @@ def main(argv: list[str] | None = None) -> int:
 
         out(export(db, args.out))
     db.close()
+    return 0
+
+def review_loop(db, project=None, ask=input, say=print) -> int:
+    """Walk a person through each pending agent decision: the claim, its evidence, the skeptic's
+    case, then approve, reject (with a reason) or skip. Each verdict is written as it is given."""
+    from . import queries as Q, vex
+
+    todo = vex.pending_reviews(db, project)
+    if not todo:
+        say("Nothing waiting for review.")
+        return 0
+    done = {"approved": 0, "rejected": 0}
+    for n, d in enumerate(todo, 1):
+        v = db.run("MATCH (v:Vuln {id: $id}) RETURN v.summary AS s, v.severity AS sev", {"id": d["vuln"]})[0]
+        say(f"\n[{n}/{len(todo)}] {d['project']}  {d['vuln']}  ({v['sev'] or 'unknown'})  {v['s']}")
+        say(f"  agent ({d['model'] or d['author']}): {d['status']}"
+            + (f" / {d['justification']}" if d["justification"] else "") + (f"  [{d['review']}]" if d["review"] != "proposed" else ""))
+        say(f"  why: {d['impact_statement'] or d['action_statement'] or ''}")
+        if d["review"] == "needs_rereview":
+            say(f"  sent back: {d['review_reason']}")
+        for e in d["evidence"]:
+            try:
+                src = Q.read_source(db, d["project"], e["path"], max(1, (e["line"] or 1) - 1), (e["line"] or 1) + 1)
+                say(f"  evidence {e['path']}:{e['line']}\n    " + src["lines"].replace("\n", "\n    "))
+            except KeyError:
+                say(f"  evidence {e['path']}:{e['line']} (file not in store)")
+        for a in d["arguments"]:
+            if a["role"] == "defender" and a["claim"] == d["impact_statement"]:
+                continue  # the defender restates the decision, already shown above
+            say(f"  {a['role']} ({'sustained' if a['sustained'] else 'not sustained'}): {a['claim']}")
+        while True:
+            c = ask("  [a]pprove, [r]eject, [s]kip, [q]uit? ").strip().lower()[:1]
+            if c in ("a", "r", "s", "q"):
+                break
+        if c == "q":
+            break
+        if c == "s":
+            continue
+        if c == "a":
+            vex.review(db, d["id"], "approved", ask("  note (optional): ").strip())
+            done["approved"] += 1
+        else:
+            reason = ""
+            while not reason:
+                reason = ask("  why is it wrong? (the next agent run reads this): ").strip()
+            r = vex.review(db, d["id"], "rejected", reason)
+            done["rejected"] += 1
+            if r.get("tainted"):
+                say(f"  {len(r['tainted'])} later decision(s) leaned on this one and are back for review.")
+    say(f"\n{done['approved']} approved, {done['rejected']} rejected.")
     return 0
 
 

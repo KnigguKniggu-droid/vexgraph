@@ -1,0 +1,37 @@
+# Copy to .github/workflows/vexgraph-gate.yml in your own repo.
+# Fails a pull request only on advisories that are new since your baseline, and lists them in the
+# job summary. Make the baseline once, locally, and commit it:
+#   VEXGRAPH_STORE=.vexgraph/graph vexgraph scan . --name app
+#   VEXGRAPH_STORE=.vexgraph/graph vexgraph check app --fail-on open --write-baseline .vexgraph-baseline.json
+# (An OpenVEX file exported by Vexgraph also works as the baseline.)
+name: vexgraph gate
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    env:
+      VEXGRAPH_STORE: .vexgraph/graph
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "git+https://github.com/KnigguKniggu-droid/vexgraph"
+      - name: Scan this repo into a fresh Relate graph
+        run: vexgraph scan . --name app --no-maintainers > /dev/null
+      - name: Fail on advisories not in the baseline
+        run: |
+          set +e
+          vexgraph check app --fail-on open --baseline .vexgraph-baseline.json | tee gate.txt
+          code=${PIPESTATUS[0]}
+          {
+            echo "### Vexgraph gate"
+            if grep -q '^NEW' gate.txt; then
+              echo "New advisories since the baseline:"; echo; grep '^NEW' gate.txt | sed 's/^NEW */- /'
+            else
+              echo "No new advisories since the baseline."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $code
