@@ -312,7 +312,14 @@ body[data-live="failed"] .tab-live { background: var(--fault); }
 }
 
 @media (max-width: 1200px) {
+  html, body { height: auto; }
+  .layout { flex: none; }
+  .top { flex-wrap: wrap; row-gap: 10px; }
+  .store-info { display: none; }
   .intro { grid-template-columns: 1fr; }
+  .canvas { order: 1; }
+  .summary { order: 2; }
+  .panel { order: 3; }
   .canvas-head { flex-wrap: wrap; }
 }
 @media (max-width: 760px) {
@@ -342,4 +349,35 @@ body[data-live="failed"] .tab-live { background: var(--fault); }
 @media (max-width: 760px) {
   .canvas-head { gap: 8px 12px; padding: 10px 12px; }
   .legend { font-size: 11px; gap: 2px 9px; }
+}
+
+/* ---- motion: one load-in, staggered; everything off under reduced motion ---- */
+:root { --ease: cubic-bezier(.22, 1, .36, 1); --spring: cubic-bezier(.34, 1.36, .64, 1); }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+.intro { animation: fade .6s var(--ease) both; }
+.intro p b { animation: rise .7s var(--ease) both; }
+.intro-go { animation: rise .7s var(--ease) .12s both; }
+.live-pill { transition: border-color .3s, color .3s; }
+.summary .headline-label { animation: rise .6s var(--ease) .1s both; }
+.summary .funnel > *, .summary .stats > * { animation: rise .55s var(--ease) both; }
+.summary .funnel > :nth-child(1) { animation-delay: .14s; }
+.summary .funnel > :nth-child(2) { animation-delay: .19s; }
+.summary .funnel > :nth-child(3) { animation-delay: .24s; }
+.summary .funnel > :nth-child(4) { animation-delay: .29s; }
+.summary .funnel > :nth-child(5) { animation-delay: .34s; }
+.summary .funnel > :nth-child(6) { animation-delay: .39s; }
+.summary .funnel > :nth-child(n+7) { animation-delay: .44s; }
+.summary .stats > * { animation-delay: .46s; }
+.step .w i { transform-origin: left; animation: grow .9s var(--ease) .3s both; }
+.bar i { transform-origin: left; animation: grow .9s var(--ease) .35s both; }
+@keyframes grow { from { transform: scaleX(0); } to { transform: none; } }
+#detail > :not(.empty) { animation: rise .45s var(--ease) both; }
+#detail > :nth-child(2) { animation-delay: .04s; }
+#detail > :nth-child(n+3) { animation-delay: .08s; }
+.tab.on { animation: fade .25s var(--ease); }
+.go span::after { transition-timing-function: var(--spring); }
+.tabs button { transition: color .2s, border-color .2s; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }

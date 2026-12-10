@@ -55,6 +55,64 @@
   };
   document.querySelectorAll(".go").forEach((b) => b.addEventListener("click", () => go[b.dataset.go]()));
 
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const EASE = "cubic-bezier(.22,1,.36,1)";
+
+  // Headline number counts up each time the summary is drawn (a project switch redraws it).
+  const rollCounter = () => {
+    const h = $("#summary .headline");
+    if (!h || h.dataset.rolled) return;
+    h.dataset.rolled = "1";
+    const end = parseInt(h.textContent.replace(/[^\d]/g, ""), 10);
+    if (!Number.isFinite(end) || end < 2 || calm.matches) return;
+    const t0 = performance.now(), dur = 900;
+    const frame = (t) => {
+      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 4);
+      h.textContent = Math.round(end * e).toLocaleString();
+      if (k < 1) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  };
+  new MutationObserver(rollCounter).observe($("#summary"), { childList: true });
+  rollCounter();
+
+  // Opening an advisory: its title travels from the list row to the detail heading.
+  let from = null;
+  $("#vuln-list").addEventListener("click", (e) => {
+    const t = e.target.closest(".row")?.querySelector(".title");
+    from = t ? { rect: t.getBoundingClientRect(), at: performance.now() } : null;
+  }, true);
+  new MutationObserver(() => {
+    const h = $("#detail h3");
+    if (!h || !from || performance.now() - from.at > 4000 || calm.matches) return;
+    const a = from.rect; from = null;
+    const b = h.getBoundingClientRect();
+    if (!b.width || !a.width) return;
+    h.animate([
+      { transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${Math.min(1.4, a.height / b.height)})`, transformOrigin: "0 0", opacity: .4 },
+      { transform: "none", transformOrigin: "0 0", opacity: 1 },
+    ], { duration: 520, easing: EASE });
+  }).observe($("#detail"), { childList: true });
+
+  // Tabs work from the keyboard like a tablist: arrows move, Home and End jump.
+  const tabs = [...document.querySelectorAll(".tabs button")];
+  tabs.forEach((b) => { b.setAttribute("role", "tab"); });
+  const markTabs = () => tabs.forEach((b) => {
+    const on = b.classList.contains("on");
+    b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1;
+  });
+  new MutationObserver(markTabs).observe($(".tabs"), { subtree: true, attributes: true, attributeFilter: ["class"] });
+  markTabs();
+  $(".tabs").addEventListener("keydown", (e) => {
+    const i = tabs.indexOf(document.activeElement);
+    if (i < 0) return;
+    const j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (j == null) return;
+    e.preventDefault();
+    const next = tabs[(j + tabs.length) % tabs.length];
+    next.click(); next.focus();
+  });
+
   // Header pill mirrors app.js's live state (the #live-badge text in the Cypher tab).
   const pill = $("#live-pill");
   if (!STATIC) {
