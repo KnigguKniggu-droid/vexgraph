@@ -215,6 +215,7 @@ vexgraph funnel owasp-pygoat       # the triage funnel as JSON
 vexgraph check owasp-nodegoat      # CI gate: exit 1 if anything is affected
 vexgraph check owasp-nodegoat --fail-on open --write-baseline vex-baseline.json   # accept today's risk once
 vexgraph check owasp-nodegoat --fail-on open --baseline vex-baseline.json         # then fail only on new advisories
+# write the baseline with the same --fail-on you gate on: an affected-only baseline doesn't cover open advisories
 vexgraph verify owasp-pygoat       # re-check every decision's file:line citation; exit 1 if one fails
 vexgraph simulate owasp-pygoat pyyaml 6.0.1   # what-if, rolled back
 vexgraph openvex owasp-juice-shop > juice-shop.openvex.json
@@ -268,7 +269,7 @@ Checked with relate 1.6.0 in Windows PowerShell against the committed store (6,2
 
 ### Guard a coding agent's installs (Claude Code hook)
 
-Coding agents sometimes install packages that don't exist: the model invents a plausible name, and attackers register those names to catch it (slopsquatting). `vexgraph guard` checks every package an `npm install` or `pip install` command names, before it runs. As a Claude Code `PreToolUse` hook it:
+Coding agents sometimes install packages that don't exist: the model invents a plausible name, and attackers register those names to catch it (slopsquatting). `vexgraph guard` checks every package an install or run command names, before it runs: npm, pnpm, yarn and bun installs, `npx` / `bunx` / `pnpm dlx` / `yarn dlx` (running a package nobody checked is the sharpest version of the risk), and pip, `python -m pip`, uv (`uv add`, `uv pip install`, `uvx`), poetry, pdm and pipx. As a Claude Code `PreToolUse` hook it:
 
 - **blocks** a package the registry has never heard of (exit code 2; the agent is told to check the real name);
 - **asks you** when a name is one edit away from a package already in the graph and isn't one itself (`lodahs` next to `lodash`: npm now holds that name as a "security holding package" to keep it from malicious use);

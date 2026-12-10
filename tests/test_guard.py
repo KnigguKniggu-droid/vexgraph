@@ -47,3 +47,37 @@ def test_lookalike_asks_the_user(monkeypatch, capsys):
     assert _hook(monkeypatch, "npm install lodahs") == 0
     out = json.loads(capsys.readouterr().out)["hookSpecificOutput"]
     assert out["permissionDecision"] == "ask" and "lodash" in out["permissionDecisionReason"]
+
+
+import pytest
+
+
+@pytest.mark.parametrize("command,expected", [
+    ("npm install left-padd", [("npm", "left-padd", None)]),
+    ("pnpm add left-padd", [("npm", "left-padd", None)]),
+    ("yarn add left-padd", [("npm", "left-padd", None)]),
+    ("bun add left-padd", [("npm", "left-padd", None)]),
+    ("bun install left-padd", [("npm", "left-padd", None)]),
+    ("npx -y create-vite-pro@latest my-app", [("npm", "create-vite-pro", "latest")]),
+    ("npx -p some-pkg some-cmd", [("npm", "some-pkg", None)]),
+    ("pnpm dlx left-padd", [("npm", "left-padd", None)]),
+    ("yarn dlx left-padd", [("npm", "left-padd", None)]),
+    ("bunx left-padd --flag", [("npm", "left-padd", None)]),
+    ("pip3 install reqeusts", [("pypi", "reqeusts", None)]),
+    ("python -m pip install reqeusts", [("pypi", "reqeusts", None)]),
+    ("uv pip install reqeusts", [("pypi", "reqeusts", None)]),
+    ("uv add reqeusts", [("pypi", "reqeusts", None)]),
+    ('uv add "httpx>=0.27"', [("pypi", "httpx", None)]),
+    ("poetry add reqeusts==2.0", [("pypi", "reqeusts", "2.0")]),
+    ("poetry add flask@2.3.0", [("pypi", "flask", "2.3.0")]),
+    ("pdm add djangoo", [("pypi", "djangoo", None)]),
+    ("pipx install httpie", [("pypi", "httpie", None)]),
+    ("uvx ruff-fake check .", [("pypi", "ruff-fake", None)]),
+    ("sudo pip install flask", [("pypi", "flask", None)]),
+    ("npm install react && npm i left-padd", [("npm", "react", None), ("npm", "left-padd", None)]),
+    ("pip install -e . && npm install ./local", []),
+    ("npm install", []),
+    ("git status", []),
+])
+def test_every_major_installer_is_parsed(command, expected):
+    assert guard._targets(command) == expected

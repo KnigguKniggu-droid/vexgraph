@@ -25,33 +25,64 @@ from . import http, ingest_npm, ingest_pypi
 from .model import Release, Scan
 
 BLOCK = {"critical", "high"}
-NPM_CMD = re.compile(r"\b(npm|pnpm|yarn)\s+(install|i|add)\b")
-PIP_CMD = re.compile(r"\b(pip3?|uv\s+pip|python3?\s+-m\s+pip)\s+install\b")
+# (pattern for the command up to the verb, ecosystem, takes many packages or runs just one)
+INSTALLERS = [
+    (r"(?:npm|pnpm|yarn|bun)\s+(?:install|i|add)", "npm", "many"),
+    (r"(?:npx|bunx|(?:pnpm|yarn)\s+dlx)", "npm", "one"),
+    (r"(?:pip3?|uv\s+pip|python3?\s+-m\s+pip|pipx)\s+install", "pypi", "many"),
+    (r"(?:uv|poetry|pdm|rye)\s+add", "pypi", "many"),
+    (r"uvx", "pypi", "one"),
+]
+_INSTALLERS = [(re.compile(r"^\s*(?:sudo\s+)?" + pat + r"\b"), eco, mode) for pat, eco, mode in INSTALLERS]
+VALUE_FLAGS = {"-p", "--package", "--from", "--with", "-r", "--requirement", "-c", "--constraint", "--index-url", "-i",
+               "--extra-index-url", "--registry", "--group", "-G", "--source"}
+
+
+def _parse(eco: str, w: str) -> tuple[str, str, str | None] | None:
+    if eco == "npm":
+        if w.startswith((".", "/", "~")) or "://" in w or (("/" in w) and not w.startswith("@")):
+            return None
+        name, _, ver = w.rpartition("@") if w.count("@") > (1 if w.startswith("@") else 0) else (w, "", "")
+        return ("npm", name, ver or None)
+    m = re.match(r"([A-Za-z0-9][A-Za-z0-9_.\-]*)(?:\[[^\]]*\])?(?:(?:==|@)([\w.]+)|\s*[<>!~=]=?[^\s]*)?$", w)
+    return ("pypi", m.group(1), m.group(2)) if m and not w.endswith((".txt", ".toml", ".whl")) else None
 
 
 def _targets(command: str) -> list[tuple[str, str, str | None]]:
-    """(ecosystem, name, version or None) for each package named on an install command."""
+    """(ecosystem, name, version or None) for each package an install or run command names."""
     out = []
-    for part in re.split(r"&&|\|\||;", command):
+    for part in re.split(r"&&|\|\||;|\|", command):
         try:
             words = shlex.split(part)
         except ValueError:
             continue
         joined = " ".join(words)
-        eco = "npm" if NPM_CMD.search(joined) else "pypi" if PIP_CMD.search(joined) else None
-        if not eco:
+        hit = next(((rx.match(joined), eco, mode) for rx, eco, mode in _INSTALLERS if rx.match(joined)), None)
+        if not hit:
             continue
-        idx = next(i for i, w in enumerate(words) if w in ("install", "i", "add"))
-        for w in words[idx + 1:]:
-            if w.startswith("-") or "/" in w and not w.startswith("@") or w.endswith((".txt", ".json")):
+        m, eco, mode = hit
+        rest = joined[m.end():].split()
+        skip = False
+        fetched = False  # npx -p pkg cmd: the positional is a command, not a package
+        for w in rest:
+            if skip:
+                skip = False
+                if w and not w.startswith("-") and mode == "one" and eco == "npm":
+                    t = _parse(eco, w)  # npx -p pkg: the package to fetch
+                    if t:
+                        out.append(t)
+                        fetched = True
                 continue
-            if eco == "npm":
-                name, _, ver = w.rpartition("@") if w.count("@") > (1 if w.startswith("@") else 0) else (w, "", "")
-                out.append(("npm", name, ver or None))
-            else:
-                m = re.match(r"([A-Za-z0-9_.\-]+)(?:\[[^\]]*\])?(?:==([\w.]+))?$", w)
-                if m:
-                    out.append(("pypi", m.group(1), m.group(2)))
+            if w.startswith("-"):
+                skip = w in VALUE_FLAGS
+                continue
+            if mode == "one" and fetched:
+                break
+            t = _parse(eco, w)
+            if t:
+                out.append(t)
+            if mode == "one":
+                break
     return out
 
 
