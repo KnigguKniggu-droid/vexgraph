@@ -22,5 +22,10 @@ jobs:
           for i in $(seq 1 30); do curl -sf localhost:8000/api/status && break; sleep 1; done
           curl -sf localhost:8000/api/projects/owasp-pygoat | head -c 400
       - run: python bench/run.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: The Pages snapshot rebuilds in Relate WASM and answers like the server
+        run: node tests/wasm_check.mjs docs
       - name: The committed store is unchanged by all of the above
         run: test -z "$(git status --porcelain data/graph)" || (git status --porcelain data/graph; exit 1)

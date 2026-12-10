@@ -1,0 +1,2 @@
+Vendored from npm @relate/relate-wasm@1.6.0 (Apache-2.0), unmodified.
+integrity sha512-pmGhfJ10eF9eFI8zBDYm80diFOCn3FDmzLXYEMHfz2UZnVrsVxN+gpl3kn9H7Fx7REV0dOSmkA3FkMR72BqyXQ==

@@ -11,7 +11,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from . import queries as Q, vex
-from .store import ROOT, Store
+from .store import ROOT, SCHEMA, Store
 
 WEB = ROOT / "web"
 
@@ -35,6 +35,20 @@ def _examples() -> list[str]:
     return re.findall(r'\["[^"]+", `([^`]+)`\]', block)
 
 
+def graph_dump(db: Store) -> dict:
+    """The whole store as plain JSON, for Relate WASM to rebuild in the browser.
+    SourceFile.text is left out to keep the download small (paths and line counts stay)."""
+    nodes = []
+    for r in db.run("MATCH (n) RETURN elementId(n) AS id, labels(n)[0] AS l, properties(n) AS p"):
+        p = dict(r["p"])
+        if r["l"] == "SourceFile":
+            p.pop("text", None)
+        nodes.append({"id": r["id"], "l": r["l"], "p": p})
+    rels = db.run("""MATCH (a)-[r]->(b) RETURN elementId(a) AS a, labels(a)[0] AS la,
+                     elementId(b) AS b, labels(b)[0] AS lb, type(r) AS t, properties(r) AS p""")
+    return {"relate": "1.6.0", "schema": SCHEMA, "nodes": nodes, "rels": rels}
+
+
 def export(db: Store, out_dir: str = "docs") -> dict:
     out = ROOT / out_dir if not Path(out_dir).is_absolute() else Path(out_dir)
     if (out / "data").exists():
@@ -44,12 +58,14 @@ def export(db: Store, out_dir: str = "docs") -> dict:
     html = html.replace('<script src="./vendor/cytoscape.min.js"></script>',
                         '<script>window.VEXGRAPH_STATIC = true;</script>\n  <script src="./vendor/cytoscape.min.js"></script>')
     (out / "index.html").write_text(html)
-    for name in ("app.js", "style.css"):
+    for name in ("app.js", "style.css", "relate-worker.js", "relate-live.js"):
         shutil.copy(WEB / name, out / name)
     shutil.copytree(WEB / "vendor", out / "vendor", dirs_exist_ok=True)
     (out / ".nojekyll").write_text("")
 
-    files = 0
+    (out / "data").mkdir(parents=True, exist_ok=True)
+    (out / "data" / "graph.json").write_text(json.dumps(graph_dump(db), default=str, separators=(",", ":")))
+    files = 1
     _write(out, "/api/status", {"store": "data/graph (snapshot)", "counts": db.counts(), "agent": False, "static": True,
                                      "spotlight": vex.spotlight(db)})
     projects = Q.projects(db)

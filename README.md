@@ -5,7 +5,7 @@
 Vexgraph puts your app's source files, its full dependency tree and every matching security advisory into one [Relate](https://relatedb.ai) graph. Deterministic rules and a Claude agent then walk that graph and record a decision for each advisory. Each decision is linked to the version it judged and to the file and line it rests on.
 
 > **Judges start here**
-> 0. No install: the read-only snapshot at **https://kniggukniggu-droid.github.io/vexgraph/** runs the same UI from exported JSON.
+> 0. No install: **https://kniggukniggu-droid.github.io/vexgraph/** runs the same UI, and its Cypher tab runs **real Relate (WASM 1.6.0) in your browser** on the whole graph: 6,255 nodes, 15,395 relationships, loaded in about 2 seconds. Type any read-only query, vector and full-text `SEARCH` included.
 > 1. `pip install -e .` (Python 3.10+, `git` on your PATH)
 > 2. `vexgraph serve` and open http://127.0.0.1:8000. The committed store already holds three scanned OWASP projects, and the page opens on the clearest story in it.
 > 3. Click any advisory in the **Inbox**: you'll see the chain that brings it in, the line of your code that imports it, and the recorded decision.
@@ -131,6 +131,7 @@ Relate features this uses, all in-process from Python (`pip install relate-db`):
 | `classify()` (plan a statement without running it) | the Cypher console and the agent's `read_cypher` tool only run statements Relate classifies as read-only |
 | Uniqueness constraints and property indexes | `vexgraph/store.py` |
 | Directory store with a concurrent read-only process | web app and MCP server at once |
+| Relate WASM (`@relate/relate-wasm` 1.6.0) in a Web Worker, `execute(..., {readOnly: true})` | the GitHub Pages demo rebuilds the committed graph in the browser and answers any read-only Cypher; CI checks that every example query returns the same row count as the Python server (`tests/wasm_check.mjs`) |
 
 ## What it does
 
@@ -250,7 +251,7 @@ If the lookup itself fails (offline, registry down), the guard lets the command 
 
 ## Built with
 
-[Relate](https://relatedb.ai) (Apache-2.0), FastAPI, Uvicorn, httpx, packaging, node-semver, the MCP Python SDK, the Anthropic Python SDK, and Cytoscape.js (MIT, vendored in `web/vendor/`). Data comes from the npm registry and advisory database, PyPI's JSON API and the OSV export. Fonts are Archivo and JetBrains Mono, from Google Fonts.
+[Relate](https://relatedb.ai) (Apache-2.0; the WASM build `@relate/relate-wasm` 1.6.0 is vendored in `web/vendor/relate/`), FastAPI, Uvicorn, httpx, packaging, node-semver, the MCP Python SDK, the Anthropic Python SDK, and Cytoscape.js (MIT, vendored in `web/vendor/`). Data comes from the npm registry and advisory database, PyPI's JSON API and the OSV export. Fonts are Archivo and JetBrains Mono, from Google Fonts.
 
 **AI disclosure:** this project was built with substantial help from Claude (Anthropic): Claude Code wrote most of the code, tests and this README under the author's direction and review, and helped research the hackathon rules and competing entries. At runtime, the optional triage agent calls Claude (`claude-sonnet-5-5` by default; the committed benchmark run used `claude-opus-5-5`) through the Anthropic API; every decision it records stores the model and a hash of the prompt. The benchmark labels were written by reading the demo apps' source, and the reasoning for each is in `bench/labels.json`.
 

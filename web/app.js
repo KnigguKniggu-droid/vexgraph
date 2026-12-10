@@ -6,6 +6,40 @@ const REACH_LABEL = { used: "used by your code", reachable: "reachable", "test-o
 const SEV_RANK = { critical: 4, high: 3, moderate: 2, medium: 2, low: 1, unknown: 0 };
 
 const STATIC = !!window.VEXGRAPH_STATIC;
+
+/* On the static snapshot, real Relate (WASM) runs in a worker and answers Cypher in the tab. */
+const live = { worker: null, state: "off", info: null, next: 0, waiting: new Map(), readyWaiters: [] };
+function startLive() {
+  try {
+    live.worker = new Worker("./relate-worker.js", { type: "module" });
+  } catch (e) { live.state = "failed"; return; }
+  live.state = "loading";
+  live.worker.onmessage = ({ data }) => {
+    if (data.type === "ready" || data.type === "failed") {
+      live.state = data.type; live.info = data;
+      live.readyWaiters.splice(0).forEach((f) => f());
+      showLiveBadge();
+    } else if (data.type === "result") {
+      const w = live.waiting.get(data.id); live.waiting.delete(data.id);
+      if (w) data.error ? w.reject(new Error(data.error)) : w.resolve(data.result);
+    }
+  };
+  live.worker.onerror = () => { live.state = "failed"; live.readyWaiters.splice(0).forEach((f) => f()); showLiveBadge(); };
+}
+function showLiveBadge() {
+  const el = $("#live-badge");
+  if (!el) return;
+  el.innerHTML = live.state === "ready"
+    ? `Live Relate WASM 1.6.0 in your browser: ${live.info.nodes.toLocaleString()} nodes, ${live.info.rels.toLocaleString()} relationships, loaded in ${(live.info.ms / 1000).toFixed(1)} s. Any read-only Cypher works.`
+    : live.state === "loading" ? "Loading Relate WASM 1.6.0 and the graph into your browser..."
+    : "Relate WASM couldn't start in this browser; the example queries below still show pre-computed results.";
+}
+async function liveQuery(query, params) {
+  if (live.state === "loading") await new Promise((r) => live.readyWaiters.push(r));
+  if (live.state !== "ready") return null;
+  const id = ++live.next;
+  return new Promise((resolve, reject) => { live.waiting.set(id, { resolve, reject }); live.worker.postMessage({ id, query, params }); });
+}
 function staticPath(path) {
   const [p, q] = path.split("?");
   const params = new URLSearchParams(q || "");
@@ -18,8 +52,10 @@ async function api(path, opts = {}) {
     if (opts.method && opts.method !== "GET") {
       if (path.startsWith("/api/agent/triage")) path = `/api/agent/replay/${opts.body.project}`;
       else if (path === "/api/cypher") {
+        const r = await liveQuery(opts.body.query, opts.body.params);
+        if (r) return r;
         const hit = EXAMPLES.findIndex(([, q]) => q === opts.body.query);
-        if (hit < 0) throw new Error("This is the static snapshot: only the example queries are pre-computed. Clone the repo and run it to query freely.");
+        if (hit < 0) throw new Error("Relate WASM isn't running in this browser, so only the example queries are available here. Clone the repo and run it to query freely.");
         path = `/api/cypher/${state.project}/${hit}`;
       } else throw new Error("This is the static snapshot. Clone the repo and run it locally to scan, record decisions or ask the agent.");
     }
@@ -46,7 +82,12 @@ async function boot() {
   const n = status.counts.nodes;
   $("#store-info").innerHTML = `Relate store <code>${esc(status.store)}</code><br>${Object.values(n).reduce((a, b) => a + b, 0).toLocaleString()} nodes · ${status.counts.relationships.toLocaleString()} relationships`;
   $("#agent-off").classList.toggle("hidden", status.agent || STATIC);
-  if (STATIC) $("#store-info").innerHTML += `<br><b style="color:var(--amber)">Static snapshot: read-only, no install</b>`;
+  if (STATIC) {
+    $("#store-info").innerHTML += `<br><b style="color:var(--amber)">Static snapshot: real Relate in your browser</b>`;
+    $("#tab-cypher").insertAdjacentHTML("afterbegin", `<p class="hint live-badge" id="live-badge"></p>`);
+    startLive();
+    showLiveBadge();
+  }
   const projects = await api("/api/projects");
   const sel = $("#project");
   sel.innerHTML = projects.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${p.ecosystem})</option>`).join("");
@@ -316,7 +357,7 @@ OPTIONAL MATCH (hop)-[:VERSION_OF]->(:Package)<-[i:IMPORTS]-(f:SourceFile)<-[:HA
 RETURN [n IN reverse(nodes(path)) | n.name + '@' + n.version] AS chain,
        hop.name AS package, collect(DISTINCT f.path + ':' + toString(i.lines[0]))[0..3] AS imported_at`;
     tab("cypher");
-    if (!STATIC) runCypher();
+    runCypher();
   });
   highlightChains(d.chains, [d.id, ...usage.files.filter((f) => !f.test).map((f) => "file:" + f.path)]);
 }
