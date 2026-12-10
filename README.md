@@ -25,7 +25,7 @@ Vexgraph puts your app's source files, its full dependency tree and every matchi
 >
 > Every advisory has its own link: open one and press **copy link to this**, e.g. [the qs trap in NodeGoat](https://kniggukniggu-droid.github.io/vexgraph/?project=owasp-nodegoat&vuln=GHSA-hrpp-h998-j3pp).
 
-**One workflow:** settle each advisory once, in the UI or by letting the agent propose and a person approve, then enforce it everywhere: `vexgraph check` fails CI on anything affected (or only on what is new since a baseline), the OpenVEX export feeds your scanner, and Claude Code reads the same decisions over MCP while the install guard stops it adding known-bad versions or packages that don't exist.
+**One workflow:** settle each advisory once, in the UI or by letting the agent propose and a person approve, then enforce it everywhere: `vexgraph check` fails CI on anything affected (or only on what is new since a baseline; copy [examples/vexgraph-gate.yml](examples/vexgraph-gate.yml) into your repo), the OpenVEX export feeds your scanner, and Claude Code reads the same decisions over MCP while the install guard stops it adding known-bad versions or packages that don't exist.
 
 One Relate store does four jobs in that loop:
 
@@ -147,6 +147,7 @@ graph LR
   D -- FOR --> P
   D -- FOR_VERSION --> R
   D -- "EVIDENCE {line}" --> F
+  D -- "INFORMED_BY {score}" --> D
   G[Argument] -- ABOUT --> D
   G -- CITES --> F
   A[AgentRun] -- ABOUT --> P
@@ -166,6 +167,8 @@ Relate features this uses, all in-process from Python (`pip install relate-db`):
 | Directory store with a concurrent read-only process | web app and MCP server at once |
 | Relate WASM (`@relate/relate-wasm` 1.6.0) in a Web Worker: `execute(..., {readOnly: true})`, `classify()`, `begin()`/`rollback()` | the GitHub Pages demo rebuilds the committed graph in the browser and answers any read-only Cypher, shows Relate's query plan, runs the what-if upgrade inside a rolled-back transaction, and serves the browser agent's tools; CI checks every example query and two upgrades against the server's answers (`tests/wasm_check.mjs`, `tests/agent_tools_check.mjs`) |
 
+**Speed, measured on the committed graph (6,255 nodes, 15,395 relationships):** the 12 Cypher presets, run 20 times on each of the 3 projects, answer in p50 2.1 ms / p95 9.9 ms on native relate-db and p50 3.9 ms / p95 24.2 ms in Relate WASM in Node. The what-if upgrade (begin, re-match, rollback) takes 4 ms native and 9 ms in WASM. Reproduce with `python bench/latency.py` and `node bench/latency.mjs`. These numbers come from a cloud container, so your machine will differ.
+
 ## What it does
 
 - **Scan** a public repo URL, a local folder, or just a lockfile. Supports `package-lock.json` (v2/v3) and pinned `requirements.txt`. Advisories come from the npm advisory database and from PyPI/OSV.
@@ -178,7 +181,7 @@ Relate features this uses, all in-process from Python (`pip install relate-db`):
   - *The skeptic:* a second agent takes every `not_affected` proposal and tries to disprove it: a caller, middleware, untrusted input, a config file that loads the package by name. Both sides are stored as `Argument` nodes citing files and lines. A sustained objection (with a citation that checks out) reopens the advisory.
   - *The ledger:* each agent decision gets `INFORMED_BY {score}` edges to the earlier decisions the vector search showed it, so "which calls rest on a decision someone later rejected?" is one query. The Cypher tab has "who settled what" and "AI safe calls nobody signed off" built in. (The committed benchmark run predates these edges.)
   - *Your review:* Approve or Reject each proposal in the UI. A rejection needs a reason; the advisory reopens, and the next agent run reads that reason through `prior_decisions`.
-  - Undecided always counts as open, never as safe. Evidence that does not check out downgrades a decision to `under_investigation`.
+  - The model's authority is bounded. The rules decide first, and the agent only sees what they leave open. Undecided always counts as open, never as safe. A `not_affected` whose file:line evidence does not check out against the stored source drops to `under_investigation` (`test_bad_evidence_fails_closed`), the skeptic can refute it, and its calls stay marked *proposed* until a person approves them.
 - **Living decisions.** A decision points at the exact version it judged. Bump the version and the decision goes stale by itself. No bookkeeping, it's one pattern match.
 - **What-if upgrades.** It shows which advisories a bump clears and which decisions would go stale. This runs in a Relate transaction that is rolled back.
 - **Safe upgrade plan:** the minimum bumps that clear everything still open or affected.

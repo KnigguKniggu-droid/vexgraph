@@ -663,6 +663,12 @@ OPTIONAL MATCH (x)-[:INFORMED_BY]->(prior:VexDecision)
 RETURN v.id, x.model, x.justification, count(DISTINCT s) AS skeptic_checks,
        count(DISTINCT prior) AS informed_by_prior_decisions
 ORDER BY v.id LIMIT 25`],
+  ["Ledger: what a person's verdicts taught the agent", `MATCH (x:VexDecision)-[:FOR]->(:Project {id: $pid}), (x)-[:ASSESSES]->(v:Vuln)
+MATCH (x)-[i:INFORMED_BY]->(y:VexDecision)-[:ASSESSES]->(w:Vuln)
+WHERE y.review IN ['approved', 'rejected'] AND x.created_at > y.reviewed_at
+RETURN v.id AS decided, x.status AS now, w.id AS after_reading, y.review AS person_said,
+       y.review_reason AS because, round(i.score * 100) / 100 AS similarity
+ORDER BY person_said DESC, similarity DESC LIMIT 25`],
   ["Same bug class, vector + graph", `MATCH (seed:Vuln)-[:AFFECTS]->(:Release)<-[:INCLUDES]-(:Project {id: $pid})
 WITH DISTINCT seed ORDER BY seed.id LIMIT 1
 MATCH (v:Vuln)

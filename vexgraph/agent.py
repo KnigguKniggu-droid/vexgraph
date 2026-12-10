@@ -320,6 +320,11 @@ For each: check how it reaches the project and what our code does with the packa
 not_affected only when you can cite why the vulnerable code cannot be reached; when unsure,
 use under_investigation. Finish with a short summary: how many are affected and what to fix first."""
 
+LEARN_NOTE = """
+A person has just approved or rejected agent decisions on advisories like these. For each
+advisory, call prior_decisions first, read every review and review_reason, and do not repeat a
+rejected call."""
+
 
 def _run(db: Store, system: str, prompt: str, tools: list, max_iterations: int) -> dict:
     import anthropic
@@ -390,12 +395,14 @@ def skeptic_review(db: Store, project: str, decision: dict) -> dict:
 
 
 def triage_project(db: Store, project: str, n: int = 8, skeptic: bool = True,
-                   vulns: list[str] | None = None) -> dict:
+                   vulns: list[str] | None = None, learn: bool = False) -> dict:
     """Tier 3, then the skeptic on every new not_affected proposal. With vulns,
     the agent decides exactly those advisories instead of picking n itself."""
     started = vex._now()
     if vulns:
         prompt = TARGETED_PROMPT.format(project=project, ids="\n".join(f"- {v}" for v in vulns))
+        if learn:
+            prompt += LEARN_NOTE
         result = ask(db, prompt, project=project, max_iterations=max(40, 6 * len(vulns)))
     else:
         result = ask(db, TRIAGE_PROMPT.format(project=project, n=n), project=project, max_iterations=40)

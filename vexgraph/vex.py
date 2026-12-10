@@ -427,6 +427,48 @@ def review(db: Store, decision_id: str, verdict: str, reason: str, reviewer: str
     return out
 
 
+def pending_reviews(db: Store, pid: str | None = None) -> list[dict]:
+    """Agent decisions waiting for a person: proposed, or sent back because they leaned on a rejection."""
+    pids = [pid] if pid else [r["id"] for r in db.run("MATCH (p:Project) RETURN p.id AS id ORDER BY id")]
+    out = []
+    for p in pids:
+        for d in decisions(db, p):
+            if d["review"] in ("proposed", "needs_rereview") and not d["stale"]:
+                out.append({**d, "project": p})
+    return out
+
+
+def relearn_targets(db: Store, pid: str, k: int = 4) -> list[dict]:
+    """Open advisories in a project that look most like ones a person has reviewed (rejections
+    first), so the next agent run is shown those reviews and records INFORMED_BY edges to them."""
+    open_ids = {r["id"] for r in db.run(
+        """MATCH (:Project {id: $pid})-[:INCLUDES]->(:Release)<-[:AFFECTS]-(v:Vuln) RETURN DISTINCT v.id AS id""",
+        {"pid": pid})} - {v for v, d in current(db, pid).items() if d["tier"] != "2"}
+    reviewed = db.run(
+        """MATCH (x:VexDecision)-[:ASSESSES]->(v:Vuln) WHERE x.review IN ['approved', 'rejected']
+        RETURN v.id AS vid, x.id AS decision, x.review AS review""")
+    best: dict[str, dict] = {}
+    for r in reviewed:
+        if r["review"] == "rejected" and r["vid"] in open_ids:  # the rejected call itself reopened: redo it first
+            best[r["vid"]] = {"vuln": r["vid"], "like": r["vid"], "decision": r["decision"],
+                              "review": "rejected", "score": 1.0, "_rank": (True, 2.0)}
+        hits = db.run(
+            """MATCH (s:Vuln {id: $vid})
+            MATCH (o:Vuln) SEARCH o IN (VECTOR INDEX vuln_embedding FOR s.embedding LIMIT 60) SCORE AS score
+            WHERE o.id <> s.id RETURN o.id AS id, score""", {"vid": r["vid"]})
+        for h in hits:
+            if h["id"] not in open_ids:
+                continue
+            rank = (r["review"] == "rejected", h["score"])
+            if h["id"] not in best or rank > best[h["id"]]["_rank"]:
+                best[h["id"]] = {"vuln": h["id"], "like": r["vid"], "decision": r["decision"],
+                                 "review": r["review"], "score": round(h["score"], 3), "_rank": rank}
+    picked = sorted(best.values(), key=lambda b: b["_rank"], reverse=True)[:k]
+    for b in picked:
+        b.pop("_rank")
+    return picked
+
+
 def taint(db: Store, decision_id: str) -> list[str]:
     """A rejected decision taints every later decision that leaned on it, directly or through
     others (INFORMED_BY paths): unless a person already rejected them, they go back for review."""
