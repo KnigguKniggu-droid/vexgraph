@@ -243,3 +243,9 @@ pre.plan { font-family: "JetBrains Mono", monospace; font-size: 12px; line-heigh
   .result table { display: block; overflow-x: auto; }
   .cypher-actions { flex-wrap: wrap; }
 }
+
+/* tablets: let the header wrap instead of overflowing */
+@media (max-width: 960px) {
+  .top { flex-wrap: wrap; row-gap: 8px; }
+  .store-info { flex: 1 1 100%; text-align: left; margin-left: 0; }
+}
