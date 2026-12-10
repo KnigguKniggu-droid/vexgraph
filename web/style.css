@@ -212,3 +212,4 @@ pre.plan { font-family: "JetBrains Mono", monospace; font-size: 12px; line-heigh
 .keybox input { flex: 1; min-width: 0; background: var(--ink); color: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-family: "JetBrains Mono", monospace; }
 .keybox select { background: var(--ink); color: var(--paper); border: 1px solid var(--line); border-radius: 6px; }
 .msg .answer { margin-top: 8px; white-space: pre-wrap; }
+.linkbtn { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }

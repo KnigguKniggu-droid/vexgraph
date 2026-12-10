@@ -285,6 +285,7 @@ function chainHtml(ch, hotLast = true) {
 
 async function showVuln(vid) {
   state.vuln = vid;
+  history.replaceState(null, "", `?project=${encodeURIComponent(state.project)}&vuln=${encodeURIComponent(vid)}`);
   tab("detail");
   $("#detail").innerHTML = `<div class="empty">Loading ${esc(vid)}…</div>`;
   const pid = state.project;
@@ -303,7 +304,7 @@ async function showVuln(vid) {
   $("#detail").innerHTML = `
     <p><span class="pill sev-${esc(d.severity)}">${esc(d.severity)}</span> ${d.score ? `CVSS ${esc(d.score)}` : ""} <span class="tag ${r.level}">${REACH_LABEL[r.level]}</span></p>
     <h3>${esc(d.summary)}</h3>
-    <p class="mono">${esc(d.id)} ${(d.aliases || []).map(esc).join(" ")} · <a href="${esc(d.url)}" target="_blank" rel="noopener">advisory</a></p>
+    <p class="mono">${esc(d.id)} ${(d.aliases || []).map(esc).join(" ")} · <a href="${esc(d.url)}" target="_blank" rel="noopener">advisory</a> · <button class="linkbtn" id="copy-link" type="button">copy link to this</button></p>
     <p class="hint">Affected: ${esc(d.affected_range)}${d.fixed_in?.length ? ` · fixed in ${d.fixed_in.map(esc).join(", ")}` : ""} · ${(d.cwes || []).map((c) => `<span class="tag">${esc(c)}</span>`).join("")}</p>
     <h4>Does your code reach it?</h4>
     <div class="reach-box ${r.level}">${reachText}</div>
@@ -343,6 +344,10 @@ async function showVuln(vid) {
       showVuln(vid);
     } catch (err) { alertInline(err.message); }
   })));
+  $("#copy-link").addEventListener("click", async (e) => {
+    try { await navigator.clipboard.writeText(location.href); e.target.textContent = "link copied"; }
+    catch { e.target.textContent = location.href; }
+  });
   $("#triage-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = new FormData(e.target);

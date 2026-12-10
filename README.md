@@ -12,6 +12,8 @@ Vexgraph puts your app's source files, its full dependency tree and every matchi
 > 4. Open the **Cypher** tab. Every view is a query you can run yourself; writes are refused.
 > 5. Optional, the live agent: on the Pages demo, open the **Agent** tab, paste your Anthropic key into the box and press **Run the triage agent**. Claude runs from your tab, and every tool call it makes is Cypher on the Relate graph in your browser; the decisions it records land in that in-browser graph (see them in the Cypher tab). Locally: `export ANTHROPIC_API_KEY=...` and the same button. Without a key, both show the recorded run.
 > 6. `python bench/run.py` prints the benchmark table below from the committed store.
+>
+> Every advisory has its own link: open one and press **copy link to this**, e.g. [the qs trap in NodeGoat](https://kniggukniggu-droid.github.io/vexgraph/?project=owasp-nodegoat&vuln=GHSA-hrpp-h998-j3pp).
 
 ## Does it work? A benchmark
 
@@ -153,6 +155,15 @@ Relate features this uses, all in-process from Python (`pip install relate-db`):
 - **Install guard** for coding agents: a Claude Code hook that blocks `npm install` / `pip install` of versions with known high or critical advisories.
 - **MCP server** for coding agents: `get_reachable_vulns`, `explain_path`, `get_vex_evidence`, `safe_upgrade_plan`, `simulate_upgrade`, `verify_receipts`, `record_vex_decision` and more. Approving or rejecting agent proposals is deliberately not an MCP tool: that stays with a person.
 
+## Questions judges ask
+
+- **Is the browser demo live or a recording?** Live. The Cypher tab, "Show plan", the what-if upgrade and the Agent tab all run against Relate WASM 1.6.0 in a worker in your tab, on a graph rebuilt from `docs/data/graph.json`. The only recorded parts are the decisions already in the store (the committed Opus run) and the agent trace you see when no key is given. Cypher results and the what-if show how many ms Relate took.
+- **Can I break it?** Try. The browser opens Relate with `readOnly: true`, so `CREATE` and `DELETE` are refused by Relate itself. The what-if upgrade writes inside `begin()` and is rolled back; the page re-counts afterwards to prove it. The only writes are the agent's decisions, which go to your tab's copy of the graph and vanish on reload.
+- **Do I need a key?** No for everything except running the agent. With a key, a run on Sonnet 5.5 costs a few cents; the page shows the token count and cost as it goes. The key stays in the tab's memory and goes only to api.anthropic.com.
+- **How do I check the numbers?** `python bench/run.py` recomputes the benchmark from the store; the labels and their sources are in `bench/labels.json`. CI reruns every example query in WASM and checks it against the Python server (`tests/wasm_check.mjs`).
+- **Where is Relate doing real work, not just storing rows?** Variable-length paths for the dependency chains, vector and full-text `SEARCH` for similar advisories, `classify()` for the plan view, transactions for the what-if, and the decision ledger: the skeptic's `Argument` nodes, and `INFORMED_BY` edges whenever the agent builds on an earlier decision it read. See [How it uses Relate](#how-it-uses-relate).
+- **Can a coding agent use it?** Yes: `.mcp.json` registers both `vexgraph mcp` and Relate's own read-only MCP server, and `.claude/skills/vexgraph` teaches the queries.
+
 ## Setup and run
 
 ### Prerequisites
@@ -237,7 +248,7 @@ If the lookup itself fails (offline, registry down), the guard lets the command 
 
 ## Where the data lives
 
-- **Relate store:** `data/graph/` (directory mode), committed, including its two `.relate.lock` files (Relate needs them to open the directory). It holds 3 projects, 2,131 releases, 497 advisories, 399 source files and every decision. Advisory data is a snapshot taken on 9 December 2026; rescan to refresh it. Open it read-only from Python with `relate.connect("data/graph", read_only=True)`.
+- **Relate store:** `data/graph/` (directory mode), committed, including its two `.relate.lock` files (Relate needs them to open the directory). It holds 3 projects, 2,131 releases, 497 advisories, 842 source files and all 270 decisions. Advisory data is a snapshot taken on 9 December 2026; rescan to refresh it. Open it read-only from Python with `relate.connect("data/graph", read_only=True)`.
 - Rebuilt on demand and not committed: `data/repos/` (shallow clones) and `data/cache/` (registry responses).
 - Demo projects: [OWASP NodeGoat](https://github.com/OWASP/NodeGoat), [OWASP Juice Shop](https://github.com/juice-shop/juice-shop) and [OWASP PyGoat](https://github.com/adeyosemanputra/pygoat). These are deliberately vulnerable training apps, which makes them good ground truth.
 
