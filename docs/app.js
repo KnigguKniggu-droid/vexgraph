@@ -86,6 +86,8 @@ async function api(path, opts = {}) {
 }
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// Advisory links come from third-party feeds: only http(s) may become an href, never javascript: or data:.
+const safeUrl = (u) => { try { const x = new URL(String(u), location.href); return /^https?:$/.test(x.protocol) ? x.href : "#"; } catch { return "#"; } };
 const label = (key) => String(key).replace(/^(npm|pypi):/, "");
 
 /* ---------- boot ---------- */
@@ -103,7 +105,7 @@ async function boot() {
   }
   const projects = await api("/api/projects");
   const sel = $("#project");
-  sel.innerHTML = projects.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${p.ecosystem})</option>`).join("");
+  sel.innerHTML = projects.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.ecosystem)})</option>`).join("");
   const params = new URLSearchParams(location.search);
   const spot = !params.get("project") && status.spotlight;
   const wanted = params.get("project") || spot?.project;
@@ -309,7 +311,7 @@ async function showVuln(vid) {
   $("#detail").innerHTML = `
     <p><span class="pill sev-${esc(d.severity)}">${esc(d.severity)}</span> ${d.score ? `CVSS ${esc(d.score)}` : ""} <span class="tag ${r.level}">${REACH_LABEL[r.level]}</span></p>
     <h3>${esc(d.summary)}</h3>
-    <p class="mono">${esc(d.id)} ${(d.aliases || []).map(esc).join(" ")} · <a href="${esc(d.url)}" target="_blank" rel="noopener">advisory</a> · <button class="linkbtn" id="copy-link" type="button">copy link to this</button></p>
+    <p class="mono">${esc(d.id)} ${(d.aliases || []).map(esc).join(" ")} · <a href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener noreferrer">advisory</a> · <button class="linkbtn" id="copy-link" type="button">copy link to this</button></p>
     <p class="hint">Affected: ${esc(d.affected_range)}${d.fixed_in?.length ? ` · fixed in ${d.fixed_in.map(esc).join(", ")}` : ""} · ${(d.cwes || []).map((c) => `<span class="tag">${esc(c)}</span>`).join("")}</p>
     <h4>Does your code reach it?</h4>
     <div class="reach-box ${r.level}">${reachText}</div>
@@ -321,8 +323,8 @@ async function showVuln(vid) {
       const overturned = t.review === "rejected" || t.review === "refuted";
       return `<div class="decision${overturned ? " overturned" : ""}"><span class="vex ${t.stale || overturned ? "stale" : esc(t.status)}">${esc(t.status.replace("_", " "))}</span> <span class="tier">${t.tier === "human" ? "human" : "tier " + esc(t.tier)}${t.justification ? " · " + esc(t.justification) : ""}</span>${t.stale ? ` <span class="tag">stale: decided on ${esc(label(t.release))}</span>` : ""}${t.review ? ` <span class="tag review-${esc(t.review)}">${esc(REVIEW_LABEL[t.review] || t.review)}</span>` : ""}
       <div>${esc(t.impact_statement || "")}${t.action_statement ? ` <b>Action:</b> ${esc(t.action_statement)}` : ""}</div>
-      ${t.evidence.map((e) => `<div class="mono">evidence: ${esc(e.path)}:${e.line}</div>`).join("")}
-      ${(t.arguments || []).filter((a) => !(a.role === "defender" && a.claim === t.impact_statement)).sort((a, b) => (a.role === "defender" ? 0 : 1) - (b.role === "defender" ? 0 : 1) || (a.at || "").localeCompare(b.at || "")).map((a) => `<div class="argument ${esc(a.role)}${a.sustained && a.role === "skeptic" ? " sustained" : ""}"><b>${a.role === "skeptic" ? (a.sustained ? "Skeptic: objection sustained" : "Skeptic: no valid objection") : "Defence"}</b> ${esc(a.claim)}${a.path ? ` <span class="mono">${esc(a.path)}:${a.line}</span>` : ""}</div>`).join("")}
+      ${t.evidence.map((e) => `<div class="mono">evidence: ${esc(e.path)}:${esc(e.line)}</div>`).join("")}
+      ${(t.arguments || []).filter((a) => !(a.role === "defender" && a.claim === t.impact_statement)).sort((a, b) => (a.role === "defender" ? 0 : 1) - (b.role === "defender" ? 0 : 1) || (a.at || "").localeCompare(b.at || "")).map((a) => `<div class="argument ${esc(a.role)}${a.sustained && a.role === "skeptic" ? " sustained" : ""}"><b>${a.role === "skeptic" ? (a.sustained ? "Skeptic: objection sustained" : "Skeptic: no valid objection") : "Defence"}</b> ${esc(a.claim)}${a.path ? ` <span class="mono">${esc(a.path)}:${esc(a.line)}</span>` : ""}</div>`).join("")}
       ${t.review_reason && t.review !== "refuted" ? `<div class="hint">Review: ${esc(t.review_reason)} (${esc(t.reviewer || "")})</div>` : ""}
       ${t.review === "proposed" && !t.stale ? `<div class="review-actions" data-id="${esc(t.id)}"><input placeholder="Reason (required to reject)"><button class="btn small" data-v="approved">Approve</button><button class="btn small" data-v="rejected">Reject</button></div>` : ""}
       <div class="who">${esc(t.author)}${t.model ? " · " + esc(t.model) : ""}${t.prompt_hash ? " · prompt " + esc(t.prompt_hash) : ""} · ${esc(t.created_at)}</div></div>`;
@@ -414,7 +416,7 @@ async function showFile(path) {
   tab("detail");
   const pid = state.project;
   const rows = await api("/api/cypher", { method: "POST", body: { query: "MATCH (:Project {id: $pid})-[:HAS_FILE]->(f:SourceFile {path: $path})-[i:IMPORTS]->(pk:Package) RETURN pk.name AS package, i.symbols AS symbols, i.lines AS lines", params: { pid, path } } });
-  $("#detail").innerHTML = `<h3 class="mono">${esc(path)}</h3><h4>Imports</h4>${rows.rows.map((r) => `<p><b class="fix-name" style="cursor:pointer" data-pkg="${esc(r.package)}">${esc(r.package)}</b> line ${r.lines.join(", ")} · ${r.symbols.slice(0, 12).map(esc).join(", ")}</p>`).join("")}`;
+  $("#detail").innerHTML = `<h3 class="mono">${esc(path)}</h3><h4>Imports</h4>${rows.rows.map((r) => `<p><b class="fix-name" style="cursor:pointer" data-pkg="${esc(r.package)}">${esc(r.package)}</b> line ${esc((r.lines || []).join(", "))} · ${r.symbols.slice(0, 12).map(esc).join(", ")}</p>`).join("")}`;
   $("#detail").querySelectorAll("[data-pkg]").forEach((el) => el.addEventListener("click", () => showPackage(el.dataset.pkg)));
 }
 
@@ -679,7 +681,7 @@ $("#scan-go").addEventListener("click", async (e) => {
     status.textContent = `Loaded ${r.releases} packages, ${r.vulns} advisories, ${r.source_files ?? 0} source files.`;
     $("#scan-dialog").close();
     const projects = await api("/api/projects");
-    $("#project").innerHTML = projects.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${p.ecosystem})</option>`).join("");
+    $("#project").innerHTML = projects.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.ecosystem)})</option>`).join("");
     await selectProject(r.project);
   } catch (err) {
     status.textContent = err.message;

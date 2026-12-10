@@ -6,6 +6,10 @@ on:
   push:
   pull_request:
 
+# The checks only read the repo: the job's token gets no write access.
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest

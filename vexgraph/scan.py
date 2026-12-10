@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -46,15 +47,25 @@ def scan_text(db: Store, text: str, filename: str, project_name: str, source: st
     return load(db, scan)
 
 
+REPO_URL = re.compile(r"https?://(github\.com|gitlab\.com|bitbucket\.org)/([A-Za-z0-9][\w.-]*)/([\w.-]+?)(?:\.git)?/?")
+
+
 def clone(url: str) -> Path:
-    m = re.match(r"https?://(github\.com|gitlab\.com|bitbucket\.org)/([^/]+)/([^/#?]+)", url.strip())
-    if not m:
+    m = REPO_URL.fullmatch(url.strip())
+    if not m or ".." in m.group(2) + m.group(3):
         raise ValueError("Expected a public repo URL like https://github.com/owner/repo")
-    dest = REPOS / slug(f"{m.group(2)}-{m.group(3).removesuffix('.git')}")
+    host, owner, repo = m.groups()
+    # Clone a URL rebuilt from the parts we checked, never the raw input: no extra path, query,
+    # credentials or option-like text reaches git.
+    canonical = f"https://{host}/{owner}/{repo}.git"
+    dest = REPOS / slug(f"{owner}-{repo}")
     if not (dest / ".git").exists():
         REPOS.mkdir(parents=True, exist_ok=True)
-        subprocess.run(["git", "clone", "--quiet", "--depth", "1", url.strip(), str(dest)],
-                       check=True, timeout=600)
+        env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_ASKPASS": "true"}
+        subprocess.run(["git", "-c", "protocol.allow=never", "-c", "protocol.https.allow=always",
+                        "-c", "core.symlinks=false", "clone", "--quiet", "--depth", "1", "--no-recurse-submodules",
+                        "--", canonical, str(dest)],
+                       check=True, timeout=600, env=env)
     return dest
 
 

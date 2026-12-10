@@ -225,12 +225,16 @@ def shared(db: Store) -> list[dict]:
     return _sev_sort(rows)
 
 
+READ_TIMEOUT_S = 15
+
+
 def read_cypher(db: Store, query: str, params: dict | None = None, limit: int = 200) -> dict:
     """Run a user/agent-supplied query, but only if Relate classifies it as read-only."""
     kind = db.classify(query, params)
     if kind != "r":
         raise PermissionError(f"Only read queries are allowed here (Relate classified this one as '{kind}').")
-    rows = db.run(query, params)
+    # One connection serves every request, so a runaway query (a cartesian product, say) must not hold it.
+    rows = db.run(query, params, timeout=READ_TIMEOUT_S)
     return {"rows": rows[:limit], "truncated": len(rows) > limit, "count": len(rows)}
 
 

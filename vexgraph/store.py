@@ -85,10 +85,17 @@ class Store:
         self._jobs.put((fn, fut))
         return fut.result()
 
-    def run(self, query: str, params: dict | None = None) -> list[dict]:
+    def run(self, query: str, params: dict | None = None, timeout: float | None = None) -> list[dict]:
+        """Run a statement. `timeout` (seconds) cancels it if it runs longer; the connection stays usable."""
         def go():
-            cur = self._conn.execute(query, params or {})
-            return [{k: _plain(v) for k, v in row.items()} for row in cur]
+            if timeout:
+                self._conn.statement_timeout = timeout
+            try:
+                cur = self._conn.execute(query, params or {})
+                return [{k: _plain(v) for k, v in row.items()} for row in cur]
+            finally:
+                if timeout:
+                    self._conn.statement_timeout = None
 
         return self._on_thread(go)
 
