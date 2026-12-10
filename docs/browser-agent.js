@@ -46,10 +46,11 @@ function tools({ cypher, write, model }) {
                  v.affected_range AS affected_range, v.fixed_in AS fixed_in, collect(w.id) AS cwes`, { vid: vuln_id })).rows;
         const chains = (await cypher(`MATCH (proj:Project {id: $pid})-[:INCLUDES]->(r:Release)<-[:AFFECTS]-(:Vuln {id: $vid})
           MATCH path = (r)<-[:DEPENDS_ON*0..12 {project: $pid}]-(root:Release)<-[:DEPENDS_ON {project: $pid}]-(proj)
+          WHERE all(n IN nodes(path) WHERE single(m IN nodes(path) WHERE m = n))
           WITH path ORDER BY length(path) LIMIT 6
           UNWIND nodes(path) AS hop
           OPTIONAL MATCH (hop)-[:VERSION_OF]->(:Package)<-[i:IMPORTS]-(f:SourceFile)<-[:HAS_FILE]-(:Project {id: $pid})
-          RETURN [n IN reverse(nodes(path)) | n.name + '@' + n.version] AS chain, hop.name AS package,
+          RETURN [n IN reverse(nodes(path)) | coalesce(n.name + '@' + n.version, n.id)] AS chain, hop.name AS package,
                  collect(DISTINCT f.path + ':' + toString(i.lines[0]))[0..4] AS imported_at`, { pid: project, vid: vuln_id })).rows;
         return dump({ advisory: adv[0] || null, chains });
       },

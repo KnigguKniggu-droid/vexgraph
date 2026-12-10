@@ -15,6 +15,10 @@ from .embed import embed
 from .store import Store
 
 MAX_DEPTH = 12
+# Lockfiles contain cycles (es-abstract <-> its polyfills, babel-traverse <->
+# babel-types). Variable-length matches never reuse an edge but may revisit a
+# node, so chain-returning queries keep only simple paths.
+SIMPLE = "all(n IN nodes(p) WHERE single(m IN nodes(p) WHERE m = n))"
 SEV_RANK = {"critical": 4, "high": 3, "moderate": 2, "medium": 2, "low": 1, "unknown": 0}
 
 
@@ -100,9 +104,12 @@ def vuln_paths(db: Store, pid: str, vid: str, limit: int = 12) -> dict:
     )
     if not info:
         raise KeyError(vid)
+    if not db.run("MATCH (p:Project {id: $pid}) RETURN p.id AS id", {"pid": pid}):
+        raise KeyError(pid)
     chains = db.run(
         f"""MATCH (proj:Project {{id: $pid}})-[:INCLUDES]->(r:Release)<-[:AFFECTS]-(:Vuln {{id: $vid}})
         MATCH p = (r)<-[:DEPENDS_ON*0..{MAX_DEPTH} {{project: $pid}}]-(root:Release)<-[:DEPENDS_ON {{project: $pid}}]-(proj)
+        WHERE {SIMPLE}
         WITH p ORDER BY length(p) LIMIT $limit
         RETURN reverse([n IN nodes(p) | coalesce(n.key, n.id)]) AS chain""",
         {"pid": pid, "vid": vid, "limit": limit},
@@ -120,6 +127,7 @@ def why(db: Store, pid: str, package: str, limit: int = 10) -> dict:
         f"""MATCH (proj:Project {{id: $pid}})-[:INCLUDES]->(r:Release)
         WHERE toLower(r.name) = toLower($name)
         MATCH p = (r)<-[:DEPENDS_ON*0..{MAX_DEPTH} {{project: $pid}}]-(root:Release)<-[:DEPENDS_ON {{project: $pid}}]-(proj)
+        WHERE {SIMPLE}
         WITH p ORDER BY length(p) LIMIT $limit
         RETURN reverse([n IN nodes(p) | coalesce(n.key, n.id)]) AS chain""",
         {"pid": pid, "name": package, "limit": limit},
@@ -152,7 +160,7 @@ def dependents(db: Store, pid: str, package: str) -> dict:
     rows = db.run(
         f"""MATCH (proj:Project {{id: $pid}})-[:INCLUDES]->(r:Release) WHERE toLower(r.name) = toLower($name)
         OPTIONAL MATCH (r)<-[:DEPENDS_ON*1..{MAX_DEPTH} {{project: $pid}}]-(x:Release)
-        WITH proj, r, collect(DISTINCT x) AS xs
+        WITH proj, r, [y IN collect(DISTINCT x) WHERE y <> r] AS xs
         OPTIONAL MATCH (proj)-[:DEPENDS_ON]->(d:Release) WHERE d IN xs OR d = r
         RETURN r.key AS release, size(xs) AS transitive_dependents,
                collect(DISTINCT d.name) AS direct_dependencies_affected""",
@@ -379,7 +387,7 @@ def risk_graph(db: Store, pid: str) -> dict:
     chains = db.run(
         f"""MATCH (proj:Project {{id: $pid}})-[:INCLUDES]->(r:Release)<-[:AFFECTS]-(:Vuln)
         WITH DISTINCT proj, r
-        MATCH p = shortestPath((proj)-[:DEPENDS_ON*..{MAX_DEPTH}]->(r))
+        MATCH p = shortestPath((proj)-[:DEPENDS_ON*..{MAX_DEPTH + 1}]->(r))
         WHERE all(e IN relationships(p) WHERE e.project = $pid)
         RETURN [n IN nodes(p) | coalesce(n.key, n.id)] AS chain""",
         {"pid": pid},

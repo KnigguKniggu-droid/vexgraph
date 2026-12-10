@@ -66,12 +66,44 @@ function satisfies(version, range) {
     });
   });
 }
+// PEP 440 ordering, enough for advisories: 5.2b1 < 5.2rc1 < 5.2 < 5.2.post1.
+function pep440(v) {
+  const m = String(v).trim().toLowerCase().match(/^v?(\d+(?:\.\d+)*)(?:[-_.]?(a|alpha|b|beta|c|rc|pre|preview)[-_.]?(\d*))?(?:[-_.]?(post|rev|r)[-_.]?(\d*))?(?:[-_.]?(dev)[-_.]?(\d*))?/);
+  if (!m) return null;
+  const rel = m[1].split(".").map(Number);
+  while (rel.length > 1 && rel[rel.length - 1] === 0) rel.pop();
+  const pre = m[2] ? { a: -3, alpha: -3, b: -2, beta: -2 }[m[2]] ?? -1 : 0;
+  let phase = [pre, m[2] ? Number(m[3] || 0) : 0, m[4] ? 1 : 0, m[4] ? Number(m[5] || 0) : 0];
+  if (m[6] && !m[2] && !m[4]) phase = [-4, Number(m[7] || 0), 0, 0];
+  return { rel, phase };
+}
+function pepCmp(a, b) {
+  const x = pep440(a) || pep440("0"), y = pep440(b) || pep440("0");
+  for (let i = 0; i < Math.max(x.rel.length, y.rel.length); i++) {
+    const d = (x.rel[i] || 0) - (y.rel[i] || 0);
+    if (d) return d < 0 ? -1 : 1;
+  }
+  for (let i = 0; i < 4; i++) if (x.phase[i] !== y.phase[i]) return x.phase[i] < y.phase[i] ? -1 : 1;
+  return 0;
+}
+export function validVersion(eco, version) {
+  const v = String(version || "").trim();
+  if (!v) return false;
+  return eco === "npm" ? /^[v=]?\d+\.\d+\.\d+(-[\w.]+)?(\+[\w.]+)?$/.test(v) : pep440(v) !== null && /^v?\d/.test(v);
+}
 export function stillAffected(eco, version, affectedRange, fixedIn) {
   if (eco === "npm") {
     const rng = affectedRange.includes(" ") ? affectedRange.slice(affectedRange.indexOf(" ") + 1) : affectedRange;
     return satisfies(version, rng);
   }
-  if (fixedIn && fixedIn.length) return fixedIn.every((f) => cmp(version, f) < 0);
+  // Same rule as vex._pypi_affected: safe at or past the newest fix, or past a fix on
+  // this version's own major.minor line. Unfixed lines stay affected.
+  if (fixedIn && fixedIn.length) {
+    const newest = fixedIn.reduce((a, b) => (pepCmp(a, b) >= 0 ? a : b));
+    if (pepCmp(version, newest) >= 0) return false;
+    const line = (x) => { const r = (pep440(x) || pep440("0")).rel; return `${r[0] || 0}.${r[1] || 0}`; };
+    return !fixedIn.some((f) => pepCmp(f, version) <= 0 && line(f) === line(version));
+  }
   return true;
 }
 
@@ -81,10 +113,15 @@ export function simulateUpgrade(db, pid, pkg, version) {
                  RETURN r.key AS key, r.ecosystem AS eco, r.name AS name, r.version AS version ORDER BY r.key`, { pid, name: pkg });
   if (!cur.length) throw new Error(`${pkg} is not installed in ${pid}`);
   const old = cur[0];
+  version = String(version || "").trim();
+  if (!validVersion(old.eco, version)) throw new Error(`'${version}' is not a valid ${old.eco} version`);
   const newKey = `${old.eco}:${old.name}@${version}`;
   const advisories = q(`MATCH (v:Vuln)-[:AFFECTS]->(:Release {key: $k})
                         RETURN v.id AS id, v.affected_range AS rng, v.fixed_in AS fixed`, { k: old.key });
-  const still = advisories.filter((a) => stillAffected(old.eco, version, a.rng || "", a.fixed || [])).map((a) => a.id);
+  // Same as the server: a target release already in the graph keeps its own AFFECTS edges.
+  const known = new Set(q(`MATCH (v:Vuln)-[:AFFECTS]->(:Release {key: $k}) RETURN v.id AS id`, { k: newKey }).map((r) => r.id));
+  const still = [...new Set(advisories.filter((a) => newKey === old.key || known.has(a.id)
+    || stillAffected(old.eco, version, a.rng || "", a.fixed || [])).map((a) => a.id))].sort();
   const cleared = [...new Set(advisories.map((a) => a.id))].filter((id) => !still.includes(id)).sort();
   const count = `MATCH (:Project {id: $pid})-[:INCLUDES]->(:Release)<-[:AFFECTS]-(v:Vuln) RETURN count(DISTINCT v) AS n`;
   const before = q(count, { pid })[0].n;

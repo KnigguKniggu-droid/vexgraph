@@ -64,6 +64,8 @@ def load(store: Store, scan: Scan) -> dict:
         {"id": v.id, "summary": v.summary, "details": v.details, "aliases": v.aliases,
          "severity": v.severity, "score": v.score, "url": v.url, "range": v.affected_range,
          "fixed_in": v.fixed_in, "source": v.source, "cwes": v.cwes,
+         "npm_lines": ([l.strip() for l in v.affected_range.split(" ", 1)[1].split("||")]
+                       if scan.ecosystem == "npm" and " " in v.affected_range else None),
          "releases": sorted(v.release_keys), "emb": embed(f"{v.summary} {v.details} {' '.join(v.cwes)}")}
         for v in scan.vulns.values()
     ]
@@ -73,7 +75,14 @@ def load(store: Store, scan: Scan) -> dict:
             MERGE (v:Vuln {id: row.id})
               SET v.summary = row.summary, v.details = row.details, v.aliases = row.aliases,
                   v.severity = row.severity, v.score = row.score, v.url = row.url,
-                  v.affected_range = row.range, v.fixed_in = row.fixed_in, v.source = row.source,
+                  v.fixed_in = row.fixed_in, v.source = row.source,
+                  // Vuln nodes are shared by every project. Each scan only sees the
+                  // ranges that hit its own versions, so add to the range, never replace it.
+                  v.affected_range = CASE
+                    WHEN v.affected_range IS NULL OR v.affected_range = '' OR row.range STARTS WITH v.affected_range THEN row.range
+                    WHEN row.npm_lines IS NULL THEN v.affected_range
+                    ELSE reduce(acc = v.affected_range, l IN row.npm_lines |
+                           CASE WHEN acc CONTAINS l THEN acc ELSE acc + ' || ' + l END) END,
                   v.embedding = vector(row.emb, 256, FLOAT32)
             WITH v, row
             UNWIND row.releases AS rk
