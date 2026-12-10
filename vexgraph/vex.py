@@ -33,6 +33,8 @@ import re
 import uuid
 from datetime import datetime, timezone
 
+from packaging.version import InvalidVersion, Version
+
 from .embed import embed
 from .queries import MAX_DEPTH, SEV_RANK, _advisory_identifiers, reachability
 from .store import Store
@@ -440,8 +442,41 @@ def _fix_version(affected_range: str, fixed_in: list[str], installed: str | None
     return sorted(fixes, key=_vkey)[0] if fixes else None
 
 
-def _vkey(v: str):
-    return [int(p) if p.isdigit() else 0 for p in re.split(r"[.\-]", v)[:4]]
+def _vkey(v: str) -> Version:
+    """Sortable version. PEP 440 understands both PyPI ('5.2b1' < '5.2') and npm
+    ('1.2.3-beta.1') spellings; anything else falls back to its leading numbers."""
+    try:
+        return Version(str(v))
+    except InvalidVersion:
+        nums = re.findall(r"\d+", str(v).split("-")[0].split("+")[0])[:4]
+        return Version(".".join(nums) or "0")
+
+
+def _pypi_affected(version: str, fixed_in: list[str]) -> bool:
+    """PyPI advisories list one fixed release per maintained line, e.g. Django
+    ['3.2.25', '4.2.11', '5.0.3']. A version is safe if it is at or past the newest
+    fix, or past a fix on its own major.minor line. Anything else stays affected,
+    including lines that never got a fix."""
+    v = _vkey(version)
+    fixes = [_vkey(f) for f in fixed_in]
+    if v >= max(fixes):
+        return False
+    return not any(f <= v and f.release[:2] == v.release[:2] for f in fixes)
+
+
+def valid_version(eco: str, version: str) -> bool:
+    version = (version or "").strip()
+    if not version:
+        return False
+    if eco == "npm":
+        import nodesemver
+
+        return nodesemver.valid(version, loose=True) is not None
+    try:
+        Version(version)
+        return True
+    except InvalidVersion:
+        return False
 
 
 def upgrade_plan(db: Store, pid: str, include_not_affected: bool = False) -> list[dict]:
@@ -569,7 +604,7 @@ def _still_affected(eco: str, version: str, affected_range: str, fixed_in: list[
         except Exception:
             return True
     if fixed_in:
-        return all(_vkey(version) < _vkey(f) for f in fixed_in)
+        return _pypi_affected(version, fixed_in)
     return True
 
 
@@ -584,12 +619,20 @@ def simulate_upgrade(db: Store, pid: str, package: str, version: str) -> dict:
     if not cur:
         raise KeyError(f"{package} is not installed in {pid}")
     old = cur[0]
+    version = (version or "").strip()
+    if not valid_version(old["eco"], version):
+        raise ValueError(f"'{version}' is not a valid {old['eco']} version")
     new_key = f"{old['eco']}:{old['name']}@{version}"
     advisories = db.run(
         "MATCH (v:Vuln)-[:AFFECTS]->(:Release {key: $k}) RETURN v.id AS id, v.affected_range AS rng, v.fixed_in AS fixed, v.severity AS sev",
         {"k": old["key"]},
     )
-    still = [a["id"] for a in advisories if _still_affected(old["eco"], version, a["rng"] or "", a["fixed"] or [])]
+    # If the target release is already in the graph (another project installs it),
+    # its own AFFECTS edges are better evidence than our range check.
+    known = {r["id"] for r in db.run("MATCH (v:Vuln)-[:AFFECTS]->(:Release {key: $k}) RETURN v.id AS id", {"k": new_key})}
+    still = sorted({a["id"] for a in advisories
+                    if new_key == old["key"] or a["id"] in known
+                    or _still_affected(old["eco"], version, a["rng"] or "", a["fixed"] or [])})
     cleared = sorted({a["id"] for a in advisories} - set(still))
     writes = [
         ("""MATCH (p:Project {id: $pid})-[i:INCLUDES]->(r:Release {key: $old})

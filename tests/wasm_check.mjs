@@ -3,7 +3,7 @@
 import fs from "fs";
 import path from "path";
 import init, { RelateDb } from "../web/vendor/relate/relate.js";
-import { buildGraph, readQuery, simulateUpgrade } from "../web/relate-live.js";
+import { buildGraph, readQuery, simulateUpgrade, stillAffected } from "../web/relate-live.js";
 
 const out = process.argv[2] || "docs";
 await init({ module_or_path: fs.readFileSync("web/vendor/relate/relate_bg.wasm") });
@@ -37,6 +37,33 @@ for (const [pid, pkg, ver, cleared, after] of [["owasp-nodegoat", "express", "4.
   if (!ok) bad++;
   console.log(`${ok ? "ok  " : "FAIL"} simulate ${pkg}@${ver}: clears ${r.cleared.length}, ${r.vulns_before} -> ${r.vulns_after}, rolled back ${r.rolled_back}`);
 }
+// Same version logic as vex._still_affected: every AFFECTS edge must agree with its range,
+// or the live what-if answers would differ from the server's.
+const edges = readQuery(db, `MATCH (v:Vuln)-[:AFFECTS]->(r:Release) RETURN r.ecosystem AS eco, r.key AS k, r.version AS ver,
+  v.id AS id, v.affected_range AS rng, v.fixed_in AS fx`, {}, 1e6).rows;
+const disagree = edges.filter((e) => !stillAffected(e.eco, e.ver, e.rng || "", e.fx || []));
+if (disagree.length) bad++;
+console.log(`${disagree.length ? "FAIL" : "ok  "} ${edges.length} AFFECTS edges agree with their ranges${disagree.length ? ": " + disagree.slice(0, 3).map((e) => e.k + " " + e.id).join(", ") : ""}`);
+for (const [pid, pkg, ver, check] of [
+  ["owasp-pygoat", "pyyaml", "5.1", (r) => r.cleared.length === 0],
+  ["owasp-pygoat", "django", "4.2", (r) => r.cleared.length === 0],
+  ["owasp-nodegoat", "cross-spawn", "6.0.5", (r) => r.cleared.length === 0],
+  ["owasp-pygoat", "django", "5.0.0", (r) => r.still_affecting.includes("GHSA-vm8q-m57g-pff3") && r.vulns_before - r.vulns_after === r.cleared.length],
+]) {
+  const r = simulateUpgrade(db, pid, pkg, ver);
+  if (!check(r)) bad++;
+  console.log(`${check(r) ? "ok  " : "FAIL"} simulate ${pkg}@${ver}: clears ${r.cleared.length}, ${r.vulns_before} -> ${r.vulns_after}`);
+}
+for (const ver of ["", "banana"]) {
+  try { simulateUpgrade(db, "owasp-nodegoat", "express", ver); bad++; console.log(`FAIL simulate accepted version '${ver}'`); }
+  catch (e) { console.log(`ok   simulate refused '${ver}': ${e.message}`); }
+}
+const loops = readQuery(db, `MATCH (proj:Project {id: 'owasp-nodegoat'})-[:INCLUDES]->(r:Release {name: 'babel-types'})
+  MATCH path = (r)<-[:DEPENDS_ON*0..12 {project: 'owasp-nodegoat'}]-(root:Release)<-[:DEPENDS_ON {project: 'owasp-nodegoat'}]-(proj)
+  WHERE all(n IN nodes(path) WHERE single(m IN nodes(path) WHERE m = n))
+  RETURN [n IN nodes(path) | elementId(n)] AS ids`, {}, 1e6).rows.filter((r) => new Set(r.ids).size !== r.ids.length);
+if (loops.length) bad++;
+console.log(`${loops.length ? "FAIL" : "ok  "} chains through a dependency cycle stay simple`);
 try { readQuery(db, "CREATE (:X)"); bad++; console.log("FAIL write was not refused"); }
 catch (e) { console.log("ok   write refused:", e.message.slice(0, 80)); }
 process.exit(bad ? 1 : 0);

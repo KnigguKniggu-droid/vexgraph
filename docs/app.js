@@ -424,10 +424,11 @@ async function showVuln(vid) {
     $("#query").value = `// How ${vid} reaches ${pid}, and which of our files import anything on the way
 MATCH (proj:Project {id: '${pid}'})-[:INCLUDES]->(r:Release)<-[:AFFECTS]-(v:Vuln {id: '${vid}'})
 MATCH path = (r)<-[:DEPENDS_ON*0..12 {project: '${pid}'}]-(root:Release)<-[:DEPENDS_ON {project: '${pid}'}]-(proj)
+WHERE all(n IN nodes(path) WHERE single(m IN nodes(path) WHERE m = n))  // lockfiles have cycles: no revisits
 WITH v, path ORDER BY length(path) LIMIT 5
 UNWIND nodes(path) AS hop
 OPTIONAL MATCH (hop)-[:VERSION_OF]->(:Package)<-[i:IMPORTS]-(f:SourceFile)<-[:HAS_FILE]-(:Project {id: '${pid}'})
-RETURN [n IN reverse(nodes(path)) | n.name + '@' + n.version] AS chain,
+RETURN [n IN reverse(nodes(path)) | coalesce(n.name + '@' + n.version, n.id)] AS chain,
        hop.name AS package, collect(DISTINCT f.path + ':' + toString(i.lines[0]))[0..3] AS imported_at`;
     tab("cypher");
     runCypher();
@@ -608,9 +609,9 @@ const EXAMPLES = [
   ["Vulns your code imports", `MATCH (p:Project {id: $pid})-[:HAS_FILE]->(f:SourceFile)-[:IMPORTS]->(pk:Package)<-[:VERSION_OF]-(r:Release)<-[:AFFECTS]-(v:Vuln)
 WHERE NOT f.test AND (p)-[:INCLUDES]->(r)
 RETURN v.id, v.severity, r.name + '@' + r.version AS release, collect(DISTINCT f.path)[0..3] AS files
-ORDER BY v.severity LIMIT 25`],
+ORDER BY CASE v.severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'moderate' THEN 2 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END, v.id LIMIT 25`],
   ["Deepest vulnerable chains", `MATCH (p:Project {id: $pid})-[:INCLUDES]->(r:Release)<-[:AFFECTS]-(v:Vuln)
-MATCH path = shortestPath((p)-[:DEPENDS_ON*..12]->(r))
+MATCH path = shortestPath((p)-[:DEPENDS_ON*..13]->(r))
 WHERE all(e IN relationships(path) WHERE e.project = $pid)
 RETURN v.id, length(path) AS depth, [n IN nodes(path) | coalesce(n.name, n.id)] AS chain
 ORDER BY depth DESC LIMIT 10`],
@@ -661,7 +662,7 @@ RETURN v.id, x.model, x.justification, count(DISTINCT s) AS skeptic_checks,
        count(DISTINCT prior) AS informed_by_prior_decisions
 ORDER BY v.id LIMIT 25`],
   ["Same bug class, vector + graph", `MATCH (seed:Vuln)-[:AFFECTS]->(:Release)<-[:INCLUDES]-(:Project {id: $pid})
-WITH seed LIMIT 1
+WITH DISTINCT seed ORDER BY seed.id LIMIT 1
 MATCH (v:Vuln)
 SEARCH v IN (VECTOR INDEX vuln_embedding FOR seed.embedding LIMIT 9) SCORE AS score
 WITH seed, v, score WHERE v <> seed
