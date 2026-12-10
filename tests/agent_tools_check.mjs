@@ -18,6 +18,12 @@ for (const [n, a] of [["open_vulns", { project: pid, limit: 3 }], ["vuln_paths",
   const out = await by[n].run(a);
   console.log("==", n, String(out).slice(0, 260).replace(/\n/g, " "));
 }
+const vp = JSON.parse(await by.vuln_paths.run({ project: pid, vuln_id: vid }));
+if (!vp.chains.length || vp.chains.some((c) => c.chain[0] !== pid || new Set(c.chain).size !== c.chain.length)) {
+  console.log("FAIL vuln_paths chains", JSON.stringify(vp.chains[0])); process.exit(1);
+}
+const typo = await by.open_vulns.run({ project: "nodegoat", limit: 3 });
+if (!String(typo).startsWith("error: no project")) { console.log("FAIL unknown project gave", String(typo).slice(0, 80)); process.exit(1); }
 console.log(readQuery(db, "MATCH (x:VexDecision {session:'browser'})-[i:INFORMED_BY]->() RETURN count(i) AS n").rows);
 const n = readQuery(db, "MATCH (x:VexDecision {session:'browser'}) RETURN x.status AS s ORDER BY s").rows.map((r) => r.s);
 if (JSON.stringify(n) !== JSON.stringify(["affected", "under_investigation"])) { console.log("FAIL browser decisions", n); process.exit(1); }

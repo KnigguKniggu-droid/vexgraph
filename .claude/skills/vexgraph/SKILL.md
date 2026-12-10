@@ -17,6 +17,7 @@ Project ids in the demo store: `owasp-nodegoat`, `owasp-juice-shop`, `owasp-pygo
 
 ## Graph model
 
+- Never enumerate paths with `[:DEPENDS_ON*..]`: lockfiles are full of diamonds and path counts explode. Use `SHORTEST k` for chains and `ANY SHORTEST` for "is X upstream of Y".
 - `(Project)-[:DEPENDS_ON {project, spec}]->(Release)` direct dependencies; `(Release)-[:DEPENDS_ON {project}]->(Release)` transitive, as resolved in that project. Always filter by `{project: $pid}`.
 - `(Project)-[:INCLUDES {dev, inferred}]->(Release)` every installed release, flat.
 - `(Release)-[:VERSION_OF]->(Package)`, `(Vuln)-[:AFFECTS]->(Release)`, `(Vuln)-[:CLASSIFIED_AS]->(Weakness)`.
@@ -31,7 +32,8 @@ Project ids in the demo store: `owasp-nodegoat`, `owasp-juice-shop`, `owasp-pygo
 Reachable advisories, with the files that pull them in:
 ```cypher
 MATCH (p:Project {id: $pid})-[:HAS_FILE]->(f:SourceFile)-[:IMPORTS]->(k:Package)<-[:VERSION_OF]-(top:Release)
-MATCH (top)-[:DEPENDS_ON*0..12 {project: $pid}]->(r:Release)<-[:AFFECTS]-(v:Vuln)
+MATCH ANY SHORTEST (top)-[:DEPENDS_ON {project: $pid}]->{0,12}(r:Release)
+MATCH (r)<-[:AFFECTS]-(v:Vuln)
 WHERE NOT f.test
 RETURN v.id AS vuln, v.severity AS severity, r.key AS release, collect(DISTINCT f.path)[..3] AS via_files
 ORDER BY vuln LIMIT 25
@@ -39,8 +41,9 @@ ORDER BY vuln LIMIT 25
 
 Why is a package installed:
 ```cypher
-MATCH path = (p:Project {id: $pid})-[:DEPENDS_ON*1..12 {project: $pid}]->(r:Release {name: $pkg})
-RETURN [n IN nodes(path) | coalesce(n.key, n.id)] AS chain LIMIT 5
+MATCH (p:Project {id: $pid})-[:INCLUDES]->(r:Release {name: $pkg})
+MATCH path = SHORTEST 5 (p)-[:DEPENDS_ON {project: $pid}]->{1,13}(r)
+RETURN [n IN nodes(path) | coalesce(n.key, n.id)] AS chain
 ```
 
 Decisions gone stale (the version they judged is no longer installed):

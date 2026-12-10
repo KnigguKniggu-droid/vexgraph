@@ -36,7 +36,7 @@ from datetime import datetime, timezone
 from packaging.version import InvalidVersion, Version
 
 from .embed import embed
-from .queries import MAX_DEPTH, SEV_RANK, _advisory_identifiers, reachability
+from .queries import MAX_DEPTH, ROOT_NAME, ROOTS_OF_R, SEV_RANK, _advisory_identifiers, _project, reachability
 from .store import Store
 
 STATUSES = ("not_affected", "affected", "fixed", "under_investigation")
@@ -278,6 +278,7 @@ def run_rules(db: Store, pid: str) -> dict:
 
 
 def funnel(db: Store, pid: str) -> dict:
+    _project(db, pid)
     vulns = {r["id"]: r for r in _vuln_rows(db, pid)}
     cur = current(db, pid)
     out = {"advisories": len(vulns), "tier1": 0, "tier2": 0, "agent": 0, "human": 0,
@@ -353,6 +354,7 @@ def prior_decisions(db: Store, vid: str, k: int = 5) -> list[dict]:
 def verify(db: Store, pid: str) -> dict:
     """Receipts: re-check every live decision's evidence against the stored source.
     A citation passes when the file is still in the project and the line exists."""
+    _project(db, pid)
     checked, failed = 0, []
     for vid, d in current(db, pid).items():
         for ev in d["evidence"]:
@@ -521,12 +523,13 @@ def valid_version(eco: str, version: str) -> bool:
 def upgrade_plan(db: Store, pid: str, include_not_affected: bool = False) -> list[dict]:
     """The minimum version bumps that clear every advisory still in play (open or
     affected). Decided not_affected advisories are left out unless asked."""
+    _project(db, pid)
     cur = current(db, pid)
     rows = db.run(
         f"""MATCH (proj:Project {{id: $pid}})-[:INCLUDES]->(r:Release)<-[:AFFECTS]-(v:Vuln)
-        OPTIONAL MATCH (r)<-[:DEPENDS_ON*0..{MAX_DEPTH} {{project: $pid}}]-(root:Release)<-[:DEPENDS_ON {{project: $pid}}]-(proj)
+        {ROOTS_OF_R}
         RETURN v.id AS vid, v.severity AS severity, v.affected_range AS range, v.fixed_in AS fixed_in,
-               r.name AS package, r.version AS version, collect(DISTINCT root.name) AS roots,
+               r.name AS package, r.version AS version, collect(DISTINCT {ROOT_NAME}) AS roots,
                exists {{ (proj)-[:DEPENDS_ON]->(r) }} AS direct""",
         {"pid": pid},
     )
