@@ -237,10 +237,76 @@ def test_odd_names_and_unknown_ids(syn):
     assert Q.why(syn, "X", "we'ird\"pkg")["chains"] == [["X", "npm:root@1.0.0", "npm:we'ird\"pkg@1.0.0"]]
     assert Q.dependents(syn, "X", "@SCOPE/PKG")["releases"][0]["direct_dependencies_affected"] == ["root"]
     assert Q.why(syn, "X", "nope")["chains"] == []
-    assert Q.vulns(syn, "nope") == [] and Q.fix_plan(syn, "nope") == []
+    for fn in (Q.vulns, Q.fix_plan, Q.risk_graph, vex.funnel, vex.upgrade_plan, vex.verify):
+        with pytest.raises(KeyError):  # a typo'd project id must not read as "no vulnerabilities"
+            fn(syn, "nope")
+    for fn in (Q.why, Q.dependents, Q.code_usage):
+        with pytest.raises(KeyError):
+            fn(syn, "nope", "c")
     with pytest.raises(KeyError):
         Q.vuln_paths(syn, "nope", "V-c")
     with pytest.raises(KeyError):
         Q.vuln_paths(syn, "X", "nope")
     with pytest.raises(KeyError):
         Q.overview(syn, "nope")
+
+
+@pytest.mark.parametrize("text", ["", " ", "'", '"', "\\", "foo AND (", "OR", "~", "[", "-", "NOT", "ReDoS (regex)",
+                                  "a'}) MATCH (n) DETACH DELETE n //", "x" * 5000, "ünïcødé"])
+def test_search_never_errors_on_user_text(db, text):
+    assert isinstance(Q.search(db, text), list)
+
+
+def test_search_puts_exact_ids_and_names_first(db):
+    vid = db.run("MATCH (v:Vuln) RETURN v.id AS id ORDER BY id LIMIT 1")[0]["id"]
+    assert Q.search(db, vid)[0]["id"] == vid
+    assert Q.search(db, "js-yaml")[0]["label"].startswith("js-yaml@")
+    assert Q.search(db, "express@4.17.1")[0]["id"] in ("npm:express@4.17.1",) or not db.run(
+        "MATCH (r:Release {key: 'npm:express@4.17.1'}) RETURN r")
+
+
+def test_limits_are_clamped_not_errors(db):
+    assert Q.why(db, "owasp-nodegoat", "express", -1)["chains"] == []
+    assert Q.maintainers(db, "owasp-nodegoat", -1) == []
+    assert len(Q.search(db, "xss", -5)) == 1
+    assert len(Q.similar(db, text="xss", k=0)) == 1
+    with pytest.raises(ValueError):
+        Q.find_usages(db, "owasp-nodegoat", "  ")
+
+
+@pytest.fixture(scope="module")
+def dense(tmp_path_factory):
+    """12 layers of 3 packages, every package depending on all 3 below it: 3^12 =
+    531,441 distinct paths to the bottom. Enumerating them took 48 s per answer."""
+    s = Store(str(tmp_path_factory.mktemp("dense") / "graph"))
+    layers = [[f"l{i}_{j}" for j in range(3)] for i in range(12)]
+    edges = [(None, n) for n in layers[0]] + [(a, b) for up, down in zip(layers, layers[1:]) for a in up for b in down]
+    edges += [(a, "bottom") for a in layers[-1]]
+    scan = _scan("D", edges, [("V-bottom", "bottom")])
+    load(s, scan)
+    yield s
+    s.close()
+
+
+def test_dense_diamonds_stay_fast(dense):
+    import time
+    checks = {
+        "vulns": lambda: Q.vulns(dense, "D"),
+        "vuln_paths": lambda: Q.vuln_paths(dense, "D", "V-bottom"),
+        "why": lambda: Q.why(dense, "D", "bottom"),
+        "fix_plan": lambda: Q.fix_plan(dense, "D"),
+        "dependents": lambda: Q.dependents(dense, "D", "bottom"),
+        "maintainers": lambda: Q.maintainers(dense, "D"),
+        "risk_graph": lambda: Q.risk_graph(dense, "D"),
+        "upgrade_plan": lambda: vex.upgrade_plan(dense, "D"),
+    }
+    out = {}
+    for name, fn in checks.items():
+        t = time.time()
+        out[name] = fn()
+        assert time.time() - t < 3, f"{name} took {time.time() - t:.1f}s"
+    assert sorted(out["vulns"][0]["roots"]) == ["l0_0", "l0_1", "l0_2"]
+    assert {len(c) for c in out["vuln_paths"]["chains"]} == {14}
+    assert len(out["why"]["chains"]) == 10
+    assert out["dependents"]["releases"][0]["transitive_dependents"] == 36
+    assert out["fix_plan"][0]["vulns"] == 1
