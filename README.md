@@ -88,13 +88,16 @@ Most scanner findings are noise, and the reasons are the ones Vexgraph's tiers c
 
 ## Why a graph
 
-One question decides most advisories: *does any file of ours import the vulnerable package, or anything on any chain that installs it?* In Vexgraph that is one pattern match that walks up from the vulnerable release:
+One question decides most advisories: *does any file of ours import the vulnerable package, or anything on any chain that installs it?* In Vexgraph that is one pattern match: from each package our code imports, a breadth-first search down the project's own dependency edges to the vulnerable release:
 
 ```cypher
 MATCH (p:Project {id: $pid})-[:INCLUDES]->(r:Release)<-[:AFFECTS]-(v:Vuln {id: $vid})
-MATCH (r)<-[:DEPENDS_ON*0..12 {project: $pid}]-(a:Release)-[:VERSION_OF]->(:Package)<-[i:IMPORTS]-(f:SourceFile)<-[:HAS_FILE]-(p)
+MATCH (p)-[:HAS_FILE]->(f:SourceFile)-[i:IMPORTS]->(:Package)<-[:VERSION_OF]-(a:Release)<-[:INCLUDES]-(p)
+MATCH ANY SHORTEST (a)-[:DEPENDS_ON {project: $pid}]->{0,12}(r)
 RETURN DISTINCT a.name AS via, f.path, i.lines
 ```
+
+`ANY SHORTEST` matters: lockfiles are full of diamonds, so the number of distinct paths grows exponentially with depth. A plain `[:DEPENDS_ON*0..12]` enumerates all of them (48 s for one answer on a dense 12-level test graph); the path selector stops at the first (0.2 s).
 
 In tables plus grep that is a recursive join over a per-project edge list, repeated for every advisory, joined to an import index. Two more things fall out of the graph for free: a decision that points at the release it judged goes stale the moment the lockfile moves (`NOT (p)-[:INCLUDES]->(r)`), and an upgrade can be applied, measured and rolled back inside one Relate transaction.
 
@@ -143,7 +146,7 @@ Relate features this uses, all in-process from Python (`pip install relate-db`):
 
 | Feature | Where |
 |---|---|
-| Variable-length traversals with relationship property filters (`(r)<-[:DEPENDS_ON*0..12 {project: $pid}]-(root)`) | dependency chains, reachability, fix plan (`vexgraph/queries.py`) |
+| GQL path selectors with relationship property filters (`SHORTEST 5 (p)-[:DEPENDS_ON {project: $pid}]->{1,13}(r)`, `ANY SHORTEST`) | dependency chains, reachability, fix plan, blast radius (`vexgraph/queries.py`) |
 | `shortestPath` | the risk graph and "why is this installed?" |
 | `CREATE VECTOR INDEX` + `SEARCH ... VECTOR INDEX` combined with graph patterns in one query | "same bug class elsewhere", reuse of prior decisions (`vexgraph/vex.py`) |
 | `CREATE FULLTEXT INDEX` + `SEARCH ... FULLTEXT INDEX` | search over advisories and packages |
