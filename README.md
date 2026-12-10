@@ -8,7 +8,7 @@ Vexgraph puts your app's source files, its full dependency tree and every matchi
 > 0. No install: **https://kniggukniggu-droid.github.io/vexgraph/** (Chrome or Edge recommended) runs the same UI, and its Cypher tab runs **real Relate (WASM 1.6.0) in your browser** on the whole graph: 6,255 nodes, 15,395 relationships, loaded in about 2 seconds. Type any read-only query, vector and full-text `SEARCH` included.
 > 1. `pip install -e .` (Python 3.10+, `git` on your PATH)
 > 2. `vexgraph serve` and open http://127.0.0.1:8000. The committed store already holds three scanned OWASP projects, and the page opens on the clearest story in it.
-> 3. Click any advisory in the **Inbox**: you'll see the chain that brings it in, the line of your code that imports it, and the recorded decision.
+> 3. Click any advisory in the **Vulnerabilities** tab: you'll see the chain that brings it in, the line of your code that imports it, and the recorded decision.
 > 4. Open the **Cypher** tab. Every view is a query you can run yourself; writes are refused.
 > 5. Optional, the live agent: on the Pages demo, open the **Agent** tab, paste your Anthropic key into the box and press **Run the triage agent**. Claude runs from your tab, and every tool call it makes is Cypher on the Relate graph in your browser; the decisions it records land in that in-browser graph (see them in the Cypher tab). Locally: `export ANTHROPIC_API_KEY=...` and the same button. Without a key, both show the recorded run.
 > 6. `python bench/run.py` prints the benchmark table below from the committed store.

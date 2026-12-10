@@ -9,34 +9,51 @@ const STATIC = !!window.VEXGRAPH_STATIC;
 
 /* On the static snapshot, real Relate (WASM) runs in a worker and answers Cypher in the tab. */
 const live = { worker: null, state: "off", info: null, next: 0, waiting: new Map(), readyWaiters: [], key: null, model: "claude-sonnet-5-5" };
+const QUERY_TIMEOUT_MS = 15000;
+const VERSION_RE = /^v?\d+(\.\d+){0,3}([-+.][0-9A-Za-z.-]+)?$/;
 function startLive() {
+  const gen = (live.gen || 0) + 1;
+  live.gen = gen;
   try {
     live.worker = new Worker("./relate-worker.js", { type: "module" });
   } catch (e) { live.state = "failed"; return; }
-  live.state = "loading";
+  live.state = "loading"; live.progress = null;
   setTimeout(() => {  // a worker that never reports back (old browser, blocked WASM) must not hang the page
-    if (live.state !== "loading") return;
+    if (live.gen !== gen || live.state !== "loading") return;
     live.state = "failed"; live.info = { error: "timed out loading the graph" };
     live.readyWaiters.splice(0).forEach((f) => f()); showLiveBadge();
-  }, 45000);
+  }, 90000);
   live.worker.onmessage = ({ data }) => {
+    if (live.gen !== gen) return;
     if (data.type === "ready" || data.type === "failed") {
       live.state = data.type; live.info = data;
       live.readyWaiters.splice(0).forEach((f) => f());
       showLiveBadge();
+    } else if (data.type === "progress") {
+      live.progress = data; showLiveBadge();
     } else if (data.type === "result") {
       const w = live.waiting.get(data.id); live.waiting.delete(data.id);
-      if (w) data.error ? w.reject(new Error(data.error)) : w.resolve(data.result);
+      if (w) { clearTimeout(w.timer); data.error ? w.reject(new Error(data.error)) : w.resolve(data.result); }
     }
   };
-  live.worker.onerror = () => { live.state = "failed"; live.readyWaiters.splice(0).forEach((f) => f()); showLiveBadge(); };
+  live.worker.onerror = () => { if (live.gen !== gen) return; live.state = "failed"; live.readyWaiters.splice(0).forEach((f) => f()); showLiveBadge(); };
+  showLiveBadge();
+}
+// A runaway query can't be interrupted inside WASM, so stop the whole worker and load a fresh one.
+function restartLive(reason) {
+  if (!live.worker) return;
+  live.worker.terminate();
+  const pending = [...live.waiting.values()]; live.waiting.clear();
+  pending.forEach((w) => { clearTimeout(w.timer); w.reject(new Error(reason)); });
+  startLive();
 }
 function showLiveBadge() {
   const el = $("#live-badge");
   if (!el) return;
+  const pr = live.progress;
   el.innerHTML = live.state === "ready"
     ? `Live Relate WASM 1.6.0 in your browser: ${live.info.nodes.toLocaleString()} nodes, ${live.info.rels.toLocaleString()} relationships, loaded in ${(live.info.ms / 1000).toFixed(1)} s. Any read-only Cypher works.`
-    : live.state === "loading" ? "Loading Relate WASM 1.6.0 and the graph into your browser..."
+    : live.state === "loading" ? `Loading Relate WASM 1.6.0 and the graph into your browser${pr ? `: ${esc(pr.stage)}${pr.mb != null ? ` (${pr.mb.toFixed(1)} MB)` : ""}` : ""}...`
     : `Relate WASM couldn't start in this browser${live.info?.error ? ` (${esc(live.info.error)})` : ""}. A current Chrome or Edge is recommended. Everything else still works: the example queries below show pre-computed results, and the Agent tab shows the recorded run.`;
   el.classList.toggle("failed", live.state === "failed");
 }
@@ -44,7 +61,13 @@ async function liveCall(msg) {
   if (live.state === "loading") await new Promise((r) => live.readyWaiters.push(r));
   if (live.state !== "ready") return null;
   const id = ++live.next;
-  return new Promise((resolve, reject) => { live.waiting.set(id, { resolve, reject }); live.worker.postMessage({ id, ...msg }); });
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      if (live.waiting.has(id)) restartLive(`Stopped after ${QUERY_TIMEOUT_MS / 1000} s. Add a LIMIT or bound the path length (for example [*1..3]) and run it again.`);
+    }, QUERY_TIMEOUT_MS);
+    live.waiting.set(id, { resolve, reject, timer });
+    live.worker.postMessage({ id, ...msg });
+  });
 }
 const liveQuery = (query, params) => liveCall({ query, params });
 function staticPath(path) {
@@ -75,7 +98,9 @@ async function api(path, opts = {}) {
         const hit = EXAMPLES.findIndex(([, q]) => q === opts.body.query);
         if (hit < 0) throw new Error("Relate WASM isn't running in this browser, so only the example queries are available here. Clone the repo and run it to query freely.");
         path = `/api/cypher/${state.project}/${hit}`;
-      } else throw new Error("This is the static snapshot. Clone the repo and run it locally to scan, record decisions or ask the agent.");
+      } else if (path === "/api/agent/ask") {
+        throw new Error("To ask the agent a question here, paste your Anthropic key in the box above and it runs live in this tab. Without a key, press Run the triage agent to see the recorded run.");
+      } else throw new Error("This page is the static demo, so it can't scan or save decisions. Clone the repo and run vexgraph serve for that; everything else here is live.");
     }
     const r = await fetch(staticPath(path));
     if (!r.ok) throw new Error("Not included in the static snapshot. Run the app locally for this view.");
@@ -115,8 +140,16 @@ async function boot() {
   const wanted = params.get("project") || spot?.project;
   if (projects.length) {
     await selectProject(wanted && projects.some((p) => p.id === wanted) ? wanted : projects[0].id);
-    const vid = params.get("vuln") || spot?.vuln;
-    if (vid) { await showVuln(vid); if (spot && !params.get("vuln")) $("#detail")?.insertAdjacentHTML("afterbegin", `<div class="spotlight"><b>Start here.</b> ${esc(spot.why)}</div>`); }
+    const asked = params.get("vuln");
+    const known = asked && (state.vulns || []).some((v) => v.id === asked);
+    const fallback = status.spotlight?.project === state.project ? status.spotlight : null;
+    const vid = known ? asked : (asked ? fallback?.vuln : spot?.vuln);
+    const intro = asked ? fallback : spot;
+    if (vid) { await showVuln(vid); if (intro && !known) $("#detail")?.insertAdjacentHTML("afterbegin", `<div class="spotlight"><b>Start here.</b> ${esc(intro.why)}</div>`); }
+    if (asked && !known) {
+      if (!vid) tab("detail");
+      $("#detail")?.insertAdjacentHTML("afterbegin", `<div class="notice">${esc(asked)} isn't an advisory in ${esc(state.project)}.${vid ? " Showing the suggested starting point instead." : " Pick one from the Vulnerabilities tab."}</div>`);
+    }
   } else $("#summary").innerHTML = `<div class="empty">No projects yet. Use “Scan a project”.</div>`;
   renderExamples();
 }
@@ -300,7 +333,13 @@ async function showVuln(vid) {
   tab("detail");
   $("#detail").innerHTML = `<div class="empty">Loading ${esc(vid)}…</div>`;
   const pid = state.project;
-  const [d, sim] = await Promise.all([api(`/api/projects/${pid}/vulns/${encodeURIComponent(vid)}`), api(`/api/similar?vid=${encodeURIComponent(vid)}`)]);
+  let d, sim;
+  try {
+    [d, sim] = await Promise.all([api(`/api/projects/${pid}/vulns/${encodeURIComponent(vid)}`), api(`/api/similar?vid=${encodeURIComponent(vid)}`).catch(() => [])]);
+  } catch (e) {
+    $("#detail").innerHTML = `<div class="notice">${esc(vid)} isn't an advisory in ${esc(pid)} (${esc(e.message)}).</div>`;
+    return;
+  }
   const r = d.reachability || { level: "unreferenced", direct_files: [], via: [], symbol_hits: [] };
   const pkg = d.chains[0] ? label(d.chains[0][d.chains[0].length - 1]).replace(/@[^@]*$/, "") : null;
   const usage = pkg ? await api(`/api/projects/${pid}/usage?package=${encodeURIComponent(pkg)}`) : { files: [] };
@@ -372,8 +411,10 @@ async function showVuln(vid) {
     } catch (err) { alertInline(err.message); }
   });
   $("#sim-go").addEventListener("click", async () => {
+    const ver = $("#sim-ver").value.trim();
+    if (!VERSION_RE.test(ver)) { $("#sim-out").innerHTML = `<p class="hint">Not a version number. Try something like 6.5.3.</p>`; return; }
     try {
-      const r = await api(`/api/projects/${pid}/simulate?package=${encodeURIComponent(pkg)}&version=${encodeURIComponent($("#sim-ver").value)}`);
+      const r = await api(`/api/projects/${pid}/simulate?package=${encodeURIComponent(pkg)}&version=${encodeURIComponent(ver)}`);
       $("#sim-out").innerHTML = `<div class="reach-box ${r.cleared.length ? "" : "used"}" style="margin-top:8px">${esc(r.package)} ${esc(r.from)} → ${esc(r.to)}: clears <b>${r.cleared.length}</b> advisor${r.cleared.length === 1 ? "y" : "ies"}, ${r.still_affecting.length} still apply. Project goes from ${r.vulns_before} to ${r.vulns_after}. ${r.decisions_that_go_stale.length} recorded decision${r.decisions_that_go_stale.length === 1 ? "" : "s"} would go stale. ${r.live ? `Ran live in Relate WASM in your browser: <code>begin()</code>, rewrite the graph, measure, <code>rollback()</code> (${r.ms} ms). Nothing was saved.` : "Rolled back: nothing was saved."}</div>`;
     } catch (err) { $("#sim-out").innerHTML = `<p class="hint">${esc(err.message)}</p>`; }
   });
@@ -676,6 +717,9 @@ async function explainCypher() {
 }
 $("#run").addEventListener("click", runCypher);
 $("#explain").addEventListener("click", explainCypher);
+$("#cancel-query")?.addEventListener("click", () => {
+  if (live.waiting.size) restartLive("Cancelled. Relate is reloading the graph in a fresh worker (about 2 s).");
+});
 $("#query").addEventListener("keydown", (e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") runCypher(); });
 
 /* ---------- scan ---------- */
@@ -708,3 +752,4 @@ $("#scan-go").addEventListener("click", async (e) => {
 
 $("#project").addEventListener("change", (e) => selectProject(e.target.value));
 boot().catch((e) => { $("#summary").innerHTML = `<div class="msg bot err">${esc(e.message)}</div>`; });
+if (!STATIC) $("#cancel-query").hidden = true;
