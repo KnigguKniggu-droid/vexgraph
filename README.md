@@ -15,6 +15,8 @@ Vexgraph puts your app's source files, its full dependency tree and every matchi
 | Creativity (10) | An agent and a skeptic argue each call in the graph itself, and earlier rejected calls are found by vector search before the next decision. See [Why a graph](#why-a-graph). |
 
 > **Judges start here**
+> Two-minute visual overview: **https://kniggukniggu-droid.github.io/vexgraph/story.html**
+>
 > 0. No install: **https://kniggukniggu-droid.github.io/vexgraph/** (Chrome or Edge recommended) runs the same UI, and its Cypher tab runs **real Relate (WASM 1.6.0) in your browser** on the whole graph: 6,255 nodes, 15,395 relationships, loaded in about 2 seconds. Type any read-only query, vector and full-text `SEARCH` included.
 > 1. `pip install -e .` (Python 3.10+, `git` on your PATH)
 > 2. `vexgraph serve` and open http://127.0.0.1:8000. The committed store already holds three scanned OWASP projects, and the page opens on the clearest story in it.

@@ -799,3 +799,5 @@ dialog { padding: 0; }
     radial-gradient(55% 38% at 100% 100%, rgba(255, 75, 43, .13), transparent 72%),
     radial-gradient(40% 30% at 0% 0%, rgba(255, 182, 72, .05), transparent 70%);
 }
+.intro-story { color: var(--paper); font-weight: 600; text-decoration: none; border-bottom: 1px solid rgba(255, 91, 46, .6); white-space: nowrap; }
+.intro-story:hover { border-bottom-color: var(--fault); }
