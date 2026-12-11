@@ -57,3 +57,18 @@ def test_check_lists_what_fails_and_rejects_a_bad_baseline(tmp_path, capsys):
     ids = tmp_path / "ids.json"
     ids.write_text('["GHSA-hrpp-h998-j3pp"]')
     assert main(["check", "owasp-nodegoat", "--baseline", str(ids)]) == 0
+
+
+def test_fixed_cannot_be_recorded_for_an_affected_version(tmp_path):
+    """An agent must not route around review by calling an installed, affected version 'fixed'."""
+    import shutil
+    import pytest
+    shutil.copytree(DEFAULT_STORE, tmp_path / "g")
+    db = Store(str(tmp_path / "g"))
+    try:
+        with pytest.raises(ValueError, match="fixed"):
+            vex.record(db, "owasp-nodegoat", "GHSA-hrpp-h998-j3pp",
+                       {"status": "fixed", "impact_statement": "patched", "tier": 3, "review": "proposed"})
+    finally:
+        db.close()
+    assert vex.enforced({"status": "fixed", "tier": "3", "review": "proposed", "impact_statement": ""})["status"] == "under_investigation"
