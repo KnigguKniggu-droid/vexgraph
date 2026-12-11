@@ -235,9 +235,10 @@ they leave open, a not_affected without a verifiable citation drops to under_inv
 | 12 | Quote URL ids in the "Show the Cypher" query (injection-safe) |
 | 13 | Human review loop (`vexgraph review`, `triage --learn`), RUNBOOK.md, PR gate example, latency numbers, bounded-authority line |
 | 14 | 3D risk graph (vendored 3d-force-graph), query results light up paths in 3D and 2D, 2D fallback |
-| 15 | This handoff (first version) and CLAUDE.md |
+| 15 | First handoff version and CLAUDE.md |
 | 16 | Panel overhaul (`ui.js`: icons, command bar, timeline funnel, detail cards, syntax-highlighted Cypher, data-tool tables, empty/loading states) and the "ember sea" WebGL particle field (`flowwave.js`) that surges on queries |
 | 17 | Detail cards on deep links |
+| 18 | This full-context handoff |
 
 Tests: 148 pytest cases plus the two Node checks, all green on main.
 
