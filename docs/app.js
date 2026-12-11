@@ -244,10 +244,10 @@ function renderList() {
     (!text || `${v.package} ${v.summary} ${v.id}`.toLowerCase().includes(text)));
   $("#vuln-list").innerHTML = rows.slice(0, 400).map((v) => `
     <div class="row" data-id="${esc(v.id)}">
-      <span class="rail reach-${v.reach}"></span>
+      <span class="rail reach-${esc(v.reach)}"></span>
       <span class="title">${esc(v.package)}@${esc(v.version)}: ${esc(v.summary)}</span>
       <span class="pill sev-${esc(v.severity)}">${esc(v.severity)}</span>
-      <span class="meta">${esc(v.id)} · <span class="tag ${v.reach}">${REACH_LABEL[v.reach]}</span>${v.dev ? `<span class="tag">dev</span>` : ""}${v.vex ? ` <span class="vex ${esc(v.vex.status)}">${esc(v.vex.status.replace("_", " "))}</span> <span class="tier">${v.vex.tier === "human" ? "human" : "tier " + esc(v.vex.tier)}</span>` : ""} via ${esc((v.roots || []).slice(0, 3).join(", ") || "direct")}</span>
+      <span class="meta">${esc(v.id)} · <span class="tag ${esc(v.reach)}">${REACH_LABEL[v.reach]}</span>${v.dev ? `<span class="tag">dev</span>` : ""}${v.vex ? ` <span class="vex ${esc(v.vex.status)}">${esc(v.vex.status.replace("_", " "))}</span> <span class="tier">${v.vex.tier === "human" ? "human" : "tier " + esc(v.vex.tier)}</span>` : ""} via ${esc((v.roots || []).slice(0, 3).join(", ") || "direct")}</span>
     </div>`).join("") || `<div class="empty">Nothing matches.</div>`;
   document.querySelectorAll(".row").forEach((el) => el.addEventListener("click", () => showVuln(el.dataset.id)));
 }
@@ -366,12 +366,12 @@ async function showVuln(vid) {
     unreferenced: `No source file imports ${esc(pkg)} or anything on the chains that pull it in. It likely ships with build or dev tooling.`,
   }[r.level];
   $("#detail").innerHTML = `
-    <p><span class="pill sev-${esc(d.severity)}">${esc(d.severity)}</span> ${d.score ? `CVSS ${esc(d.score)}` : ""} <span class="tag ${r.level}">${REACH_LABEL[r.level]}</span></p>
+    <p><span class="pill sev-${esc(d.severity)}">${esc(d.severity)}</span> ${d.score ? `CVSS ${esc(d.score)}` : ""} <span class="tag ${esc(r.level)}">${REACH_LABEL[r.level]}</span></p>
     <h3>${esc(d.summary)}</h3>
     <p class="mono">${esc(d.id)} ${(d.aliases || []).map(esc).join(" ")} · <a href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener noreferrer">advisory</a> · <button class="linkbtn" id="copy-link" type="button">copy link to this</button></p>
     <p class="hint">Affected: ${esc(d.affected_range)}${d.fixed_in?.length ? ` · fixed in ${d.fixed_in.map(esc).join(", ")}` : ""} · ${(d.cwes || []).map((c) => `<span class="tag">${esc(c)}</span>`).join("")}</p>
     <h4>Does your code reach it?</h4>
-    <div class="reach-box ${r.level}">${reachText}</div>
+    <div class="reach-box ${esc(r.level)}">${reachText}</div>
     ${usage.files.filter((f) => !f.test).slice(0, 3).map((f) => `<p class="mono" style="margin-top:8px">${esc(f.path)} · uses ${f.symbols.slice(0, 8).map(esc).join(", ")}</p>${f.snippets.slice(0, 1).map((s) => `<pre class="code">${esc(s.code)}</pre>`).join("")}`).join("")}
     <h4>How it gets in (${d.chains.length} shortest chain${d.chains.length === 1 ? "" : "s"})</h4>
     ${d.chains.map((c) => chainHtml(c)).join("") || `<p class="hint">No chain found.</p>`}
@@ -431,7 +431,7 @@ async function showVuln(vid) {
     if (!VERSION_RE.test(ver)) { $("#sim-out").innerHTML = `<p class="hint">Not a version number. Try something like 6.5.3.</p>`; return; }
     try {
       const r = await api(`/api/projects/${pid}/simulate?package=${encodeURIComponent(pkg)}&version=${encodeURIComponent(ver)}`);
-      $("#sim-out").innerHTML = `<div class="reach-box ${r.cleared.length ? "" : "used"}" style="margin-top:8px">${esc(r.package)} ${esc(r.from)} → ${esc(r.to)}: clears <b>${r.cleared.length}</b> advisor${r.cleared.length === 1 ? "y" : "ies"}, ${r.still_affecting.length} still apply. Project goes from ${r.vulns_before} to ${r.vulns_after}. ${r.decisions_that_go_stale.length} recorded decision${r.decisions_that_go_stale.length === 1 ? "" : "s"} would go stale. ${r.live ? `Ran live in Relate WASM in your browser: <code>begin()</code>, rewrite the graph, measure, <code>rollback()</code> (${r.ms} ms). Nothing was saved.` : "Rolled back: nothing was saved."}</div>`;
+      $("#sim-out").innerHTML = simHtml(r);
     } catch (err) { $("#sim-out").innerHTML = `<p class="hint">${esc(err.message)}</p>`; }
   });
   $("#show-cypher").addEventListener("click", () => {
@@ -452,6 +452,25 @@ RETURN [n IN nodes(path) | coalesce(n.name + '@' + n.version, n.id)] AS chain,
   highlightChains(d.chains, [d.id, ...usage.files.filter((f) => !f.test).map((f) => "file:" + f.path)]);
 }
 
+// What-if upgrade as a before / after: the project's advisory count either side of the bump, what
+// clears, what still applies, which recorded decisions would go stale, and proof it rolled back.
+function simHtml(r) {
+  const n = (x) => Number(x) || 0, before = n(r.vulns_before), after = n(r.vulns_after), max = Math.max(before, after, 1);
+  const ids = (xs, cls) => xs.slice(0, 12).map((x) => `<li class="${cls}">${esc(typeof x === "string" ? x : `${x.vuln} (${String(x.status || "").replace("_", " ")})`)}</li>`).join("") + (xs.length > 12 ? `<li class="more">+${xs.length - 12} more</li>` : "");
+  const bar = (label, v, cls) => `<div class="ba-row ${cls}"><span>${label}</span><i><b style="width:${(100 * v) / max}%"></b></i><em>${v}</em></div>`;
+  return `<div class="sim-ba">
+    <div class="ba-head"><code>${esc(r.package)}@${esc(r.from)}</code><span aria-hidden="true">→</span><code class="to">${esc(r.package)}@${esc(r.to)}</code></div>
+    <div class="ba-bars">${bar("Before", before, "before")}${bar("After", after, "after")}${before !== after ? `<div class="ba-delta">${after < before ? "−" : "+"}${Math.abs(before - after)} advisories for ${esc(state.project)}</div>` : ""}</div>
+    <p class="ba-sum">Clears <b>${r.cleared.length}</b> advisor${r.cleared.length === 1 ? "y" : "ies"} on this package, ${r.still_affecting.length} still apply. ${r.decisions_that_go_stale.length ? `<b>${r.decisions_that_go_stale.length}</b> recorded decision${r.decisions_that_go_stale.length === 1 ? "" : "s"} would go stale and return to the queue.` : "No recorded decision goes stale."}${r.cleared.length > before - after ? ` The project total ${before === after ? "holds" : `drops by only ${before - after}`}: other installed copies of ${esc(r.package)} still carry ${before === after ? "them" : "some of them"}.` : ""}</p>
+    <div class="ba-lists">
+      ${r.cleared.length ? `<div><h5>Cleared</h5><ul>${ids(r.cleared, "gone")}</ul></div>` : ""}
+      ${r.still_affecting.length ? `<div><h5>Still applies</h5><ul>${ids(r.still_affecting, "still")}</ul></div>` : ""}
+      ${r.decisions_that_go_stale.length ? `<div><h5>Goes stale</h5><ul>${ids(r.decisions_that_go_stale, "stale")}</ul></div>` : ""}
+    </div>
+    <p class="ba-proof">${r.live ? `Ran live in Relate WASM in this tab: <code>begin()</code>, rewrite the graph, measure, <code>rollback()</code> in ${n(r.ms)} ms.${r.rolled_back === false ? " The rollback check did not match: reload the page." : " Nothing was saved."}` : "Ran in a Relate transaction and rolled back. Nothing was saved."}</p>
+  </div>`;
+}
+
 async function showPackage(name) {
   tab("detail");
   const pid = state.project;
@@ -470,7 +489,7 @@ async function showPackage(name) {
     <h4>Where your code uses it</h4>
     ${usage.files.map((f) => `<p class="mono">${esc(f.path)}${f.test ? " (test)" : ""} · ${f.symbols.slice(0, 10).map(esc).join(", ")}</p>`).join("") || `<p class="hint">No source file imports it directly.</p>`}
     <h4>Vulnerabilities in or through it (${vulns.length})</h4>
-    ${vulns.slice(0, 40).map((v) => `<div class="row" data-id="${esc(v.id)}"><span class="rail reach-${v.reach}"></span><span class="title">${esc(v.package)}: ${esc(v.summary)}</span><span class="pill sev-${esc(v.severity)}">${esc(v.severity)}</span></div>`).join("")}
+    ${vulns.slice(0, 40).map((v) => `<div class="row" data-id="${esc(v.id)}"><span class="rail reach-${esc(v.reach)}"></span><span class="title">${esc(v.package)}: ${esc(v.summary)}</span><span class="pill sev-${esc(v.severity)}">${esc(v.severity)}</span></div>`).join("")}
   `;
   $("#detail").querySelectorAll(".row").forEach((el) => el.addEventListener("click", () => showVuln(el.dataset.id)));
   highlightChains(why.chains, usage.files.map((f) => "file:" + f.path));
@@ -503,19 +522,69 @@ function addMsg(cls, html) {
   el.scrollIntoView({ block: "end" });
   return el;
 }
-// One tool call, with the Cypher it ran on Relate folded underneath.
+// The agent's run as a timeline: one row per tool call (agent or skeptic), the advisory it is
+// working on as a divider, decisions marked, and the Cypher each call ran on Relate folded under it.
+const TOOL_ARG = (inp) => Object.entries(inp || {}).filter(([k]) => !["project", "impact_statement", "claim", "action_statement"].includes(k))
+  .map(([k, v]) => (typeof v === "string" ? v : `${k} ${JSON.stringify(v)}`)).join(" · ").replace(/\s+/g, " ").slice(0, 120);
 function stepHtml(t) {
-  const call = `${esc(t.tool)}(${esc(JSON.stringify(t.input || {}).slice(0, 160))})`;
-  const qs = t.cypher || [];
-  if (!qs.length) return `<div class="step">→ ${call}</div>`;
-  return `<details class="step"><summary>→ ${call} <span class="cy-tag">${qs.length} Cypher</span></summary>${qs.map((q) => `<pre class="plan">${esc(q)}</pre>`).join("")}</details>`;
+  const skeptic = t.tool.startsWith("skeptic:"), tool = t.tool.replace(/^skeptic:/, ""), inp = t.input || {};
+  const qs = t.cypher || [], arg = TOOL_ARG(inp);
+  const verdict = tool === "record_vex_decision" && inp.status ? `<span class="vex ${esc(inp.status)}">${esc(String(inp.status).replace("_", " "))}</span>`
+    : tool === "file_objection" ? `<span class="vex ${inp.sustained ? "affected" : "not_affected"}">${inp.sustained ? "objection sustained" : "no valid objection"}</span>` : "";
+  const why = inp.impact_statement || inp.claim || inp.action_statement || "";
+  return `<li class="tl-step${skeptic ? " skeptic" : ""}${verdict ? " tl-dec" : ""}">
+    <div class="tl-head"><span class="tl-who">${skeptic ? "skeptic" : "agent"}</span><b class="tl-tool">${esc(tool)}</b>${qs.length ? `<span class="cy-tag">${qs.length} Cypher</span>` : ""}${verdict}</div>
+    ${arg ? `<div class="tl-arg">${esc(arg)}</div>` : ""}${why ? `<div class="tl-why">${esc(String(why).slice(0, 320))}${String(why).length > 320 ? "…" : ""}</div>` : ""}
+    ${qs.length ? `<details class="tl-cy"><summary>The Cypher it ran</summary>${qs.map((q) => `<pre class="plan">${esc(q)}</pre>`).join("")}</details>` : ""}</li>`;
 }
-const cypherLine = (q) => `<details class="step"><summary>&nbsp;&nbsp;⤷ <span class="cy-tag">Cypher</span> ${esc(q.trim().split("\n")[0].slice(0, 110))}</summary><pre class="plan">${esc(q.trim())}</pre></details>`;
+const cypherLine = (q) => `<li class="tl-step tl-q"><details class="tl-cy"><summary><span class="cy-tag">Cypher</span> ${esc(q.trim().split("\n")[0].slice(0, 110))}</summary><pre class="plan">${esc(q.trim())}</pre></details></li>`;
 function traceHtml(trace) {
   if (!trace?.length) return "";
   const nq = trace.reduce((n, t) => n + (t.cypher?.length || 0), 0);
-  const head = nq ? `<div class="trace-head">${trace.length} tool calls by the agent${trace.some((t) => t.tool.startsWith("skeptic:")) ? " and the skeptic" : ""}, running ${nq} Cypher queries on the Relate graph. Open any call to see its query.</div>` : "";
-  return `<div class="trace">${head}${trace.map(stepHtml).join("").replace('<details class="step">', '<details class="step" open>')}</div>`;
+  const head = `<div class="trace-head">${trace.length} tool calls by the agent${trace.some((t) => t.tool.startsWith("skeptic:")) ? " and the skeptic" : ""}, running ${nq} Cypher queries on the Relate graph.</div>`;
+  let vuln = "", rows = "";
+  for (const t of trace) {
+    const v = t.input?.vuln_id || "";
+    if (v && v !== vuln) { vuln = v; rows += `<li class="tl-vuln"><span>${esc(v)}</span></li>`; }
+    rows += stepHtml(t);
+  }
+  return `<div class="trace">${head}<ol class="tl">${rows}</ol></div>`;
+}
+// A recorded run plays back step by step, so it reads like the agent working; Pause and Show all
+// hand control back. Reduced motion, or a short run, shows everything at once.
+function playTrace(box) {
+  const steps = [...box.querySelectorAll(".tl > li")], answer = box.querySelector(".answer");
+  if (steps.length < 6 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const calls = steps.filter((s) => s.classList.contains("tl-step")).length;
+  const bar = document.createElement("div");
+  bar.className = "tl-player";
+  bar.innerHTML = `<button type="button" class="btn small ghost tl-pause" aria-pressed="false">Pause</button><button type="button" class="btn small ghost tl-all">Skip to answer</button><span class="tl-count" aria-live="off"></span><i class="tl-prog" aria-hidden="true"><b></b></i>`;
+  box.querySelector(".tl").before(bar);
+  steps.forEach((s) => { s.hidden = true; });
+  if (answer) answer.hidden = true;
+  const [pause, all] = bar.querySelectorAll("button"), count = bar.querySelector(".tl-count"), prog = bar.querySelector(".tl-prog b");
+  let i = 0, n = 0, timer = 0, paused = false;
+  const finish = () => {
+    clearTimeout(timer); i = steps.length;
+    steps.forEach((s) => { s.hidden = false; });
+    if (answer) answer.hidden = false;
+    bar.classList.add("done"); pause.disabled = all.disabled = true;
+    count.textContent = `${calls} tool calls`; prog.style.width = "100%";
+    if (answer) { answer.classList.add("tl-in"); answer.scrollIntoView({ block: "start", behavior: "smooth" }); }
+  };
+  const next = () => {
+    if (paused) return;
+    if (i >= steps.length) return finish();
+    const s = steps[i++];
+    s.hidden = false; s.classList.add("tl-in");
+    if (s.classList.contains("tl-step")) n++;
+    count.textContent = `${n} / ${calls} tool calls`; prog.style.width = `${(100 * i) / steps.length}%`;
+    s.scrollIntoView({ block: "nearest" });
+    timer = setTimeout(next, s.classList.contains("tl-vuln") ? 420 : s.classList.contains("tl-dec") ? 520 : 190);
+  };
+  pause.addEventListener("click", () => { paused = !paused; pause.textContent = paused ? "Play" : "Pause"; pause.setAttribute("aria-pressed", String(paused)); if (!paused) next(); else clearTimeout(timer); });
+  all.addEventListener("click", finish);
+  next();
 }
 async function runAgent(path, body, question) {
   if (STATIC && live.key) return runLiveAgent(body, question);
@@ -523,7 +592,8 @@ async function runAgent(path, body, question) {
   const pending = addMsg("bot", "Working through the graph…");
   try {
     const r = await api(path, { method: "POST", body });
-    pending.innerHTML = (r.replay ? `<span class="replay">Recorded run from ${esc(r.at)} (${esc(r.model || "")}).${STATIC ? " Paste your key above to run it live in this tab." : " Add a key to run it live."}</span><br>` : "") + `<div class="answer">${md(r.answer)}</div>` + traceHtml(r.trace);
+    pending.innerHTML = (r.replay ? `<span class="replay">Recorded run from ${esc(r.at)} (${esc(r.model || "")}).${STATIC ? " Paste your key above to run it live in this tab." : " Add a key to run it live."}</span>` : "") + traceHtml(r.trace) + `<div class="answer">${md(r.answer)}</div>`;
+    if (r.replay) playTrace(pending);
     state.history.push({ role: "user", content: question }, { role: "assistant", content: r.answer });
     if (!r.replay && r.trace?.some((t) => t.tool === "record_vex_decision")) await selectProject(state.project);
   } catch (e) {
@@ -567,8 +637,8 @@ async function runLiveAgent(body, question) {
     question = `Triage ${vulns.join(", ")} in ${pid}, live`;
   }
   addMsg("user", esc(question));
-  const pending = addMsg("bot", `<span class="replay">Running live in this tab: ${esc(live.model)} with your key, tools on the Relate WASM graph.</span><div class="trace"></div><div class="hint live-cost"></div>`);
-  const traceEl = pending.querySelector(".trace");
+  const pending = addMsg("bot", `<span class="replay">Running live in this tab: ${esc(live.model)} with your key, tools on the Relate WASM graph.</span><div class="trace"><ol class="tl"></ol></div><div class="hint live-cost"></div>`);
+  const traceEl = pending.querySelector(".trace .tl");
   const costEl = pending.querySelector(".live-cost");
   try {
     const { runBrowserAgent } = await import("./browser-agent.js");
@@ -578,6 +648,8 @@ async function runLiveAgent(body, question) {
       write: (project, vuln, decision) => liveCall({ op: "record", pid: project, vuln, decision }),
       onStep: (s) => {
         if (s.tool) {
+          const v = s.input?.vuln_id;
+          if (v && v !== traceEl.dataset.vuln) { traceEl.dataset.vuln = v; traceEl.insertAdjacentHTML("beforeend", `<li class="tl-vuln"><span>${esc(v)}</span></li>`); }
           traceEl.insertAdjacentHTML("beforeend", stepHtml(s));
           pending.scrollIntoView({ block: "end" });
         }

@@ -49,6 +49,8 @@ for (const [pid, pkg, ver, check] of [
   ["owasp-pygoat", "django", "4.2", (r) => r.cleared.length === 0],
   ["owasp-nodegoat", "cross-spawn", "6.0.5", (r) => r.cleared.length === 0],
   ["owasp-pygoat", "django", "5.0.0", (r) => r.still_affecting.includes("GHSA-vm8q-m57g-pff3") && r.vulns_before - r.vulns_after === r.cleared.length],
+  // NodeGoat installs qs 0.6.6, 5.2.1 and 6.5.2: a bump to 6.5.3 replaces 6.5.2, as on the server.
+  ["owasp-nodegoat", "qs", "6.5.3", (r) => r.from === "6.5.2"],
 ]) {
   const r = simulateUpgrade(db, pid, pkg, ver);
   if (!check(r)) bad++;

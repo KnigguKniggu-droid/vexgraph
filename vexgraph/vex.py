@@ -746,10 +746,13 @@ def simulate_upgrade(db: Store, pid: str, package: str, version: str) -> dict:
     )
     if not cur:
         raise KeyError(f"{package} is not installed in {pid}")
-    old = cur[0]
     version = (version or "").strip()
-    if not valid_version(old["eco"], version):
-        raise ValueError(f"'{version}' is not a valid {old['eco']} version")
+    if not valid_version(cur[0]["eco"], version):
+        raise ValueError(f"'{version}' is not a valid {cur[0]['eco']} version")
+    # A project can install several versions of one package (NodeGoat has qs 0.6.6, 5.2.1 and
+    # 6.5.2). Bumping to `version` replaces the newest one at or below it, not the first by key.
+    below = [r for r in cur if _vkey(r["version"]) <= _vkey(version)]
+    old = max(below, key=lambda r: _vkey(r["version"])) if below else cur[0]
     new_key = f"{old['eco']}:{old['name']}@{version}"
     advisories = db.run(
         "MATCH (v:Vuln)-[:AFFECTS]->(:Release {key: $k}) RETURN v.id AS id, v.affected_range AS rng, v.fixed_in AS fixed, v.severity AS sev",

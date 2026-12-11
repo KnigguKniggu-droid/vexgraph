@@ -112,9 +112,12 @@ export function simulateUpgrade(db, pid, pkg, version) {
   const cur = q(`MATCH (:Project {id: $pid})-[:INCLUDES]->(r:Release) WHERE toLower(r.name) = toLower($name)
                  RETURN r.key AS key, r.ecosystem AS eco, r.name AS name, r.version AS version ORDER BY r.key`, { pid, name: pkg });
   if (!cur.length) throw new Error(`${pkg} is not installed in ${pid}`);
-  const old = cur[0];
   version = String(version || "").trim();
-  if (!validVersion(old.eco, version)) throw new Error(`'${version}' is not a valid ${old.eco} version`);
+  if (!validVersion(cur[0].eco, version)) throw new Error(`'${version}' is not a valid ${cur[0].eco} version`);
+  // Same rule as the server: bump the newest installed version at or below the target, not the first by key.
+  const vc = cur[0].eco === "pypi" ? pepCmp : cmp;
+  const below = cur.filter((r) => vc(r.version, version) <= 0);
+  const old = below.length ? below.reduce((a, b) => (vc(b.version, a.version) > 0 ? b : a)) : cur[0];
   const newKey = `${old.eco}:${old.name}@${version}`;
   const advisories = q(`MATCH (v:Vuln)-[:AFFECTS]->(:Release {key: $k})
                         RETURN v.id AS id, v.affected_range AS rng, v.fixed_in AS fixed`, { k: old.key });

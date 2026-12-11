@@ -2,7 +2,7 @@
 // and grouping the Detail panel into sections. It only reshapes markup app.js already rendered.
 (() => {
   const $ = (s) => document.querySelector(s);
-  const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   /* ---------- Cypher editor with highlighting ---------- */
   const KW = /\b(MATCH|OPTIONAL|WHERE|RETURN|WITH|ORDER|BY|LIMIT|SKIP|AS|AND|OR|NOT|IN|IS|NULL|DISTINCT|UNWIND|CALL|YIELD|UNION|ALL|CASE|WHEN|THEN|ELSE|END|DESC|ASC|EXISTS|CONTAINS|STARTS|ENDS|COUNT|COLLECT|SEARCH|shortestPath|allShortestPaths|size|length|nodes|relationships|coalesce|any|none|single|labels|type|toLower|toUpper|head|last|min|max|sum|avg|true|false)\b/g;
