@@ -45,7 +45,7 @@ def _plain(value: Any) -> Any:
     if isinstance(value, relate.Vector):
         return list(value.values)
     if isinstance(value, (relate.Node, relate.Relationship)):
-        return dict(value.properties)
+        return _plain(dict(value.properties))  # a Vuln node carries its embedding as a relate.Vector
     if isinstance(value, list):
         return [_plain(v) for v in value]
     if isinstance(value, dict):
