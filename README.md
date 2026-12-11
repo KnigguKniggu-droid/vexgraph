@@ -293,6 +293,8 @@ vexgraph guard 'npm install lodash@4.17.11'   # prints the advisories for that v
 echo '{"tool_input":{"command":"npm install express-jwt-validator-pro"}}' | vexgraph guard --hook   # exit 2: no such package
 ```
 
+`pip install -r requirements.txt` (and `-c`) reads the file, nested `-r` files and hash-pinned lines included, and checks every requirement in it. Installs that no registry lookup can vouch for (`-e`, git or VCS URLs, tarballs, wheels, local paths, `github:user/repo`) ask you first instead of passing silently.
+
 If the lookup itself fails (offline, registry down), the guard lets the command through and says so, so it never wedges the agent.
 
 ### Alerts in GitHub Code Scanning (SARIF)

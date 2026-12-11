@@ -16,9 +16,12 @@ The reason goes back to the agent, which can pick a real name or a fixed version
 from __future__ import annotations
 
 import json
+import os
 import re
 import shlex
 import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from urllib.parse import quote
 
 import nodesemver
@@ -183,9 +186,38 @@ def _segments(command: str, depth: int = 0) -> list[list[str]]:
     return out
 
 
-def _targets(command: str) -> list[tuple[str, str, str | None]]:
-    """(ecosystem, name, version or None) for each package an install or run command names."""
-    out = []
+REQ_FILE_FLAGS = {"-r", "--requirement", "-c", "--constraint"}
+EDITABLE_FLAGS = {"-e", "--editable"}
+ARCHIVES = (".whl", ".tar.gz", ".tgz", ".zip", ".tar.bz2", ".egg")
+MAX_FILE_REQS = 300
+
+
+def _opaque(eco: str, w: str) -> str | None:
+    """Why a positional argument installs something no registry lookup can vouch for, or None."""
+    low = w.lower()
+    if eco == "pypi":
+        if low.startswith(("git+", "hg+", "svn+", "bzr+")) or "://" in low:
+            return f"{w} installs from a URL or VCS checkout"
+        if low.endswith(ARCHIVES) or w.startswith((".", "/", "~")) or w in (".", ".."):
+            return f"{w} installs a local file or folder"
+        return None
+    if low.startswith(("git+", "git:", "github:", "gitlab:", "bitbucket:", "gist:", "file:", "link:")) or "://" in low:
+        return f"{w} installs from a URL, git repository or file"
+    if low.endswith((".tgz", ".tar.gz", ".tar")) or w.startswith((".", "/", "~")):
+        return f"{w} installs a local file or folder"
+    if "/" in w and not w.startswith("@"):
+        return f"{w} installs straight from a GitHub repository"
+    if re.search(r"@(git\+|git:|github:|https?:|file:)", low):
+        return f"{w} installs from a URL, git repository or file"
+    return None
+
+
+def _analyse(command: str) -> tuple[list[tuple[str, str, str | None]], list[str], list[str]]:
+    """(registry packages as (eco, name, version spec), requirement/constraint files, reasons for anything
+    installed from a URL, VCS, archive or local path, which no registry lookup can check)."""
+    out: list[tuple[str, str, str | None]] = []
+    files: list[str] = []
+    opaque: list[str] = []
     for words in _segments(command):
         joined = " ".join(words)
         hit = next(((rx.match(joined), eco, mode) for rx, eco, mode in _INSTALLERS if rx.match(joined)), None)
@@ -196,7 +228,29 @@ def _targets(command: str) -> list[tuple[str, str, str | None]]:
         flags = _VALUE_FLAGS[(eco, mode)]
         skip = False
         fetched = False  # npx -p pkg cmd: the positional is a command, not a package
+        pending = None  # the flag whose value comes next: -r FILE, -e URL
         for w in rest:
+            if pending:
+                if pending in REQ_FILE_FLAGS:
+                    files.append(w)
+                else:
+                    opaque.append(_opaque(eco, w) or f"{w} is installed in editable mode from a path or URL")
+                pending = None
+                continue
+            if eco == "pypi" and mode == "many":
+                flag, eq, val = w.partition("=")
+                short = next((f for f in ("-r", "-c", "-e") if w.startswith(f) and len(w) > 2 and not w.startswith("--")), None)
+                if flag in REQ_FILE_FLAGS | EDITABLE_FLAGS and eq or short:
+                    val = val if eq else w[2:]
+                    kind = flag if eq else short
+                    if kind in REQ_FILE_FLAGS:
+                        files.append(val)
+                    else:
+                        opaque.append(_opaque(eco, val) or f"{val} is installed in editable mode from a path or URL")
+                    continue
+                if w in REQ_FILE_FLAGS | EDITABLE_FLAGS:
+                    pending = w
+                    continue
             if skip:
                 skip = False
                 if w and not w.startswith("-") and mode == "one" and eco == "npm":
@@ -213,9 +267,46 @@ def _targets(command: str) -> list[tuple[str, str, str | None]]:
             t = _parse(eco, w)
             if t:
                 out.append(t)
+            else:
+                why = _opaque(eco, w)
+                if why:
+                    opaque.append(why)
             if mode == "one":
                 break
-    return list(dict.fromkeys(out))
+    return list(dict.fromkeys(out)), list(dict.fromkeys(files)), list(dict.fromkeys(opaque))
+
+
+def _targets(command: str) -> list[tuple[str, str, str | None]]:
+    """(ecosystem, name, version or None) for each registry package an install or run command names."""
+    return _analyse(command)[0]
+
+
+def _file_targets(path: str, cwd: str | None, depth: int = 0) -> tuple[list[tuple[str, str, str | None]], list[str]]:
+    """Every requirement in a pip -r/-c file (and the files it includes), or why it couldn't be read."""
+    p = Path(os.path.expanduser(path))
+    if not p.is_absolute():
+        p = Path(cwd or os.getcwd()) / p
+    try:
+        text = p.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError) as exc:
+        return [], [f"could not read {path} ({type(exc).__name__}), so the packages it lists were not checked"]
+    out = [("pypi", name, pin or (spec if spec != "*" else None)) for name, pin, spec, _ in ingest_pypi.parse_requirements(text)]
+    notes = []
+    for line in text.splitlines():
+        m = re.match(r"\s*(?:-r|--requirement|-c|--constraint)[\s=]+(\S+)", line)
+        if m and depth < 3:
+            more, more_notes = _file_targets(m.group(1), str(p.parent), depth + 1)
+            out += more
+            notes += more_notes
+        why = None
+        e = re.match(r"\s*(?:-e|--editable)[\s=]+(\S+)", line)
+        if e:
+            why = _opaque("pypi", e.group(1)) or f"{e.group(1)} is installed in editable mode"
+        elif re.match(r"\s*(git\+|hg\+|svn\+|https?://)", line) or re.search(r"\s@\s*\w+(\+\w+)?://", line):
+            why = f"{line.strip()[:80]} installs from a URL or VCS checkout"
+        if why:
+            notes.append(f"{path}: {why}")
+    return out, notes
 
 
 def alt_indexes(command: str) -> list[str]:
@@ -315,44 +406,57 @@ def lookalike(eco: str, name: str, names: set[str]) -> str | None:
     return next((k for k in sorted(names) if len(k) >= 5 and _near(n, k)), None)
 
 
-def check(command: str) -> list[dict]:
-    findings = []
-    names: dict[str, set[str]] = {}
-    for eco, name, ver in _targets(command):
-        found = exists(eco, name)
-        if found is False:
-            findings.append({"package": f"{eco}:{name}", "missing": True, "advisories": []})
-            continue
-        twin = lookalike(eco, name, names.setdefault(eco, known_names(eco)))
-        version = _npm_version(name, ver) if eco == "npm" else _pypi_version(name, ver)
-        if version == "":  # the registry answered, but no release fits what was asked for
-            findings.append({"package": f"{eco}:{name}@{ver}", "unresolved": True, "advisories": []})
-            continue
-        if eco == "npm":
-            if not version:
+def check(command: str, cwd: str | None = None) -> list[dict]:
+    """One finding per package. `-r`/`-c` files are read (relative to `cwd`, the hook event's working
+    directory) and every requirement in them is checked; what can't be checked becomes an "opaque" finding."""
+    targets, files, opaque = _analyse(command)
+    for f in files:
+        more, notes = _file_targets(f, cwd)
+        targets += more
+        opaque += notes
+    targets = list(dict.fromkeys(targets))
+    if len(targets) > MAX_FILE_REQS:
+        opaque.append(f"{len(targets)} packages is more than the guard checks in one command "
+                      f"({MAX_FILE_REQS}); the rest were not checked")
+        targets = targets[:MAX_FILE_REQS]
+    names = {eco: known_names(eco) for eco in {t[0] for t in targets}}
+    with ThreadPoolExecutor(8) as pool:
+        findings = [f for f in pool.map(lambda t: _check_one(*t, names), targets) if f]
+    return findings + [{"package": why, "opaque": True, "advisories": []} for why in opaque]
+
+
+def _check_one(eco: str, name: str, ver: str | None, names: dict[str, set[str]]) -> dict | None:
+    found = exists(eco, name)
+    if found is False:
+        return {"package": f"{eco}:{name}", "missing": True, "advisories": []}
+    twin = lookalike(eco, name, names.get(eco, set()))
+    version = _npm_version(name, ver) if eco == "npm" else _pypi_version(name, ver)
+    if version == "":  # the registry answered, but no release fits what was asked for
+        return {"package": f"{eco}:{name}@{ver}", "unresolved": True, "advisories": []}
+    if eco == "npm":
+        if not version:
+            return None
+        scan = Scan("guard", "guard", "npm", "guard")
+        rel = Release("npm", name, version)
+        scan.releases[rel.key] = rel
+        ingest_npm.add_vulns(scan)
+        vulns = [(v.id, v.severity, v.summary) for v in scan.vulns.values()]
+    else:
+        doc = ingest_pypi._release_json(name, version)
+        if not doc:
+            return None
+        version = doc["info"]["version"]
+        vulns = []
+        for adv in doc.get("vulnerabilities") or []:
+            if adv.get("withdrawn"):
                 continue
-            scan = Scan("guard", "guard", "npm", "guard")
-            rel = Release("npm", name, version)
-            scan.releases[rel.key] = rel
-            ingest_npm.add_vulns(scan)
-            vulns = [(v.id, v.severity, v.summary) for v in scan.vulns.values()]
-        else:
-            doc = ingest_pypi._release_json(name, version)
-            if not doc:
-                continue
-            version = doc["info"]["version"]
-            vulns = []
-            for adv in doc.get("vulnerabilities") or []:
-                if adv.get("withdrawn"):
-                    continue
-                vid = next((a for a in adv.get("aliases", []) if a.startswith("GHSA-")), adv["id"])
-                osv = http.get_json(ingest_pypi.OSV_BUCKET.format(vid)) or {}
-                sev = ((osv.get("database_specific") or {}).get("severity") or "unknown").lower()
-                vulns.append((vid, sev, ingest_pypi._summary(adv)))
-        unique = {i: (s, t) for i, s, t in vulns}
-        findings.append({"package": f"{eco}:{name}@{version}", **({"lookalike_of": twin} if twin else {}), "advisories": [
-            {"id": i, "severity": s, "summary": t[:160]} for i, (s, t) in unique.items()]})
-    return findings
+            vid = next((a for a in adv.get("aliases", []) if a.startswith("GHSA-")), adv["id"])
+            osv = http.get_json(ingest_pypi.OSV_BUCKET.format(vid)) or {}
+            sev = ((osv.get("database_specific") or {}).get("severity") or "unknown").lower()
+            vulns.append((vid, sev, ingest_pypi._summary(adv)))
+    unique = {i: (s, t) for i, s, t in vulns}
+    return {"package": f"{eco}:{name}@{version}", **({"lookalike_of": twin} if twin else {}), "advisories": [
+        {"id": i, "severity": s, "summary": t[:160]} for i, (s, t) in unique.items()]}
 
 
 def hook_main() -> int:
@@ -360,11 +464,12 @@ def hook_main() -> int:
     try:
         event = json.load(sys.stdin)
         command = (event.get("tool_input") or {}).get("command", "") or ""
+        cwd = event.get("cwd") if isinstance(event.get("cwd"), str) else None
     except (ValueError, AttributeError) as exc:  # not a hook event: fail open, like a lookup failure
         print(f"vexgraph guard: expected a Claude Code hook event on stdin ({exc})", file=sys.stderr)
         return 0
     try:
-        findings = check(command)
+        findings = check(command, cwd)
     except Exception as exc:  # the guard must never wedge the agent; fail open and say so
         print(f"vexgraph guard could not check this install: {exc}", file=sys.stderr)
         return 0
@@ -378,12 +483,14 @@ def hook_main() -> int:
     twins = [(f["package"], f["lookalike_of"]) for f in findings if f.get("lookalike_of")]
     alt = alt_indexes(command)
     unresolved = [f["package"] for f in findings if f.get("unresolved")]
-    if (twins or alt or unresolved) and not bad:
+    opaque = [f["package"] for f in findings if f.get("opaque")]
+    if (twins or alt or unresolved or opaque) and not bad:
         reason = "; ".join([f"{p} is one letter away from {t}, which this project already uses (possible typosquat)" for p, t in twins]
                            + [f"could not tell which version of {p} this installs, so it was not checked for "
                               "advisories" for p in unresolved]
                            + [f"installs from a non-default index {u}, where a package with the same name as a "
-                              "real one can win (dependency confusion)" for u in alt])
+                              "real one can win (dependency confusion)" for u in alt]
+                           + [f"{why}; no registry or advisory lookup can vouch for it" for why in opaque])
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask",
                                                  "permissionDecisionReason": f"vexgraph guard: {reason}."}}))
         return 0
