@@ -127,6 +127,10 @@ def record(db: Store, pid: str, vid: str, decision: dict) -> dict:
     its evidence edges land together or not at all). Evidence that does not check
     out downgrades the decision to under_investigation: it fails closed."""
     _validate(decision)
+    if decision["status"] == "fixed":
+        # record() always judges a release the advisory AFFECTS, so that release cannot contain the fix.
+        raise ValueError("'fixed' means the installed version already contains the fix, but this version is in the "
+                         "advisory's affected range. Upgrade and rescan instead, or record affected / not_affected.")
     problems = check_evidence(db, pid, decision.get("evidence") or [])
     if problems:
         decision = {**decision, "status": "under_investigation", "justification": None,
@@ -191,7 +195,7 @@ def enforced(d: dict) -> dict:
     """The decision as CI and OpenVEX may act on it. An agent's not_affected is only a
     proposal until a person approves it, so until then it is exported and gated as
     under_investigation: an unreviewed "safe" call must never suppress an alert."""
-    if d["status"] == "not_affected" and d["tier"] == "3" and d["review"] in UNREVIEWED:
+    if d["status"] in ("not_affected", "fixed") and d["tier"] == "3" and d["review"] in UNREVIEWED:
         return {**d, "status": "under_investigation", "justification": None,
                 "impact_statement": f"Agent proposes not_affected; awaiting human review. {d['impact_statement'] or ''}".strip()}
     return d
