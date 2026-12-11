@@ -191,7 +191,7 @@ Relate features this uses, all in-process from Python (`pip install relate-db`):
 - **OpenVEX export**, valid against the official OpenVEX 0.2.0 JSON schema (`tests/test_openvex_schema.py` checks all three projects), and a **CI gate** (`vexgraph check <project> --fail-on affected|open` lists each failing advisory, exits 1 on failure and 2 if it could not run, such as an unknown project id or an unreadable baseline).
 - **SARIF for GitHub Code Scanning** (`vexgraph sarif`): one alert per advisory on the line that imports the package that brings it in, with VEX `not_affected` calls carried as suppressions with their justification; valid against the official SARIF 2.1.0 schema (`tests/test_sarif.py`). [More below](#alerts-in-github-code-scanning-sarif).
 - **Install guard** for coding agents: a Claude Code hook that blocks `npm install` / `pip install` of packages the registry has never heard of (hallucinated names, the slopsquatting risk) or of versions with known high or critical advisories, and asks you first when a name is one letter off a package your project already uses.
-- **MCP server** for coding agents: `get_reachable_vulns`, `explain_path`, `get_vex_evidence`, `safe_upgrade_plan`, `simulate_upgrade`, `verify_receipts`, `record_vex_decision` and more. Approving or rejecting agent proposals is deliberately not an MCP tool: that stays with a person.
+- **MCP server** for coding agents: `get_reachable_vulns`, `explain_path`, `get_vex_evidence`, `safe_upgrade_plan`, `simulate_upgrade`, `verify_receipts`, `record_vex_decision` and more. The server opens the store read-only; start it as `vexgraph mcp --write` to let the agent record proposals. Approving or rejecting agent proposals is deliberately not an MCP tool: that stays with a person.
 
 ## Questions judges ask
 
@@ -263,7 +263,9 @@ vexgraph ask owasp-juice-shop "Which critical advisory does our code actually ca
 { "mcpServers": { "vexgraph": { "command": "vexgraph", "args": ["mcp"] } } }
 ```
 
-Then ask your agent, for example, "Can I ignore GHSA-8q59-q68h-6hv4 in owasp-pygoat?" It calls `get_vex_evidence` and `explain_path`, and gets the decision, the chain and the line of code. If the web app is running, the MCP server opens the store read-only.
+Then ask your agent, for example, "Can I ignore GHSA-8q59-q68h-6hv4 in owasp-pygoat?" It calls `get_vex_evidence` and `explain_path`, and gets the decision, the chain and the line of code.
+
+The server opens the store **read-only** by default, so an agent can't change the graph by accident (the what-if `simulate_upgrade` still works: it rolls back). To let the agent record proposals with `record_vex_decision`, start it with `--write`: `"args": ["mcp", "--write"]` (or set `VEXGRAPH_MCP_WRITE=1`). Proposals still need a person to approve them with `vexgraph review`. If the web app is running, it holds the store and the MCP server stays read-only.
 
 The repo ships a project [`.mcp.json`](.mcp.json) with two servers: Vexgraph's typed tools, and Relate's own read-only MCP server on the same store. It also ships a Claude Code skill, [`.claude/skills/vexgraph/SKILL.md`](.claude/skills/vexgraph/SKILL.md), with the graph model, a tested query catalog and the rules an agent should follow (undecided means open, never approve its own calls).
 

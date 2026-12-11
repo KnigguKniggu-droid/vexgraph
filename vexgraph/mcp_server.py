@@ -3,14 +3,17 @@ dependency graph before it adds, upgrades or removes a package.
 
     python -m vexgraph.mcp_server            # stdio
 
-If the web app already holds the store for writing, this server opens it
-read-only and the record_triage tool reports that it is unavailable.
+It opens the store read-only by default, so an agent (or a judge's Claude Code
+picking up .mcp.json) can't change the committed graph by accident. Recording
+decisions needs `vexgraph mcp --write` (or VEXGRAPH_MCP_WRITE=1); without it,
+record_vex_decision answers with how to turn writes on.
 """
 
 from __future__ import annotations
 
 import functools
 import json
+import os
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
@@ -19,14 +22,40 @@ from . import queries as Q, vex
 from .store import DEFAULT_STORE, Store
 
 
-def _open() -> Store:
+WRITE_ENV = "VEXGRAPH_MCP_WRITE"
+READ_ONLY_HINT = ("error: recording is off. This MCP server opened the store read-only, which is the default so an agent "
+                  "can't change the graph by accident. Restart it as `vexgraph mcp --write` (or set VEXGRAPH_MCP_WRITE=1) "
+                  "to record decisions.")
+LOCKED_HINT = ("error: writes were asked for, but another process (usually `vexgraph serve`) holds the store for writing, "
+               "so it is open read-only; stop the web app or record from the UI.")
+writes_requested = os.environ.get(WRITE_ENV, "").strip().lower() in ("1", "true", "yes")
+
+
+def _open(write: bool) -> Store:
+    if write:
+        try:
+            return Store(DEFAULT_STORE)
+        except Exception:
+            pass  # the web app holds it: read-only beside it
+    return Store(DEFAULT_STORE, read_only=True)
+
+
+db = _open(writes_requested)
+
+
+def enable_writes() -> bool:
+    """Reopen the store writable (vexgraph mcp --write). False if another process holds it."""
+    global db, writes_requested
+    writes_requested = True
+    if not db.read_only:
+        return True
     try:
-        return Store(DEFAULT_STORE)
+        rw = Store(DEFAULT_STORE)
     except Exception:
-        return Store(DEFAULT_STORE, read_only=True)
-
-
-db = _open()
+        return False
+    db.close()
+    db = rw
+    return True
 mcp = MCPServer(
     "vexgraph",
     instructions=(
@@ -158,7 +187,19 @@ def safe_upgrade_plan(project: str) -> str:
 def simulate_upgrade(project: str, package: str, version: str) -> str:
     """What if the project installed package@version? Applied in a Relate transaction,
     measured (cleared advisories, decisions that would go stale) and rolled back."""
-    return _j(vex.simulate_upgrade(db, project, package, version))
+    if not db.read_only:
+        return _j(vex.simulate_upgrade(db, project, package, version))
+    # A what-if writes inside a transaction and rolls back, which a read-only connection refuses. Open the store
+    # writable just for this call (like `vexgraph simulate`); nothing is committed.
+    try:
+        scratch = Store(DEFAULT_STORE)
+    except Exception:
+        raise ToolError("simulate_upgrade needs a moment of write access (it rolls everything back), but another "
+                        "process (usually `vexgraph serve`) holds the store; use the web app's Simulate tab.") from None
+    try:
+        return _j(vex.simulate_upgrade(scratch, project, package, version))
+    finally:
+        scratch.close()
 
 
 @tool
@@ -176,7 +217,7 @@ def record_vex_decision(project: str, vuln_id: str, status: str, impact_statemen
     recorded as an agent proposal: a not_affected call does not clear CI or the OpenVEX export
     until a person approves it with `vexgraph review`."""
     if db.read_only:
-        return "error: the store is open read-only because the web app holds it; stop the web app or record from the UI."
+        return LOCKED_HINT if writes_requested else READ_ONLY_HINT
     try:
         return _j(vex.record(db, project, vuln_id, {
             "status": status, "justification": justification or None, "impact_statement": impact_statement,
@@ -188,7 +229,9 @@ def record_vex_decision(project: str, vuln_id: str, status: str, impact_statemen
         return f"error: {e}"
 
 
-def main() -> None:
+def main(write: bool = False) -> None:
+    if write:
+        enable_writes()
     mcp.run("stdio")
 
 
