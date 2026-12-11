@@ -806,3 +806,120 @@ dialog { padding: 0; }
 /* centred with margins, not translateX: the rise animation overwrites transform */
 .lit-toast { white-space: normal; left: 12px; right: 12px; margin: 0 auto; width: fit-content; max-width: calc(100% - 24px); transform: none; }
 .canvas-head { background: linear-gradient(rgba(9, 6, 7, .94) 78%, rgba(9, 6, 7, 0)); }
+
+/* =====================================================================
+   Spatial HUD (hud.js): on desktop the graph is a full-bleed stage and the
+   summary and side panel float over it as collapsible heads-up panels.
+   ===================================================================== */
+:root {
+  --o-home: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 11 12 4l9 7'/%3E%3Cpath d='M6 10v10h12V10'/%3E%3C/svg%3E");
+  --o-focus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5'/%3E%3Ccircle cx='12' cy='12' r='2.5'/%3E%3C/svg%3E");
+  --o-spin: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 12a8 8 0 1 1-3-6.2'/%3E%3Cpath d='M20 4v5h-5'/%3E%3C/svg%3E");
+  --o-in: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E");
+  --o-out: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E");
+  --o-chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 5l-7 7 7 7'/%3E%3C/svg%3E");
+}
+.hud-fold, .hud-peek, .orient, .orient-status { display: none; }
+.orient i, .hud-fold::before { display: block; width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
+.o-home { --m: var(--o-home); } .o-focus { --m: var(--o-focus); } .o-spin { --m: var(--o-spin); } .o-in { --m: var(--o-in); } .o-out { --m: var(--o-out); }
+
+@media (min-width: 1201px) {
+  body.spatial { --hud-l: 348px; --hud-r: 498px; overflow: hidden; }
+  body.spatial .top { position: fixed; top: 0; left: 0; right: 0; z-index: 20; pointer-events: none;
+    background: linear-gradient(rgba(7, 5, 6, .82), rgba(7, 5, 6, 0)); }
+  body.spatial .top > * { pointer-events: auto; }
+  body.spatial .layout { display: block; position: fixed; inset: 0; padding: 0; height: auto; }
+
+  /* the stage: the whole window */
+  body.spatial .canvas { position: fixed; inset: 0; border: 0; border-radius: 0; box-shadow: none; z-index: 0; height: auto; min-height: 0; }
+  body.spatial .canvas::before { background: radial-gradient(60% 55% at 0% 100%, rgba(9, 6, 7, .9), rgba(9, 6, 7, .5) 50%, transparent 80%); }
+  body.spatial #cy { left: var(--hud-l); right: var(--hud-r); top: 120px; bottom: 0; transition: left .45s var(--ease), right .45s var(--ease); }
+
+  /* graph controls and legend: a floating bar centred over the free space */
+  body.spatial .canvas-head {
+    position: absolute; z-index: 4; top: 78px; left: var(--hud-l); right: var(--hud-r); margin: 0 auto; width: fit-content; max-width: calc(100% - var(--hud-l) - var(--hud-r) - 24px);
+    padding: 8px 10px 8px 16px; border-radius: 14px; border: 1px solid var(--glass-line);
+    background: rgba(16, 12, 13, .72); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: var(--shadow);
+    flex-wrap: wrap; row-gap: 4px; column-gap: 14px; transition: left .45s var(--ease), right .45s var(--ease);
+  }
+  body.spatial .canvas-head h2 { font-size: 13px; }
+  body.spatial .canvas-head .legend { font-size: 11px; gap: 4px 12px; }
+  body.spatial .lit-toast { top: 166px; left: var(--hud-l); right: var(--hud-r); }
+  body.spatial .intro { left: calc(var(--hud-l) + 12px); bottom: 26px; max-width: min(620px, calc(100vw - var(--hud-l) - var(--hud-r) - 90px)); transition: left .45s var(--ease); }
+  body.spatial .intro-x { right: -36px; }
+
+  /* heads-up panels */
+  body.spatial .summary, body.spatial .panel {
+    position: fixed; z-index: 10; top: 78px; bottom: 14px; margin: 0;
+    background: rgba(18, 13, 15, .74); border-color: rgba(255, 255, 255, .1);
+    box-shadow: 0 30px 80px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .06);
+    transition: transform .45s var(--ease), opacity .3s var(--ease), width .45s var(--ease);
+  }
+  body.spatial .summary { left: 14px; width: 320px; padding-top: 18px; }
+  body.spatial .panel { right: 14px; width: 470px; }
+  body.spatial .summary.hud-min { transform: translateX(calc(-100% - 30px)); opacity: 0; pointer-events: none; }
+
+  .hud-fold { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 9px; border: 1px solid var(--glass-line); background: rgba(255, 255, 255, .04); color: var(--muted); cursor: pointer; flex: none; }
+  .hud-fold:hover { color: var(--paper); border-color: rgba(255, 255, 255, .25); }
+  .hud-fold::before { content: ""; --m: var(--o-chev); }
+  .hud-fold-l { position: absolute; top: 14px; right: 14px; z-index: 2; }
+  .hud-fold-r::before { transform: scaleX(-1); }
+  body:not(.spatial) .hud-fold { display: none; }
+
+  body.spatial .hud-peek {
+    display: flex; position: fixed; z-index: 11; left: 14px; top: 78px; align-items: baseline; gap: 8px; padding: 10px 16px 10px 14px;
+    border-radius: 14px; border: 1px solid var(--glass-line); background: rgba(18, 13, 15, .8); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    color: var(--paper); cursor: pointer; box-shadow: var(--shadow); transform: translateX(calc(-100% - 30px)); transition: transform .45s var(--ease);
+  }
+  body.spatial .hud-peek.on { transform: none; }
+  .hud-peek b { font-family: var(--display); font-weight: 900; font-stretch: 62%; font-size: 34px; line-height: .8; color: var(--fault); }
+  .hud-peek span { font-size: 12px; color: var(--muted); }
+
+  /* folded side panel: a rail of tab icons */
+  body.spatial .panel.hud-min { width: 62px; }
+  body.spatial .panel.hud-min .tabs { flex-direction: column; padding: 8px; border-bottom: 0; }
+  body.spatial .panel.hud-min .tabs button { font-size: 0; gap: 0; padding: 12px 0; flex: none; }
+  body.spatial .panel.hud-min .tabs button::before { margin: 0; }
+  body.spatial .panel.hud-min .tabs button.on { box-shadow: inset 2px 0 0 var(--fault); }
+  body.spatial .panel.hud-min .tab-live { display: none; }
+  body.spatial .panel.hud-min .tab.on { display: none; }
+  body.spatial .panel.hud-min .hud-fold-r { order: -1; margin: 0 auto 6px; }
+  body.spatial .panel.hud-min .hud-fold-r::before { transform: none; }
+  body.spatial .tabs { align-items: center; }
+
+  /* orientation cluster, bottom right of the free space */
+  body.spatial .orient {
+    display: flex; position: absolute; z-index: 4; right: calc(var(--hud-r) + 4px); bottom: 22px; flex-direction: column; align-items: center; gap: 10px;
+    transition: right .45s var(--ease);
+  }
+  .orient-btns { display: flex; flex-direction: column; gap: 2px; padding: 4px; border-radius: 13px; border: 1px solid var(--glass-line); background: rgba(16, 12, 13, .78); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: var(--shadow); }
+  .orient-btns button { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 9px; background: none; color: #cfc6be; cursor: pointer; transition: background .2s, color .2s; }
+  .orient-btns button:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+  .orient-btns button[aria-pressed="true"] { color: var(--fault); }
+  .orient-btns button:focus-visible { outline: 2px solid var(--amber); outline-offset: -2px; }
+  .gizmo { width: 68px; height: 68px; cursor: pointer; overflow: visible; filter: drop-shadow(0 6px 18px rgba(0, 0, 0, .6)); }
+  .gizmo > circle { fill: rgba(16, 12, 13, .7); stroke: var(--glass-line); }
+  .gizmo text { font: 800 8px var(--sans); fill: #120c0e; pointer-events: none; }
+  body.spatial .orient-status { display: block; font: 600 10.5px var(--mono); color: #bfb6ae; padding: 3px 8px; border-radius: 7px; background: rgba(255, 255, 255, .05); white-space: nowrap; }
+  .orient.flat .gizmo, .orient.flat [data-act="spin"], .orient.flat [data-act="in"], .orient.flat [data-act="out"], .orient.flat [data-act="focus"] { display: none; }
+}
+@media (min-width: 1201px) and (max-height: 760px) {
+  body.spatial .canvas-head .legend { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.spatial .summary, body.spatial .panel, body.spatial .hud-peek, body.spatial .canvas-head, body.spatial .intro, body.spatial #cy, body.spatial .orient { transition: none; }
+}
+
+/* the side panel's fold button sits in the tab bar: keep the tab styles off it */
+@media (min-width: 1201px) {
+  body.spatial .tabs .hud-fold-r { flex: none; width: 30px; height: 30px; padding: 0; margin-left: 2px; border-radius: 9px; border: 1px solid var(--glass-line); background: rgba(255, 255, 255, .04); box-shadow: none; }
+  body.spatial .tabs .hud-fold-r::before { content: ""; width: 16px; height: 16px; margin: 0; opacity: 1; background: currentColor; -webkit-mask: var(--o-chev) center / contain no-repeat; mask: var(--o-chev) center / contain no-repeat; transform: scaleX(-1); }
+  body.spatial .panel.hud-min .tabs .hud-fold-r { margin: 0 auto 6px; }
+  body.spatial .panel.hud-min .tabs .hud-fold-r::before { transform: none; }
+}
+@media (min-width: 1201px) and (max-width: 1400px) {
+  body.spatial .store-info { display: none; }
+  body.spatial .summary { width: 284px; }
+  body.spatial .panel { width: 430px; }
+  body.spatial .summary .headline { font-size: 104px; }
+}
