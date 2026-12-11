@@ -8,6 +8,120 @@ Snapshot: main at PR 17, Friday Dec 11 2026, early morning CST.
 
 ---
 
+## 0. What Vexgraph is and what it does
+
+### The problem
+
+Every dependency scanner (npm audit, Dependabot, pip-audit, OSV) works the same way: it matches installed
+versions against advisories and prints the list. On three well-known OWASP training apps that list is
+**543 advisories**. Most sit in build tools, test runners, or functions the app never calls, so teams either
+drown in the list or mute it blindly, and a muted real bug ships. The facts that settle each advisory are
+relationships: which file imports the package, through which chain the vulnerable version arrives, and who
+already decided what about it. That is a graph problem, so Vexgraph is built on one.
+
+**Who it's for:** application developers and security engineers triaging scanner output; teams that need
+VEX (Vulnerability Exploitability eXchange) statements for customers or compliance; and coding agents
+(Claude Code) that add dependencies and need to know what's safe.
+
+### The pipeline, end to end
+
+1. **Scan** (`vexgraph scan <repo URL | folder | lockfile>`). Reads npm `package-lock.json` (v2/v3) or Python
+   `requirements.txt`; resolves the full dependency tree (PyPI metadata, read from the wheel or sdist when
+   PyPI's JSON has none; unpinned deps marked `inferred`); fetches advisories from the npm advisory database,
+   PyPI's JSON API and the OSV export; scans JS/TS/Python source for imports with file and line; records
+   maintainers and CWEs.
+2. **Load into Relate.** Everything lands in one embedded Relate graph (directory store `data/graph/`).
+   Advisory text gets a vector embedding (offline hashing model, no download) and a fulltext index.
+3. **Reachability.** Variable-length traversals over `DEPENDS_ON` find every chain that brings a vulnerable
+   release into the project, and whether any source file imports something on that chain.
+4. **Tier 1 rules** (`vexgraph rules`, no AI): close what the graph proves: dev-only packages, test/build
+   tooling, no code path from any source file. Framework-loaded packages (Django `INSTALLED_APPS`, Express
+   view engine) count as used. These decisions get `medium` confidence and an OpenVEX justification.
+5. **Tier 2 symbol pre-screen:** flags advisories whose named functions never appear in the code, but leaves
+   them open.
+6. **Tier 3 Claude agent** (`vexgraph triage <project> -n N`, needs a key): works through what the rules left
+   open using 16 read-only graph tools (every tool is Cypher). It may look up prior decisions on similar
+   advisories by **vector search**. It proposes affected / not_affected / under_investigation, citing the
+   file and line.
+7. **Skeptic agent:** attacks every not_affected proposal, looking for a caller, middleware or untrusted input.
+   Both sides are stored as `Argument` nodes citing source files. A sustained objection reopens the advisory.
+8. **Receipts** (`vexgraph verify`): re-checks every cited file:line against the stored source; a citation
+   that doesn't check out fails closed to under_investigation.
+9. **Human review** (`vexgraph review`): approve, or reject with a reason. `vexgraph triage <p> --learn -n 3`
+   re-decides the open advisories most like the reviewed ones, shows the agent the verdicts, and links its new
+   decisions to them with `INFORMED_BY`. A rejection taints decisions that learned from the rejected one.
+10. **Staleness:** each decision links to the exact `Release` it judged (`FOR_VERSION`). When the lockfile
+    moves to another version, the old decision no longer applies, so it shows as stale and the advisory is
+    back in the queue.
+11. **Outputs:** OpenVEX JSON (`vexgraph openvex`), a safe upgrade plan (`vexgraph plan`), what-if upgrades in a
+    rolled-back transaction (`vexgraph simulate <p> <pkg> <version>`), a CI gate (`vexgraph check`, exit 1 on
+    affected or open; `--write-baseline` / `--baseline` to fail only on new risk), and the install guard
+    (`vexgraph guard`, a Claude Code PreToolUse hook that blocks installs of known-bad versions and of
+    packages the registry has never heard of).
+
+### The graph model (committed store, counts as of now)
+
+Nodes: `Project` (3), `SourceFile` (842, with `text` for receipts), `Package` (1,472), `Release` (2,131, one
+per package version, key `eco:name@version`), `Vuln` (497 advisories, with `embedding`, summary, details,
+ranges, fixes), `Weakness` (133 CWEs), `Maintainer` (884), `VexDecision` (270: status, justification, tier,
+model, prompt hash, review state), `Argument` (20, agent vs skeptic), `AgentRun` (3, tokens and cost).
+
+Relationships:
+
+```
+(Project)-[:DEPENDS_ON]->(Release)            direct deps
+(Release)-[:DEPENDS_ON {project}]->(Release)  resolved tree, per project
+(Project)-[:INCLUDES]->(Release)              everything installed
+(Release)-[:VERSION_OF]->(Package)
+(Package)-[:MAINTAINED_BY]->(Maintainer)
+(Project)-[:HAS_FILE]->(SourceFile)-[:IMPORTS {line, symbols}]->(Package)
+(Vuln)-[:AFFECTS]->(Release)
+(Vuln)-[:CLASSIFIED_AS]->(Weakness)
+(VexDecision)-[:ASSESSES]->(Vuln)
+(VexDecision)-[:FOR]->(Project)
+(VexDecision)-[:FOR_VERSION]->(Release)
+(VexDecision)-[:EVIDENCE]->(SourceFile)
+(VexDecision)-[:INFORMED_BY {score}]->(VexDecision)  earlier decisions or human verdicts the agent was shown (0 in the store until the RUNBOOK run)
+(Argument)-[:ABOUT]->(VexDecision), (Argument)-[:CITES]->(SourceFile)
+(AgentRun)-[:ABOUT]->(Project)
+```
+
+Indexes: uniqueness constraints on ids and keys, vector index `vuln_embedding`, fulltext `vuln_text` and
+`release_text`. Live schema: `GET /api/schema` or the MCP `graph_schema` tool.
+
+### The interfaces and how to run each
+
+| Interface | Run it | What it gives you |
+|---|---|---|
+| **CLI** | `pip install -e ".[dev]"`, then `vexgraph <cmd>` | `scan`, `seed`, `rules`, `funnel`, `triage`, `review`, `ask`, `verify`, `plan`, `simulate`, `openvex`, `check`, `guard`, `serve`, `mcp`, `export-static` (`vexgraph -h`). Read-only ones are safe on the committed store: `funnel`, `plan`, `openvex`, `verify`, `check`, `simulate` (rolls back), `guard` |
+| **Web app** (FastAPI + vanilla JS) | `vexgraph serve`, open http://127.0.0.1:8000 | Same UI as Pages, backed by the Python server (`/api/...`); can scan uploads and write decisions, so **don't use its write actions on the committed store** |
+| **GitHub Pages demo** | https://kniggukniggu-droid.github.io/vexgraph/ (built from `docs/`; locally `python -m http.server 8080 -d docs`) | No install. Relate WASM 1.6.0 rebuilds the whole graph in a Web Worker in ~2 s. Writes are refused; the in-tab agent's writes land only in the browser copy |
+| **MCP server** | `vexgraph mcp` (stdio); `.mcp.json` also wires Relate's own read-only MCP: `relate serve --mcp stdio --database data/graph --read-only` | Tools: `list_projects`, `project_vulns`, `vuln_paths`, `why_installed`, `fix_plan`, `dependents`, `similar_vulns`, `graph_schema`, `read_cypher`, `get_reachable_vulns`, `explain_path`, `get_vex_evidence`, `verify_receipts`, `safe_upgrade_plan` |
+| **Claude Code skill** | `.claude/skills/vexgraph/SKILL.md` (loads automatically in this repo) | "Are we exposed, and through which path?" recipes, including the ledger and taint queries |
+| **Install guard hook** | `examples/claude-code-settings.json` (PreToolUse → `vexgraph guard --hook`) | Exit 2 blocks the install with the reason |
+| **CI gate** | `examples/vexgraph-gate.yml` | Fails a PR on affected or new advisories, with a job summary |
+| **Relate's own tools** | README "Open the store with Relate's own tools" | Proves the store is a plain Relate database |
+
+**The UI** (same on Pages and `serve`): a header with the live Relate status, project picker and command bar;
+the summary column (headline count, timeline funnel of rules / agent / open); the graph stage (3D by default
+on desktop with WebGL, 2D cytoscape toggle; ember particle sea underneath; hero caption with Cypher / Simulate
+/ Agent shortcuts that folds away once you explore); and the side panel with tabs:
+
+- **Vulnerabilities:** the advisory list, filterable. Click one to open it.
+- **Detail:** sectioned cards for the advisory: chains that bring it in (lit up on the graph), the importing
+  file and line, the recorded decision with evidence, the agent/skeptic arguments, "Show the Cypher behind this
+  view", "copy link to this" (deep links `?project=...&vuln=...`).
+- **Cypher:** syntax-highlighted editor (Ctrl/Cmd+Enter runs) with example presets (deepest chains, vector
+  "same bug class", fulltext, ledger, etc.); results as data tables; **Show plan** gives Relate's query plan;
+  every result lights its nodes in the graph and surges the sea.
+- **Simulate:** pick a package and version; Relate begins a transaction, re-matches advisories, shows what
+  clears and which decisions go stale, then rolls back.
+- **Agent:** without a key it replays the recorded Opus run (every tool call with its Cypher). With a key
+  pasted (kept in the tab only) it runs the triage agent live from the browser via the bundled Anthropic TS
+  SDK; tools are Cypher on the WASM graph. `serve` mode uses `ANTHROPIC_API_KEY` from the environment.
+
+---
+
 ## 1. The hackathon
 
 - **Event:** Relate by Neo4j Hackathon ("Context, connected"), Devpost, online. Relate is Neo4j's open-source
@@ -37,33 +151,9 @@ Snapshot: main at PR 17, Friday Dec 11 2026, early morning CST.
   key-needing features must be shown in the video. Don't alter the Relate logo or imply Neo4j endorsement.
   Work must have started after Nov 11 (Vexgraph started Dec 9).
 
-## 2. The product
+## 2. Story, numbers and positioning
 
-**Pitch:** "Your scanner says 543 vulnerabilities. Vexgraph shows which ones your code can actually reach,
-settles the noise with evidence, and exports the result as OpenVEX."
-
-One Relate graph holds an app's source files (with imports and line numbers), its full resolved dependency
-tree, and every matching advisory. A funnel then decides each advisory:
-
-1. **Tier 1 rules (no AI):** dev-only packages, test/build tooling, packages no source file reaches. Packages
-   a framework loads by name (Django `INSTALLED_APPS`, Express view engine) count as used.
-2. **Tier 2 symbol pre-screen:** flags advisories whose named functions never appear in code, but never
-   clears them (a library can call them internally).
-3. **Tier 3 Claude agent** (16 read-only graph tools, all Cypher): proposes affected / not_affected /
-   under_investigation with file:line evidence.
-4. **Skeptic agent** attacks every not_affected, looking for a caller, middleware or untrusted input. Both
-   sides are stored as `Argument` nodes. A sustained objection reopens the advisory.
-5. **Human review** (`vexgraph review`): approve, or reject with a reason. `triage --learn` re-decides the
-   nearest advisories and links new decisions to the verdicts with `INFORMED_BY`.
-
-Around that: decisions are linked to the exact version they judged and **go stale automatically** when the
-version changes; `vexgraph verify` re-checks every file:line receipt and a bad citation **fails closed**
-to under_investigation; what-if upgrades run in a **rolled-back Relate transaction**; a safe upgrade plan;
-**OpenVEX** export (validates against the official 0.2.0 schema); `vexgraph check` CI gate (with
-`--baseline` to fail only on new risk; `examples/vexgraph-gate.yml`); an **install guard** Claude Code hook
-that blocks known-bad versions and hallucinated package names (slopsquatting) across npm/pnpm/yarn/bun/pip/
-uv/poetry/npx/uvx/dlx; an **MCP server**; a Claude Code skill (`.claude/skills/vexgraph`); and the
-**GitHub Pages demo** that runs real Relate WASM on the whole graph with a live in-tab agent.
+Section 0 explains what the product does. This section is what we tell judges about it.
 
 **The demo story (used everywhere: landing view, video, thumbnail):** qs `GHSA-hrpp-h998-j3pp` in OWASP
 NodeGoat. No file requires qs, so a plain import check calls it safe. But Express parses every query string
