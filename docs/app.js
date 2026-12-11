@@ -198,39 +198,47 @@ function renderSummary(ov, vulns, plan) {
   const attention = f.affected + f.open + f.under_investigation;
   const step = (n, text, cls = "") => `<div class="step ${cls}"><span>${text}</span><b>${n}</b><div class="w"><i style="width:${(100 * n) / (f.advisories || 1)}%"></i></div></div>`;
   const seg = (n, cls) => `<i class="reach-${cls}" style="width:${(100 * n) / total}%"></i>`;
+  const rc = ov.receipts;
   $("#summary").innerHTML = `
-    <div class="headline">${attention}</div>
-    <div class="headline-label">of <b>${f.advisories}</b> advisories still need you: ${f.affected} confirmed affected, ${f.open + f.under_investigation} not yet settled. Undecided never counts as safe.</div>
-    <div class="funnel">
-      ${step(f.advisories, "Advisories matching installed versions")}
-      ${step(f.tier1, "Cleared by rules: dev-only, or no code path imports it")}
-      ${step(f.tier2, "Pre-screened by symbol check: named functions unused, still open")}
-      ${step(f.agent, "Decided by the Claude agent, with evidence", "agent")}
-      ${f.awaiting_review ? step(f.awaiting_review, "Agent proposals awaiting your review") : ""}
-      ${f.human ? step(f.human, "Decided by a person") : ""}
-      ${step(f.affected, "Affected: fix these", "hot")}
-      ${step(f.open + f.under_investigation, "Open or under investigation")}
-      ${f.stale ? step(f.stale, "Stale: decided on a version no longer installed") : ""}
+    <div class="bento">
+      <div class="tile t-loud">
+        <div class="headline">${attention}</div>
+        <div class="headline-label">of <b>${f.advisories}</b> advisories still need you</div>
+        <div class="loud-sub">${f.affected} affected · ${f.open + f.under_investigation} unsettled</div>
+      </div>
+      <div class="tile t-pkg"><b>${ov.releases.toLocaleString()}</b><span>packages</span></div>
+      <div class="tile t-dir"><b>${ov.direct}</b><span>direct deps</span></div>
+      <div class="tile t-fun funnel">
+        ${step(f.advisories, "Advisories matched")}
+        ${step(f.tier1, "Cleared by rules")}
+        ${step(f.tier2, "Symbol-checked, open")}
+        ${step(f.agent, "Decided by the agent", "agent")}
+        ${f.awaiting_review ? step(f.awaiting_review, "Awaiting your review") : ""}
+        ${f.human ? step(f.human, "Decided by a person") : ""}
+        ${step(f.affected, "Affected", "hot")}
+        ${f.stale ? step(f.stale, "Stale decisions") : ""}
+        ${rc?.citations ? `<p class="hint receipts${rc.failed.length ? " bad" : ""}" title="file:line citations re-checked against the stored source">${rc.verified}/${rc.citations} citations re-checked${rc.failed.length ? `, ${rc.failed.length} no longer hold` : ""}</p>` : ""}
+      </div>
+      <div class="tile t-rch">
+        <h3>Reachability</h3>
+        <div class="bar">${seg(used, "used")}${seg(reach, "reachable")}${seg(tests, "test-only")}${seg(cold, "unreferenced")}</div>
+        <div class="bar-key"><span><i class="k-used"></i>${used} imported</span><span><i class="k-reachable"></i>${reach} via a package</span><span><i class="k-test-only"></i>${tests} tests</span><span><i class="k-unreferenced"></i>${cold} no path</span></div>
+      </div>
+      <div class="tile t-fix">
+        <h3>Change one dependency</h3>
+        ${plan.slice(0, 3).map((p) => `
+          <div class="fix" data-pkg="${esc(p.dependency)}" tabindex="0" role="button" title="${p.exclusive} advisories come in only through it (${p.vulns} in total)">
+            <span class="fix-name">${esc(p.dependency)}@${esc(p.version)}</span>
+            <span class="fix-n">${p.exclusive}</span>
+            <span class="fix-sub">of ${p.vulns} come only through it</span>
+          </div>`).join("") || `<div class="empty">No vulnerable chains.</div>`}
+      </div>
     </div>
-    <h3>Code reachability</h3>
-    <div class="bar">${seg(used, "used")}${seg(reach, "reachable")}${seg(tests, "test-only")}${seg(cold, "unreferenced")}</div>
-    <div class="bar-key"><span>${used} imported directly</span><span>${reach} via an imported package</span><span>${tests} tests only</span><span>${cold} no code path</span></div>
-    <div class="stats">
-      <div class="stat"><b>${ov.releases.toLocaleString()}</b><span>packages installed</span></div>
-      <div class="stat"><b>${ov.direct}</b><span>direct dependencies</span></div>
-    </div>
-    ${ov.receipts?.citations ? `<p class="hint receipts${ov.receipts.failed.length ? " bad" : ""}">Receipts: ${ov.receipts.verified}/${ov.receipts.citations} file:line citations re-checked against the stored source${ov.receipts.failed.length ? `, ${ov.receipts.failed.length} no longer hold` : ""}.</p>` : ""}
-    <h3>Change one dependency</h3>
-    ${plan.slice(0, 5).map((p) => `
-      <div class="fix" data-pkg="${esc(p.dependency)}">
-        <span class="fix-name">${esc(p.dependency)}@${esc(p.version)}</span>
-        <span class="fix-n">${p.exclusive}</span>
-        <span class="fix-sub">${p.exclusive} advisories come in only through it (${p.vulns} in total)</span>
-      </div>`).join("") || `<div class="empty">No vulnerable chains.</div>`}
-    <h3 style="margin-top:20px">Top weakness classes</h3>
-    <div>${(ov.top_weaknesses || []).map((w) => `<span class="tag">${esc(w.cwe)} · ${w.n}</span>`).join(" ") || `<span class="hint">No CWE data.</span>`}</div>
   `;
-  document.querySelectorAll(".fix").forEach((el) => el.addEventListener("click", () => showPackage(el.dataset.pkg)));
+  document.querySelectorAll(".fix").forEach((el) => {
+    el.addEventListener("click", () => showPackage(el.dataset.pkg));
+    el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showPackage(el.dataset.pkg); } });
+  });
 }
 
 /* ---------- list ---------- */
@@ -255,7 +263,7 @@ function renderList() {
 $("#f-text").addEventListener("input", renderList);
 
 /* ---------- graph ---------- */
-const COLORS = { used: "#ff3352", reachable: "#ffa0ae", "test-only": "#5c5658", unreferenced: "#5c5658" };
+const COLORS = { used: "#d4163a", reachable: "#f3f4f6", "test-only": "#a59b9c", unreferenced: "#a59b9c" };
 
 async function renderGraph() {
   const g = await api(`/api/projects/${state.project}/graph`);
@@ -270,19 +278,21 @@ async function renderGraph() {
     maxZoom: 1.8,
     minZoom: 0.15,
     style: [
-      { selector: "node", style: { "background-color": "#9b9496", label: "data(label)", color: "#cfc7c1", "font-size": 9, "font-family": "JetBrains Mono, monospace", width: 10, height: 10, "text-valign": "bottom", "text-margin-y": 3, "text-background-color": "#0b0809", "text-background-opacity": 0.85, "text-background-padding": 1, "text-background-shape": "roundrectangle", "min-zoomed-font-size": 7 } },
-      { selector: "node[kind='project']", style: { "background-color": "#f4efe8", width: 26, height: 26, "font-size": 13, "font-weight": 700, color: "#f4efe8" } },
+      { selector: "node", style: { "background-color": "#7b6363", label: "data(label)", color: "#221010", "font-size": 9, "font-family": "JetBrains Mono, monospace", width: 10, height: 10, "text-valign": "bottom", "text-margin-y": 3, "text-background-color": "#f3f4f6", "text-background-opacity": 0.85, "text-background-padding": 1, "text-background-shape": "roundrectangle", "min-zoomed-font-size": 7 } },
+      { selector: "node[kind='project']", style: { "background-color": "#221010", width: 26, height: 26, "font-size": 13, "font-weight": 700, color: "#221010" } },
       { selector: "node[kind='vuln']", style: { "background-color": "data(color)", shape: "diamond", width: 13, height: 13, label: "" } },
       { selector: "node[kind='vuln'][reach='used']", style: { width: 17, height: 17 } },
-      { selector: "node[kind='file']", style: { "background-color": "#82aaff", shape: "round-rectangle", width: 12, height: 9, color: "#82aaff" } },
+      { selector: "node[kind='vuln'][reach='reachable']", style: { "border-width": 2, "border-color": "#d4163a" } },
+      { selector: "node[kind='file']", style: { "background-color": "#221010", shape: "round-rectangle", width: 12, height: 9, color: "#221010" } },
       { selector: "node[?dev]", style: { opacity: 0.55 } },
-      { selector: "edge", style: { width: 1, "line-color": "#3a3234", "curve-style": "bezier", "target-arrow-shape": "triangle", "target-arrow-color": "#3a3234", "arrow-scale": 0.6 } },
-      { selector: "edge[type='AFFECTS']", style: { "line-color": "#5e1424", "target-arrow-color": "#5e1424", "line-style": "dashed" } },
-      { selector: "edge[type='IMPORTS']", style: { "line-color": "#2e4470", "target-arrow-color": "#2e4470" } },
+      { selector: "edge", style: { width: 1, "line-color": "#cac6c7", "curve-style": "bezier", "target-arrow-shape": "triangle", "target-arrow-color": "#cac6c7", "arrow-scale": 0.6 } },
+      { selector: "edge[type='AFFECTS']", style: { "line-color": "#e8a9b5", "target-arrow-color": "#e8a9b5", "line-style": "dashed" } },
+      { selector: "edge[type='IMPORTS']", style: { "line-color": "#9c8c8c", "target-arrow-color": "#9c8c8c" } },
       { selector: ".faded", style: { opacity: 0.12 } },
-      { selector: "edge.hot", style: { "line-color": "#ff3352", "target-arrow-color": "#ff3352", width: 2.5, opacity: 1 } },
-      { selector: "node.hot", style: { "border-width": 2, "border-color": "#ff3352", opacity: 1 } },
-      { selector: "node.twin", style: { "border-width": 3, "border-color": "#f4efe8", opacity: 1, "z-index": 20, label: "data(label)", color: "#f4efe8", "font-size": 11, "text-background-color": "#0b0809", "text-background-opacity": 0.85, "text-background-padding": 3 } },
+      { selector: "edge.hot", style: { "line-color": "#221010", "target-arrow-color": "#221010", width: 2.5, opacity: 1 } },
+      { selector: "node.hot", style: { "background-color": "#c6e400", "border-width": 2, "border-color": "#221010", opacity: 1, "z-index": 10 } },
+      { selector: "node.hot[kind='vuln'][reach='used']", style: { "background-color": "#d4163a" } },
+      { selector: "node.twin", style: { "border-width": 3, "border-color": "#221010", opacity: 1, "z-index": 20, label: "data(label)", color: "#221010", "font-size": 11, "text-background-color": "#f3f4f6", "text-background-opacity": 0.85, "text-background-padding": 3 } },
     ],
     layout: { name: "cose", animate: false, nodeRepulsion: 14000, nodeOverlap: 20, idealEdgeLength: 54, numIter: 1200, randomize: true },
   });
@@ -298,14 +308,33 @@ async function renderGraph() {
   state.cy.on("mouseover mouseout", "node", (evt) => dispatchEvent(new CustomEvent("vex:hover", { detail: evt.type === "mouseover" ? evt.target.id() : null })));
 }
 
+// The legend chips are filters: each hides one kind of node in the graph (2D and 3D).
+// "Not referenced" is the old "Hide unreferenced" checkbox, which stays as its state.
+const kindOf = (d) => d.kind === "vuln" ? (d.reach === "used" || d.reach === "reachable" ? d.reach : "cold") : d.kind;
+function hiddenKinds() {
+  const off = new Set([...document.querySelectorAll(".chip[aria-pressed='false']")].map((c) => c.dataset.kind));
+  if ($("#hide-cold").checked) off.add("cold");
+  return off;
+}
 function applyHideCold() {
   if (!state.cy) return;
-  const hide = $("#hide-cold").checked;
+  const off = hiddenKinds();
   state.cy.batch(() => {
-    state.cy.nodes("[kind='vuln']").forEach((n) => n.style("display", hide && n.data("reach") !== "used" && n.data("reach") !== "reachable" ? "none" : "element"));
+    state.cy.nodes().forEach((n) => n.style("display", n.data("kind") !== "project" && off.has(kindOf(n.data())) ? "none" : "element"));
   });
+  dispatchEvent(new CustomEvent("vex:filter"));
 }
-$("#hide-cold").addEventListener("change", applyHideCold);
+$("#hide-cold").addEventListener("change", () => {
+  const chip = document.querySelector('.chip[data-kind="cold"]');
+  if (chip) chip.setAttribute("aria-pressed", String(!$("#hide-cold").checked));
+  applyHideCold();
+});
+document.querySelectorAll(".chip").forEach((c) => c.addEventListener("click", () => {
+  const on = c.getAttribute("aria-pressed") !== "false";
+  c.setAttribute("aria-pressed", String(!on));
+  if (c.dataset.kind === "cold") $("#hide-cold").checked = on;
+  applyHideCold();
+}));
 $("#fit").addEventListener("click", () => state.cy && state.cy.fit(undefined, 30));
 
 function highlightChains(chains, extraIds = []) {

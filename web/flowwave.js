@@ -1,8 +1,8 @@
 // Ember sea: a field of glowing particles rolling under the risk graph.
 // Adapted from the "Flow Wave" scene structure (getlayers.ai, free licence): a flat sheet of
-// points displaced by two octaves of 3D simplex noise, additive soft points coloured by height,
+// points displaced by two octaves of 3D simplex noise, soft points coloured by height,
 // streamed toward the camera, parted by the cursor, faded in on load. Recoloured to Vexgraph's
-// fault red and amber, written in plain WebGL (no three.js), and tied to the graph: when a query,
+// mute and crimson on the light ground, written in plain WebGL (no three.js), and tied to the graph: when a query,
 // a simulation or the agent lights nodes, a shockwave runs through the sea and the swell rises.
 (() => {
   const stage = document.querySelector(".canvas");
@@ -16,8 +16,8 @@
 
   // Fixed parameters (the Flow Wave constants, retuned for a dark stage that must stay readable).
   const K = {
-    colorLow: [0.26, 0.03, 0.07], colorHigh: [1.0, 0.20, 0.32], colorCrest: [1.0, 0.80, 0.83],
-    opacity: 0.75, pointSize: 6.5, brightness: 1.0, waveHeight: 3.0, flow: 1.0, scale: 0.275,
+    colorLow: [0.48, 0.39, 0.39], colorHigh: [0.83, 0.09, 0.23], colorCrest: [0.13, 0.06, 0.06],
+    opacity: 0.32, pointSize: 6.5, brightness: 1.0, waveHeight: 3.0, flow: 1.0, scale: 0.275,
     cam: [0, 4.6, 16], look: [0, 2.2, 0], fov: 45, parallax: 1.2, pointerRadius: 6.0, pointerStrength: 0.9,
   };
 
@@ -69,7 +69,7 @@ void main(){
   float lift = smoothstep(-3.0, 4.5, h + aRnd * 1.5);
   vec3 col = mix(uColLow, uColHigh, lift);
   col = mix(col, uColCrest, clamp(ring * 1.4 + fall * uAct * 0.6, 0.0, 1.0));
-  vColor = col * (1.0 + uHeat * 0.8);
+  vColor = mix(col, uColCrest, clamp(uHeat * 0.35, 0.0, 1.0));
   // fade with depth and toward the sheet's sides, like the scene's fog
   vFade = (1.0 - smoothstep(14.0, 30.0, -mv.z)) * (1.0 - smoothstep(9.0, 15.0, abs(pos.x))) * smoothstep(0.5, 3.0, -mv.z);
   gl_PointSize = max(uSize * (10.0 / -mv.z) * (0.7 + aRnd * 0.6) * (1.0 + ring), 1.2) * uDpr;
@@ -83,8 +83,8 @@ void main(){
   vec2 xy = gl_PointCoord - 0.5; float ll = length(xy);
   if (ll > 0.5) discard;
   float a = smoothstep(0.5, 0.1, ll);
-  float al = vFade * a * uOpacity * uAppear;
-  gl_FragColor = vec4(vColor * uBrightness * al, al);
+  float al = vFade * a * uOpacity * uAppear * uBrightness;
+  gl_FragColor = vec4(vColor * al, al);
 }`;
 
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
@@ -119,7 +119,7 @@ void main(){
   gl.uniform1f(U.uRepelR, K.pointerRadius); gl.uniform1f(U.uRepelS, K.pointerStrength);
   gl.uniform3fv(U.uColLow, K.colorLow); gl.uniform3fv(U.uColHigh, K.colorHigh); gl.uniform3fv(U.uColCrest, K.colorCrest);
   gl.uniform1f(U.uOpacity, K.opacity);
-  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.disable(gl.DEPTH_TEST);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);  // normal (premultiplied) blending: additive glow vanishes on a light ground gl.disable(gl.DEPTH_TEST);
 
   // tiny matrix helpers (column-major, as WebGL wants)
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
