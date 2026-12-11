@@ -205,7 +205,8 @@ void main(){
     gl.uniform1f(U.uHeat, S.heat);
     gl.uniform1f(U.uAct, P.act);
     gl.uniform3fv(U.uCursor, P.world);
-    const dim = document.body.dataset.view === "3d" ? 0.7 : 1;
+    // quieter on phones and in 2D, where sea particles would read as graph nodes
+    const dim = document.body.dataset.view === "3d" ? 0.7 : W / dpr < 760 ? 0.38 : 0.6;
     gl.uniform1f(U.uBrightness, K.brightness * dim);
     gl.uniform1f(U.uAppear, still ? 1 : Math.max(0, Math.min(1, ((now - S.born) / 1000 - 0.2) / 1.4)));
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);

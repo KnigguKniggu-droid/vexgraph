@@ -923,3 +923,26 @@ dialog { padding: 0; }
   body.spatial .panel { width: 430px; }
   body.spatial .summary .headline { font-size: 104px; }
 }
+
+/* ---- polish after PR 31 ---- */
+/* desktop: the hero's three shortcuts keep their labels on one line */
+.go span { white-space: nowrap; }
+.intro-go { max-width: 100%; }
+.go { flex: 1 1 auto; min-width: 0; }
+@media (min-width: 1201px) { body.spatial .intro { max-width: min(640px, calc(100vw - var(--hud-l) - var(--hud-r) - 96px)); } }
+/* phones: brand and live status share the first row, shortcuts stay one tidy row, graph gets the room */
+@media (max-width: 760px) {
+  .top { row-gap: 10px; column-gap: 10px; }
+  .brand { font-size: 21px; gap: 8px; }
+  .brand svg { width: 24px; height: 24px; }
+  .live-pill { order: 0; margin-left: auto; padding: 5px 9px; font-size: 11px; border-radius: 9px; }
+  .picker { flex: 1 1 100%; }
+  .picker select { padding-top: 9px; padding-bottom: 9px; }
+  .hero-q { font-size: 36px; margin-bottom: 8px; }
+  .intro { padding: 16px 40px 14px 14px; }
+  .intro p { font-size: 13px; margin-bottom: 12px; }
+  .go { flex: 1 1 0; padding: 10px 8px; align-items: center; text-align: center; }
+  .go span { font-size: 12.5px; white-space: normal; line-height: 1.2; }
+  .go small { display: none; }
+  #cy, .cy3d { height: 62vh; }
+}
