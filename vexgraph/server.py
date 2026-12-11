@@ -62,7 +62,7 @@ def _call(fn, *args, **kw):
     try:
         return fn(*args, **kw)
     except KeyError as e:
-        raise HTTPException(404, f"Not found: {e}")
+        raise HTTPException(404, f"Not found: {e.args[0] if e.args else e}")
     except (ValueError, PermissionError) as e:
         raise HTTPException(400, str(e))
     except HTTPException:

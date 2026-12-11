@@ -81,3 +81,9 @@ import pytest
 ])
 def test_every_major_installer_is_parsed(command, expected):
     assert guard._targets(command) == expected
+
+
+def test_hook_fails_open_on_bad_stdin(monkeypatch, capsys):
+    monkeypatch.setattr("sys.stdin", io.StringIO("not json"))
+    assert guard.hook_main() == 0
+    assert "expected a Claude Code hook event" in capsys.readouterr().err

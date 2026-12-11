@@ -187,7 +187,7 @@ Relate features this uses, all in-process from Python (`pip install relate-db`):
 - **Living decisions.** A decision points at the exact version it judged. Bump the version and the decision goes stale by itself. No bookkeeping, it's one pattern match.
 - **What-if upgrades.** It shows which advisories a bump clears and which decisions would go stale. This runs in a Relate transaction that is rolled back.
 - **Safe upgrade plan:** the minimum bumps that clear everything still open or affected.
-- **OpenVEX export**, valid against the official OpenVEX 0.2.0 JSON schema (`tests/test_openvex_schema.py` checks all three projects), and a **CI gate** (`vexgraph check <project> --fail-on affected|open`, exit 1 on failure).
+- **OpenVEX export**, valid against the official OpenVEX 0.2.0 JSON schema (`tests/test_openvex_schema.py` checks all three projects), and a **CI gate** (`vexgraph check <project> --fail-on affected|open`, exit 1 on failure, exit 2 if it could not run, such as an unknown project id).
 - **Install guard** for coding agents: a Claude Code hook that blocks `npm install` / `pip install` of packages the registry has never heard of (hallucinated names, the slopsquatting risk) or of versions with known high or critical advisories, and asks you first when a name is one letter off a package your project already uses.
 - **MCP server** for coding agents: `get_reachable_vulns`, `explain_path`, `get_vex_evidence`, `safe_upgrade_plan`, `simulate_upgrade`, `verify_receipts`, `record_vex_decision` and more. Approving or rejecting agent proposals is deliberately not an MCP tool: that stays with a person.
 
@@ -240,10 +240,9 @@ vexgraph scan ./package-lock.json --name my-app  # lockfile only: no code reacha
 
 ### The Claude agent (optional, needs your own key)
 
-- **Where the key goes:** on the Pages demo, the key box at the top of the Agent tab (kept in that tab's memory only, sent only to api.anthropic.com, never stored); locally, the `ANTHROPIC_API_KEY` environment variable or `ant auth login`.
+- **Where the key goes:** on the Pages demo, the key box at the top of the Agent tab (kept in that tab's memory only, sent only to api.anthropic.com, never stored); locally, the `ANTHROPIC_API_KEY` environment variable in the shell where you start `vexgraph serve` or run `vexgraph triage` (or sign in once with `ant auth login`). Never commit it.
 - **Provider and model:** Anthropic, `claude-sonnet-5-5` by default (Opus 5.5 selectable on Pages), to keep a run on your key cheap. Set `VEXGRAPH_MODEL=claude-opus-5-5` for the model the committed benchmark run used. Each run prints its token count and estimated cost, and stores both on the run.
 - **Reproduce the benchmark's agent column:** `VEXGRAPH_MODEL=claude-opus-5-5 python bench/agent_run.py` decides the 22 labelled advisories the rules left open (the agent sees advisory ids, never the labels), runs the skeptic on every not_affected call, then `python bench/run.py` scores it. `--dry-run` lists the advisories without calling the API.
-- **Where the key goes:** the environment variable `ANTHROPIC_API_KEY` in the shell where you start `vexgraph serve` (or sign in once with `ant auth login`). Never commit it.
 - **Without a key:** everything except live agent runs works. The **Run the triage agent** button replays the recorded run stored in the graph and labels it as recorded.
 
 ```bash
