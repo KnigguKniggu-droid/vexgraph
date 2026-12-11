@@ -118,7 +118,7 @@ def test_wrapped_installs_are_still_seen(command, expected):
 
 
 def test_extra_index_asks_the_user(monkeypatch, capsys):
-    monkeypatch.setattr(guard, "check", lambda command: [])
+    monkeypatch.setattr(guard, "check", lambda command, cwd=None: [])
     assert _hook(monkeypatch, "pip install --extra-index-url https://pkgs.example.com/simple internal-lib") == 0
     out = json.loads(capsys.readouterr().out)["hookSpecificOutput"]
     assert out["permissionDecision"] == "ask" and "dependency confusion" in out["permissionDecisionReason"]
@@ -197,3 +197,65 @@ def test_partial_v_version_is_a_range_not_a_dist_tag(monkeypatch):
     assert guard._npm_version("lodash", "v4.17") == "4.17.21"
     assert guard._npm_version("lodash", "v4.16") == "4.16.0"
     assert seen == []
+
+
+# Issue #54: requirement files, URLs, VCS checkouts, archives and local paths used to exit 0 with no check.
+@pytest.mark.parametrize("command,files,opaque", [
+    ("pip install -r requirements.txt", ["requirements.txt"], 0),
+    ("pip install -rrequirements.txt -c constraints.txt", ["requirements.txt", "constraints.txt"], 0),
+    ("python -m pip install --requirement=req/dev.txt", ["req/dev.txt"], 0),
+    ("pip install -e git+https://github.com/x/y.git#egg=y", [], 1),
+    ("pip install --editable=.", [], 1),
+    ("pip install -e .", [], 1),
+    ("pip install git+https://github.com/x/y.git", [], 1),
+    ("pip install ./dist/pkg-1.0-py3-none-any.whl", [], 1),
+    ("pip install https://example.com/pkg.tar.gz", [], 1),
+    ("npm i ./pkg.tgz", [], 1),
+    ("npm i https://example.com/x.tgz", [], 1),
+    ("npm i github:user/repo", [], 1),
+    ("npm i user/repo", [], 1),
+    ("npm i x@git+https://github.com/user/repo.git", [], 1),
+    ("npm i lodash", [], 0),
+])
+def test_files_and_unverifiable_sources_are_seen(command, files, opaque):
+    _, got_files, got_opaque = guard._analyse(command)
+    assert got_files == files and len(got_opaque) == opaque
+
+
+def _bad_django(monkeypatch):
+    monkeypatch.setattr(guard, "exists", lambda eco, name: True)
+    monkeypatch.setattr(guard, "known_names", lambda eco: set())
+    monkeypatch.setattr(guard.ingest_pypi, "_release_json", lambda name, ver: {
+        "info": {"version": ver or "9.9"}, "vulnerabilities": [{"id": "GHSA-6r97-cj55-9hrq", "aliases": [], "summary": "bad"}]
+        if (name, ver) == ("django", "1.11") else []})
+    monkeypatch.setattr(guard.http, "get_json", lambda url, use_cache=True: {"database_specific": {"severity": "CRITICAL"}})
+
+
+def _hook_in(monkeypatch, command, cwd):
+    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps({"tool_input": {"command": command}, "cwd": str(cwd)})))
+    return guard.hook_main()
+
+
+def test_requirements_file_is_read_and_checked(monkeypatch, tmp_path, capsys):
+    _bad_django(monkeypatch)
+    (tmp_path / "base.txt").write_text("django==1.11 \\\n    --hash=sha256:aaaa\n", encoding="utf-8")
+    (tmp_path / "requirements.txt").write_text("﻿-r base.txt\nrequests==2.31.0\n", encoding="utf-8")
+    assert _hook_in(monkeypatch, "pip install -r requirements.txt", tmp_path) == 2
+    err = capsys.readouterr().err
+    assert "pypi:django@1.11" in err and "GHSA-6r97-cj55-9hrq" in err
+
+
+def test_unreadable_requirements_file_asks(monkeypatch, tmp_path, capsys):
+    _bad_django(monkeypatch)
+    assert _hook_in(monkeypatch, "pip install -r missing.txt", tmp_path) == 0
+    reason = json.loads(capsys.readouterr().out)["hookSpecificOutput"]
+    assert reason["permissionDecision"] == "ask" and "could not read missing.txt" in reason["permissionDecisionReason"]
+
+
+@pytest.mark.parametrize("command", ["pip install -e git+https://github.com/x/y.git#egg=y", "npm i ./pkg.tgz",
+                                     "npm i github:user/repo", "pip install ./dist/pkg.whl"])
+def test_unverifiable_sources_ask_instead_of_passing_silently(monkeypatch, tmp_path, capsys, command):
+    _bad_django(monkeypatch)
+    assert _hook_in(monkeypatch, command, tmp_path) == 0
+    reason = json.loads(capsys.readouterr().out)["hookSpecificOutput"]
+    assert reason["permissionDecision"] == "ask" and "no registry or advisory lookup can vouch" in reason["permissionDecisionReason"]
