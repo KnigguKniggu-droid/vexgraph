@@ -195,12 +195,14 @@ function renderSummary(ov, vulns, plan) {
   const count = (lvl) => uniq.filter((v) => v.reach === lvl).length;
   const used = count("used"), reach = count("reachable"), tests = count("test-only"), cold = count("unreferenced");
   const total = uniq.length || 1;
-  const attention = f.affected + f.open + f.under_investigation;
+  // need_person is what CI and OpenVEX enforce: an agent's "safe" call counts until a person signs it
+  const attention = f.need_person ?? (f.affected + f.open + f.under_investigation);
+  const pending = f.agent_safe_pending || 0;
   const step = (n, text, cls = "") => `<div class="step ${cls}"><span>${text}</span><b>${n}</b><div class="w"><i style="width:${(100 * n) / (f.advisories || 1)}%"></i></div></div>`;
   const seg = (n, cls) => `<i class="reach-${cls}" style="width:${(100 * n) / total}%"></i>`;
   $("#summary").innerHTML = `
     <div class="headline">${attention}</div>
-    <div class="headline-label">of <b>${f.advisories}</b> advisories still need you: ${f.affected} confirmed affected, ${f.open + f.under_investigation} not yet settled. Undecided never counts as safe.</div>
+    <div class="headline-label">of <b>${f.advisories}</b> advisories still need you: ${f.affected} confirmed affected, ${f.open + f.under_investigation} not yet settled${pending ? `, ${pending} agent "safe" call${pending === 1 ? "" : "s"} waiting for your sign-off` : ""}. Undecided never counts as safe.</div>
     <div class="funnel">
       ${step(f.advisories, "Advisories matching installed versions")}
       ${step(f.tier1, "Cleared by rules: dev-only, or no code path imports it")}
