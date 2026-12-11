@@ -130,7 +130,7 @@
     var period = this.measure.getComputedTextLength();
     if (!(period > 0)) return;
     var len = this.path.getTotalLength();
-    var copies = Math.ceil(len / period) + 2;
+    var copies = Math.ceil(len / period) + 1;
     if (copies !== this.copies || period !== this.straight) {
       this.straight = period;
       while (this.tp.firstChild) this.tp.removeChild(this.tp.firstChild);

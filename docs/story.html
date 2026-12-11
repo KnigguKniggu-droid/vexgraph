@@ -9,127 +9,135 @@
   <meta name="referrer" content="no-referrer">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400..900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Cpath d=%22M2 20 L10 14 L15 19 L21 8 L30 13%22 fill=%22none%22 stroke=%22%23ff3352%22 stroke-width=%223.5%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Cpath d=%22M2 20 L10 14 L15 19 L21 8 L30 13%22 fill=%22none%22 stroke=%22%23d4163a%22 stroke-width=%223.5%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
   <style>
     :root {
-      --ink: #0d1014; --ink-2: #151a20; --ink-3: #1d232b; --line: #2a313b;
-      --paper: #f4efe8; --muted: #a39b96; --fault: #ff3352; --amber: #ffa0ae; --ok: #7fd1ae;
+      --ground: #f3f4f6; --surface: #ebecee; --ink: #221010; --mute: #7b6363; --rule: #cac6c7;
+      --base: #d4163a; --base-text: #d00e37; --on-base: #f3f4f6; --lime: #c6e400; --lime-text: #607000;
       --sans: "Hanken Grotesk", "Helvetica Neue", Arial, sans-serif; --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+      --ease: cubic-bezier(.2,.7,.2,1);
     }
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--ink); color: var(--paper); font: 17px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+    html { background: var(--ground); }
+    body { margin: 0; background: var(--ground); color: var(--ink); font: 17px/1.55 var(--sans); -webkit-font-smoothing: antialiased;
+      transition: background-color .7s var(--ease), color .7s var(--ease); }
+    /* the ground shifts with the section in view: light → surface → crimson (never near-black) */
+    body[data-ground="surface"] { background: var(--surface); }
+    body[data-ground="base"] { background: var(--base); color: var(--on-base); }
     a { color: inherit; }
     img { display: block; max-width: 100%; }
     .wrap { width: min(1180px, 100% - 48px); margin: 0 auto; }
+    :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; box-shadow: 0 0 0 6px var(--lime); border-radius: 6px; }
+    body[data-ground="base"] :focus-visible { outline-color: var(--on-base); }
 
     /* nav */
-    nav { position: fixed; inset: 16px 0 auto; z-index: 10; }
-    nav .bar { display: flex; align-items: center; gap: 28px; padding: 10px 12px 10px 18px; border: 1px solid var(--line);
-      background: rgba(13,16,20,.72); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-radius: 12px; }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 19px; text-decoration: none; }
-    nav .links { display: flex; gap: 22px; margin-left: auto; font-size: 15px; color: var(--muted); }
-    nav .links a { text-decoration: none; } nav .links a:hover { color: var(--paper); }
-    .cta { display: inline-flex; align-items: center; gap: 10px; background: var(--fault); color: #160803; font-weight: 700;
-      text-decoration: none; padding: 12px 20px; border-radius: 8px; transition: transform .15s ease, box-shadow .15s ease; }
-    .cta:hover { transform: translateY(-1px); box-shadow: 0 10px 30px -10px rgba(255,51,82,.7); }
+    nav { position: fixed; inset: 16px 0 auto; z-index: 20; }
+    nav .bar { display: flex; align-items: center; gap: 28px; padding: 8px 8px 8px 16px; border: 1px solid var(--rule);
+      background: rgba(243,244,246,.82); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-radius: 999px; color: var(--ink); }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; text-decoration: none; }
+    nav .links { display: flex; gap: 22px; margin-left: auto; font-size: 15px; color: var(--mute); }
+    nav .links a { text-decoration: none; } nav .links a:hover { color: var(--ink); }
+    .cta { display: inline-flex; align-items: center; gap: 10px; background: var(--base); color: var(--on-base); font-weight: 700;
+      text-decoration: none; padding: 13px 22px; border-radius: 999px; transition: transform .15s ease, background-color .15s ease; }
+    .cta:hover { transform: translateY(-1px); background: #b8102f; }
     nav .cta { padding: 9px 16px; font-size: 15px; }
-    .textlink { font-weight: 600; text-decoration: none; border-bottom: 1px solid var(--line); padding-bottom: 2px; }
-    .textlink:hover { border-color: var(--paper); }
+    .textlink { font-weight: 600; text-decoration: none; border-bottom: 1.5px solid currentColor; padding-bottom: 2px; }
+    .ghost { display: inline-flex; align-items: center; font-weight: 650; text-decoration: none; padding: 11.5px 20px; border-radius: 999px; border: 1.5px solid var(--ink); }
+    .ghost:hover { background: var(--ink); color: var(--ground); }
 
-    /* hero */
-    .hero { position: relative; min-height: 100vh; display: grid; align-items: end; overflow: hidden; padding: 112px 0 56px; }
-    .hero::before { content: ""; position: absolute; inset: 0; background: url(img/app.webp) center top / cover no-repeat; opacity: .38; transform: scale(1.04); }
-    .hero::after { content: ""; position: absolute; inset: 0;
-      background: linear-gradient(180deg, rgba(13,16,20,.55) 0%, rgba(13,16,20,.35) 35%, var(--ink) 92%),
-                  linear-gradient(180deg, transparent 55%, rgba(255,51,82,.08)); }
-    .hero .wrap { position: relative; z-index: 1; }
-    .hero h1 { margin: 0; font-weight: 800; letter-spacing: -.045em; line-height: .9;
-      font-size: clamp(46px, min(8.4vw, 12.5vh), 124px); max-width: 13ch; }
-    .hero h1 em { font-style: normal; color: var(--fault); }
-    .hero p.lede { max-width: 640px; font-size: clamp(18px, 1.6vw, 21px); color: #cfc9bd; margin: 22px 0 28px; }
-    .hero .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 26px; }
-    .rise { animation: rise .9s cubic-bezier(.2,.7,.2,1) both; }
+    /* hero: planes back to front — the word, the far data band, the globe, the near band, then the copy */
+    .hero { position: relative; height: 100svh; min-height: 620px; overflow: hidden; isolation: isolate; }
+    .hero-word { position: absolute; left: 0; right: 0; top: 37%; z-index: 1; text-align: center; pointer-events: none;
+      font-weight: 900; letter-spacing: -.06em; line-height: .8; font-size: clamp(88px, 19.5vw, 330px); color: var(--base);
+      transform-origin: 50% 100%; perspective: 700px; }
+    .hero-word span { display: inline-block; transform: rotateX(36deg); transform-origin: 50% 100%; }
+    .hero-band { position: absolute; left: 0; right: 0; pointer-events: none; }
+    .hero-band.far { z-index: 2; top: 57%; }
+    .hero-band.near { z-index: 4; top: 81%; }
+    .hero-band .vx-pm__toggle, .hero-band button { pointer-events: auto; }
+    .hero-globe { position: absolute; z-index: 3; left: 50%; bottom: 0; width: min(128vh, 104vw); aspect-ratio: 1; transform: translate(-50%, 50%); }
+    .hero-globe > .vx-globe { width: 100%; }
+    .hero-copy { position: absolute; z-index: 5; left: 0; right: 0; top: clamp(92px, 13vh, 128px); text-align: center; }
+    .hero h1 { margin: 0 auto; font-weight: 750; letter-spacing: -.025em; line-height: 1.08; font-size: clamp(27px, 2.7vw, 42px); max-width: 24ch; text-wrap: balance; }
+    .hero .actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; margin-top: 18px; }
+    .hero-motion { position: absolute; z-index: 6; right: 20px; bottom: 18px; }
+    .rise { animation: rise .9s var(--ease) both; }
     .rise.d2 { animation-delay: .12s; } .rise.d3 { animation-delay: .24s; }
-    @keyframes rise { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
-    @media (prefers-reduced-motion: reduce) { .rise { animation: none; } .cta { transition: none; } }
+    @keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .rise { animation: none; } .cta { transition: none; } body { transition: none; } }
 
     section { padding: 112px 0; }
-    h2 { font-weight: 850; font-size: clamp(34px, 4.4vw, 58px); line-height: 1.02; letter-spacing: -.01em; margin: 0 0 22px; }
-    .sub { color: var(--muted); max-width: 620px; margin: 0; }
+    h2 { font-weight: 800; font-size: clamp(32px, 4vw, 54px); line-height: 1.04; letter-spacing: -.02em; margin: 0 0 20px; max-width: 22ch; }
+    .sub { color: var(--mute); max-width: 620px; margin: 0; }
+    body[data-ground="base"] .sub { color: var(--on-base); }
 
     /* the number */
-    .number { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--ink-2); padding: 88px 0; }
+    .number { padding: 120px 0; }
     .number .grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 64px; align-items: center; }
-    .big { font-weight: 800; letter-spacing: -.05em; line-height: .85; font-size: clamp(110px, 17vw, 240px); display: flex; align-items: baseline; gap: .12em; }
-    .big s { color: var(--muted); text-decoration: none; font-size: .45em; }
+    .big { font-weight: 900; letter-spacing: -.055em; line-height: .85; font-size: clamp(110px, 17vw, 240px); display: flex; align-items: baseline; gap: .12em; }
+    .big s { text-decoration: none; font-size: .45em; opacity: .8; }
     .big s::before { content: "of "; font-size: .5em; vertical-align: middle; }
-    .big b { color: var(--fault); }
-    .number p { margin: 18px 0 0; color: #cfc9bd; max-width: 520px; }
-    .facts { display: grid; gap: 0; }
-    .facts div { display: grid; grid-template-columns: 120px 1fr; gap: 18px; align-items: baseline; padding: 18px 0; border-bottom: 1px solid var(--line); }
+    .number p { margin: 18px 0 0; max-width: 520px; }
+    .facts { display: grid; }
+    .facts div { display: grid; grid-template-columns: 120px 1fr; gap: 18px; align-items: baseline; padding: 18px 0; border-bottom: 1px solid currentColor; }
     .facts div:last-child { border-bottom: 0; }
     .facts strong { font-weight: 850; font-size: 40px; line-height: 1; }
-    .facts span { color: var(--muted); font-size: 15.5px; }
+    .facts span { font-size: 15.5px; }
 
-    /* qs trap: split */
+    /* qs trap (static fallback; the flythrough replaces it) */
     .split { display: grid; grid-template-columns: 1.1fr 1fr; gap: 64px; align-items: center; }
     .split > *, .number .grid > *, .why .grid > *, .stage > * { min-width: 0; }
-    .shot { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--ink-2);
-      box-shadow: 0 40px 80px -40px rgba(0,0,0,.8); }
-    .chain { font-family: var(--mono); font-size: 14.5px; background: var(--ink-2); border: 1px solid var(--line); border-left: 3px solid var(--fault);
-      border-radius: 8px; padding: 14px 16px; margin: 26px 0; overflow-x: auto; white-space: nowrap; }
-    .chain i { font-style: normal; color: var(--fault); }
+    .shot { border: 1px solid var(--rule); border-radius: 18px; overflow: hidden; background: var(--surface); }
+    .chain { font-family: var(--mono); font-size: 14.5px; background: var(--surface); border-radius: 12px; padding: 14px 16px; margin: 26px 0; overflow-x: auto; white-space: nowrap; }
+    .chain i { font-style: normal; background: var(--lime); color: var(--ink); padding: 1px 6px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--ink); }
     .verdicts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 8px; }
-    .verdicts div { padding: 16px; border-radius: 10px; border: 1px solid var(--line); font-size: 15px; color: var(--muted); }
-    .verdicts b { display: block; color: var(--paper); font-size: 16px; margin-bottom: 4px; }
-    .verdicts .bad b { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--fault); }
-    .verdicts .good { border-color: rgba(255,51,82,.5); background: rgba(255,51,82,.06); }
+    .verdicts div { padding: 16px; border-radius: 14px; background: var(--surface); font-size: 15px; color: var(--mute); }
+    .verdicts b { display: block; color: var(--ink); font-size: 16px; margin-bottom: 4px; }
+    .verdicts .bad b { text-decoration: line-through; text-decoration-color: var(--base); }
+    .verdicts .good { background: var(--base); color: var(--on-base); } .verdicts .good b { color: var(--on-base); }
 
     /* pipeline */
-    .pipeline { margin-top: 56px; display: grid; gap: 10px; }
-    .stage { display: grid; grid-template-columns: 260px 1fr 90px; gap: 28px; align-items: center; padding: 18px 22px;
-      border: 1px solid var(--line); border-radius: 10px; background: var(--ink-2); }
+    .pipeline { margin-top: 48px; display: grid; gap: 8px; }
+    .stage { display: grid; grid-template-columns: 260px 1fr 90px; gap: 28px; align-items: center; padding: 16px 22px; border-radius: 14px; background: var(--surface); }
     .stage h3 { margin: 0; font-size: 18px; font-weight: 750; }
-    .stage p { margin: 4px 0 0; color: var(--muted); font-size: 14.5px; }
-    .meter { height: 8px; border-radius: 4px; background: var(--ink-3); overflow: hidden; }
-    .meter i { display: block; height: 100%; background: var(--muted); border-radius: 4px; }
-    .stage.ai .meter i { background: #79a8ff; } .stage.human .meter i { background: var(--ok); } .stage.hit .meter i { background: var(--fault); }
-    .stage .n { text-align: right; font-weight: 850; font-size: 30px; }
-    .note { color: var(--muted); font-size: 14.5px; margin-top: 16px; }
+    .stage p { margin: 4px 0 0; color: var(--mute); font-size: 14.5px; }
+    .meter { height: 8px; border-radius: 4px; background: #dcdddf; overflow: hidden; }
+    .meter i { display: block; height: 100%; background: var(--mute); border-radius: 4px; }
+    .stage.ai .meter i { background: var(--ink); } .stage.human .meter i { background: var(--lime-text); } .stage.hit .meter i { background: var(--base); }
+    .stage .n { text-align: right; font-weight: 850; font-size: 30px; font-variant-numeric: tabular-nums; }
+    .stage.hit .n { background: var(--lime); justify-self: end; padding: 2px 12px; border-radius: 10px; box-shadow: inset 0 0 0 1.5px var(--ink); }
+    .note { color: var(--mute); font-size: 14.5px; margin-top: 16px; }
 
     /* bento */
-    .bento { display: grid; grid-template-columns: 1.15fr 1fr; grid-template-rows: auto auto; gap: 20px; margin-top: 56px; }
-    .tile { border: 1px solid var(--line); border-radius: 14px; background: var(--ink-2); overflow: hidden; display: flex; flex-direction: column; }
-    .tile .cap { padding: 22px 24px 20px; }
+    .bento { display: grid; grid-template-columns: 1.15fr 1fr; grid-template-rows: auto auto; gap: 16px; margin-top: 48px; }
+    .tile { border-radius: 20px; background: var(--surface); overflow: hidden; display: flex; flex-direction: column; }
+    .tile .cap { padding: 22px 24px 18px; }
     .tile h3 { margin: 0 0 6px; font-size: 21px; font-weight: 800; }
-    .tile p { margin: 0; color: var(--muted); font-size: 15.5px; }
-    .tile .img { flex: 1; min-height: 260px; background-size: cover; background-position: top center; border-top: 1px solid var(--line); }
+    .tile p { margin: 0; color: var(--mute); font-size: 15.5px; }
+    .tile .img { flex: 1; min-height: 260px; background-size: cover; background-position: top center; margin: 0 14px 14px; border-radius: 12px; }
     .tile.tall { grid-row: span 2; }
     .tile.tall .img { min-height: 560px; }
 
     /* why a graph */
-    .why { background: var(--ink-2); border-top: 1px solid var(--line); }
     .why .grid { display: grid; grid-template-columns: 1fr 1.1fr; gap: 64px; align-items: start; }
-    pre { margin: 0; font: 14px/1.65 var(--mono); background: #0a0c0f; border: 1px solid var(--line); border-radius: 12px; padding: 22px 24px; overflow-x: auto; color: #d8d2c6; }
-    pre .k { color: var(--fault); } pre .c { color: var(--muted); } pre .l { color: var(--amber); }
+    pre { margin: 0; font: 14px/1.65 var(--mono); background: var(--ground); border: 1px solid var(--rule); border-radius: 16px; padding: 22px 24px; overflow-x: auto; color: var(--ink); }
+    pre .k { color: var(--base-text); font-weight: 600; } pre .c { color: var(--mute); } pre .l { color: var(--lime-text); }
     ul.plain { list-style: none; padding: 0; margin: 26px 0 0; display: grid; gap: 16px; }
-    ul.plain li { padding-left: 22px; position: relative; color: #cfc9bd; }
-    ul.plain li::before { content: ""; position: absolute; left: 0; top: .62em; width: 10px; height: 2px; background: var(--fault); }
-    ul.plain b { color: var(--paper); }
+    ul.plain li { padding-left: 22px; position: relative; color: var(--mute); }
+    ul.plain li::before { content: ""; position: absolute; left: 0; top: .62em; width: 10px; height: 2px; background: var(--base); }
+    ul.plain b { color: var(--ink); }
 
     /* enforce */
-    .enforce { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin-top: 48px; }
-    .enforce div { padding: 26px 24px; border-right: 1px solid var(--line); }
-    .enforce div:last-child { border-right: 0; }
-    .enforce code { font: 600 14px var(--mono); color: var(--fault); }
-    .enforce p { margin: 10px 0 0; color: var(--muted); font-size: 15px; }
+    .enforce { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 40px; }
+    .enforce div { padding: 24px 22px; border-radius: 16px; background: var(--surface); }
+    .enforce code { font: 600 14px var(--mono); color: var(--base-text); }
+    .enforce p { margin: 10px 0 0; color: var(--mute); font-size: 15px; }
 
     /* close */
-    .close { text-align: center; padding: 140px 0 120px; background:
-      linear-gradient(180deg, transparent 40%, rgba(255,51,82,.08)); }
-    .close h2 { font-size: clamp(40px, 6vw, 84px); font-weight: 800; letter-spacing: -.04em; }
-    .close .actions { display: flex; justify-content: center; gap: 26px; align-items: center; flex-wrap: wrap; margin-top: 30px; }
-    footer { border-top: 1px solid var(--line); padding: 28px 0 40px; color: var(--muted); font-size: 14px; }
+    .close { text-align: center; padding: 140px 0 120px; }
+    .close h2 { font-size: clamp(40px, 6vw, 84px); font-weight: 800; letter-spacing: -.04em; margin-inline: auto; }
+    .close .actions { display: flex; justify-content: center; gap: 14px; align-items: center; flex-wrap: wrap; margin-top: 30px; }
+    footer { border-top: 1px solid var(--rule); padding: 28px 0 40px; color: var(--mute); font-size: 14px; }
     footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 28px; justify-content: space-between; }
 
     @media (max-width: 900px) {
@@ -137,34 +145,94 @@
       .number .grid, .split, .why .grid { grid-template-columns: 1fr; gap: 40px; }
       .stage { grid-template-columns: 1fr 64px; } .stage .meter { grid-column: 1 / -1; grid-row: 2; }
       .bento { grid-template-columns: 1fr; } .tile.tall { grid-row: auto; } .tile.tall .img { min-height: 380px; }
-      .enforce { grid-template-columns: 1fr 1fr; } .enforce div:nth-child(2) { border-right: 0; } .enforce div:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
+      .enforce { grid-template-columns: 1fr 1fr; }
       .verdicts { grid-template-columns: 1fr; }
       section { padding: 80px 0; }
     }
+    @media (max-width: 600px) {
+      .hero-word { top: 46%; font-size: 17.5vw; }
+      .hero-globe { width: 150vw; }
+      .hero-band.far { top: 60%; } .hero-band.near { top: 89%; }
+      .enforce { grid-template-columns: 1fr; }
+    }
   </style>
+  <link rel="stylesheet" href="vx-marquee.css?v=20261211w9">
+  <link rel="stylesheet" href="vx-globe.css?v=20261211w9">
 </head>
 <body>
   <nav>
     <div class="wrap bar">
-      <a class="brand" href="#top"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><path d="M2 20 L10 14 L15 19 L21 8 L30 13" fill="none" stroke="#ff3352" stroke-width="3.5" stroke-linejoin="round"/></svg>Vexgraph</a>
+      <a class="brand" href="#top"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><path d="M2 20 L10 14 L15 19 L21 8 L30 13" fill="none" stroke="#d4163a" stroke-width="3.5" stroke-linejoin="round"/></svg>Vexgraph</a>
       <div class="links"><a href="#trap">The qs trap</a><a href="#pipeline">How it decides</a><a href="#graph">Why a graph</a><a href="https://github.com/KnigguKniggu-droid/vexgraph">GitHub</a></div>
       <a class="cta" href="./">Open the live graph</a>
     </div>
   </nav>
 
   <header class="hero" id="top">
-    <div class="wrap">
-      <h1 class="rise">221 alerts. <em>36</em> need you.</h1>
-      <p class="lede rise d2">That is OWASP NodeGoat, after Vexgraph. It puts your source files, your full dependency tree and every matching security advisory into one Relate graph. Rules and a Claude agent walk it, settle each advisory with file and line evidence, and export the result as OpenVEX.</p>
-      <div class="actions rise d3">
-        <a class="cta" href="./?project=owasp-nodegoat&amp;vuln=GHSA-hrpp-h998-j3pp">See the qs trap, live
-          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2"/></svg></a>
-        <a class="textlink" href="#pipeline">How it decides</a>
+    <div class="hero-word" aria-hidden="true" data-plane="0.34"><span>VEXGRAPH</span></div>
+    <div class="hero-band far" data-plane="0.2">
+      <div class="vx-pm vx-pm--far" data-vx-pm data-speed="28" data-direction="left" data-depth="far" data-amplitude="0.7" data-waves="1.2" data-phase="0.15">
+    <svg class="vx-pm__svg" aria-hidden="true" focusable="false"><path class="vx-pm__path"/></svg>
+    <ul class="vx-pm__items" aria-label="Advisories on NodeGoat runtime packages">
+      <li>GHSA-v8w9-2789-6hhr bson@1.0.9</li>
+      <li>GHSA-xvch-5gv4-984h minimist@1.2.5</li>
+      <li>GHSA-jqcg-44mw-7w3h proxy-addr@2.0.4</li>
+      <li>GHSA-27r3-jxmh-p828 body-parser@1.18.3</li>
+      <li>GHSA-5v2h-r2cx-5xgj marked@0.3.5</li>
+      <li>GHSA-2rq5-699j-x7p6 swig@1.4.2</li>
+      <li>GHSA-qpx9-hpmf-5gmw underscore@1.9.1</li>
+      <li>GHSA-9vvw-cc9w-f27h debug@2.2.0</li>
+      <li>GHSA-37ch-88jc-xwx2 path-to-regexp@0.1.7</li>
+      <li>GHSA-hrpp-h998-j3pp qs@6.5.2</li>
+      <li>GHSA-c2qf-rxjj-qqgw semver@5.6.0</li>
+      <li>GHSA-c9f4-xj24-8jqx uglify-js@2.4.24</li>
+      <li>GHSA-rv95-896h-c2vc express@4.16.4</li>
+      <li>GHSA-c3m8-x3cg-qm2c helmet-csp@1.2.2</li>
+      <li>GHSA-w9mr-4mfr-499f ms@0.7.1</li>
+      <li>GHSA-pxg6-pf52-xh8x cookie@0.3.1</li>
+    </ul>
+  </div>
+    </div>
+    <div class="hero-globe" data-plane="0.1">
+      <div class="vx-globe" data-vx-globe>
+        <img class="vx-globe__poster" src="img/vx-globe-poster.webp" width="1200" height="1200" decoding="async" fetchpriority="high"
+             alt="Vexgraph's graph of OWASP NodeGoat as a globe: 445 nodes and 595 edges. Highlighted path: owasp-nodegoat, express@4.16.4, qs@6.5.2, advisory GHSA-hrpp-h998-j3pp (high, reachable).">
       </div>
+    </div>
+    <div class="hero-band near" data-plane="0">
+      <div class="vx-pm vx-pm--near" data-vx-pm data-speed="40" data-direction="right" data-depth="near" data-amplitude="0.75" data-waves="0.9" data-phase="0.6">
+    <svg class="vx-pm__svg" aria-hidden="true" focusable="false"><path class="vx-pm__path"/></svg>
+    <ul class="vx-pm__items" aria-label="Dependency paths from NodeGoat to vulnerable packages">
+      <li>owasp-nodegoat → mongodb@2.2.36 → mongodb-core@2.1.20 → bson@1.0.9</li>
+      <li>owasp-nodegoat → forever@2.0.0 → prettyjson@1.2.1 → minimist@1.2.5</li>
+      <li>owasp-nodegoat → forever@2.0.0 → mkdirp@0.5.1 → minimist@0.0.8</li>
+      <li>owasp-nodegoat → express@4.16.4 → proxy-addr@2.0.4</li>
+      <li>owasp-nodegoat → express@4.16.4 → body-parser@1.18.3</li>
+      <li>owasp-nodegoat → express@4.16.4 → path-to-regexp@0.1.7</li>
+      <li>owasp-nodegoat → body-parser@1.18.3 → qs@6.5.2</li>
+      <li>owasp-nodegoat → swig@1.4.2 → uglify-js@2.4.24</li>
+      <li>owasp-nodegoat → helmet@2.3.0 → helmet-csp@1.2.2</li>
+      <li>owasp-nodegoat → express@4.16.4 → cookie@0.3.1</li>
+      <li>owasp-nodegoat → express-session@1.15.6 → on-headers@1.0.1</li>
+      <li>owasp-nodegoat → express@4.16.4 → send@0.16.2</li>
+      <li>owasp-nodegoat → express@4.16.4 → serve-static@1.13.2</li>
+      <li>owasp-nodegoat → express@4.16.4 → qs@6.5.2</li>
+    </ul>
+  </div>
+    </div>
+    <div class="hero-copy wrap">
+      <h1 class="rise">Vexgraph shows which security advisories actually reach your code</h1>
+      <div class="actions rise d2">
+        <a class="cta" href="./?project=owasp-nodegoat&amp;vuln=GHSA-hrpp-h998-j3pp">Open the live graph</a>
+        <a class="ghost" href="#pipeline">How it decides</a>
+      </div>
+    </div>
+    <div class="hero-motion">
+      <button type="button" class="vx-motion" data-vx-motion><span class="vx-motion__icon" aria-hidden="true"></span><span class="vx-motion__label">Pause motion</span></button>
     </div>
   </header>
 
-  <div class="number">
+  <div class="number" data-ground="base">
     <div class="wrap grid">
       <div>
         <div class="big"><b>228</b><s>543</s></div>
@@ -225,7 +293,7 @@
     </div>
   </section>
 
-  <section class="why" id="graph">
+  <section class="why" id="graph" data-ground="surface">
     <div class="wrap grid">
       <div>
         <h2>Why it has to be a graph</h2>
@@ -277,6 +345,9 @@
     </div>
   </footer>
   <script src="vendor/lenis.min.js"></script>
-  <script src="story.js"></script>
+  <script src="vx-marquee.js?v=20261211w9"></script>
+  <script src="vx-globe-data.js?v=20261211w9"></script>
+  <script src="vx-globe.js?v=20261211w9"></script>
+  <script src="story.js?v=20261211w9"></script>
 </body>
 </html>

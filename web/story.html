@@ -53,10 +53,10 @@
     .hero-word span { display: inline-block; transform: rotateX(36deg); transform-origin: 50% 100%; }
     .hero-band { position: absolute; left: 0; right: 0; pointer-events: none; }
     .hero-band.far { z-index: 2; top: 57%; }
-    .hero-band.near { z-index: 4; top: 70%; }
+    .hero-band.near { z-index: 4; top: 81%; }
     .hero-band .vx-pm__toggle, .hero-band button { pointer-events: auto; }
-    .hero-globe { position: absolute; z-index: 3; left: 50%; bottom: 0; width: min(118vh, 96vw); aspect-ratio: 1; transform: translate(-50%, 50%); }
-    .hero-globe > * { width: 100%; height: 100%; }
+    .hero-globe { position: absolute; z-index: 3; left: 50%; bottom: 0; width: min(128vh, 104vw); aspect-ratio: 1; transform: translate(-50%, 50%); }
+    .hero-globe > .vx-globe { width: 100%; }
     .hero-copy { position: absolute; z-index: 5; left: 0; right: 0; top: clamp(92px, 13vh, 128px); text-align: center; }
     .hero h1 { margin: 0 auto; font-weight: 750; letter-spacing: -.025em; line-height: 1.08; font-size: clamp(27px, 2.7vw, 42px); max-width: 24ch; text-wrap: balance; }
     .hero .actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; margin-top: 18px; }
@@ -151,12 +151,13 @@
     }
     @media (max-width: 600px) {
       .hero-word { top: 46%; font-size: 17.5vw; }
-      .hero-globe { width: 128vw; }
-      .hero-band.far { top: 60%; } .hero-band.near { top: 72%; }
+      .hero-globe { width: 150vw; }
+      .hero-band.far { top: 60%; } .hero-band.near { top: 89%; }
       .enforce { grid-template-columns: 1fr; }
     }
   </style>
   <link rel="stylesheet" href="vx-marquee.css?v=20261211w9">
+  <link rel="stylesheet" href="vx-globe.css?v=20261211w9">
 </head>
 <body>
   <nav>
@@ -192,7 +193,12 @@
     </ul>
   </div>
     </div>
-    <div class="hero-globe" data-plane="0.1"><!-- globe --></div>
+    <div class="hero-globe" data-plane="0.1">
+      <div class="vx-globe" data-vx-globe>
+        <img class="vx-globe__poster" src="img/vx-globe-poster.webp" width="1200" height="1200" decoding="async" fetchpriority="high"
+             alt="Vexgraph's graph of OWASP NodeGoat as a globe: 445 nodes and 595 edges. Highlighted path: owasp-nodegoat, express@4.16.4, qs@6.5.2, advisory GHSA-hrpp-h998-j3pp (high, reachable).">
+      </div>
+    </div>
     <div class="hero-band near" data-plane="0">
       <div class="vx-pm vx-pm--near" data-vx-pm data-speed="40" data-direction="right" data-depth="near" data-amplitude="0.75" data-waves="0.9" data-phase="0.6">
     <svg class="vx-pm__svg" aria-hidden="true" focusable="false"><path class="vx-pm__path"/></svg>
@@ -340,6 +346,8 @@
   </footer>
   <script src="vendor/lenis.min.js"></script>
   <script src="vx-marquee.js?v=20261211w9"></script>
+  <script src="vx-globe-data.js?v=20261211w9"></script>
+  <script src="vx-globe.js?v=20261211w9"></script>
   <script src="story.js?v=20261211w9"></script>
 </body>
 </html>
