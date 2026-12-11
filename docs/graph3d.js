@@ -83,7 +83,7 @@
         .onNodeClick((n) => { stopSpin(); const el = state.cy && state.cy.getElementById(n.id); if (el && el.length) el.emit("tap"); focusOn([n]); })
         .onNodeHover((n) => { host.style.cursor = n ? "pointer" : "grab"; dispatchEvent(new CustomEvent("vex:hover", { detail: n ? n.id : null })); })
         .onBackgroundClick(() => { if (view.lit.size) { clearLit(); } })
-        .onEngineStop(() => { if (view.fitPending) { view.fitPending = false; view.fg.zoomToFit(calm.matches ? 0 : 900, 30); } });
+        .onEngineStop(() => { if (view.fitPending) { view.fitPending = false; view.fg.zoomToFit(calm.matches ? 0 : 900, fitPad(30)); } });
       view.fg.d3Force("charge").strength(-38);
       view.fg.d3Force("link").distance((l) => l.type === "AFFECTS" ? 14 : 22);
       host.addEventListener("pointerdown", () => { stopSpin(); tuck(); });
@@ -127,7 +127,7 @@
     if (!view.fg || !nodes.length) return;
     const ids = new Set(nodes.map((n) => n.id));
     view.fitPending = false;
-    const go = () => view.fg.zoomToFit(calm.matches ? 0 : 1100, 70, (n) => ids.has(n.id));
+    const go = () => view.fg.zoomToFit(calm.matches ? 0 : 1100, fitPad(70), (n) => ids.has(n.id));
     if (nodes.some((n) => n.x == null)) setTimeout(go, 600); else go();
   }
 
@@ -198,7 +198,30 @@
   function resize() {
     if (!view.fg) return;
     view.fg.width(host.clientWidth).height(host.clientHeight);
+    centerStage();
   }
+  // The canvas runs under the side panels, so the camera's centre would sit behind the left one.
+  // Shift the projection so the graph's centre is the middle of the stage you can see; picking and
+  // the labels use the same camera, so they follow.
+  function centerStage() {
+    if (!view.fg) return;
+    const W = host.clientWidth, H = host.clientHeight;
+    if (!W || !H) return;
+    const B = freeBox();
+    const dx = Math.round((B.l + B.r) / 2 - W / 2), dy = Math.round((B.t + B.b) / 2 - H / 2);
+    const key = `${W}x${H}:${dx},${dy}`;
+    if (key === view.stageKey) return;
+    view.stageKey = key;
+    const cam = view.fg.camera();
+    if (!dx && !dy) cam.clearViewOffset(); else cam.setViewOffset(W, H, -dx, -dy, W, H);
+  }
+  // zoomToFit pads the whole canvas: widen the padding so the fit lands inside the free box
+  function fitPad(base) {
+    const W = host.clientWidth, H = host.clientHeight, B = freeBox();
+    // the library fits the box's largest side into the canvas height minus twice the padding
+    return Math.min(base + Math.max(0, (H - Math.min(B.r - B.l, B.b - B.t)) / 2), H * 0.4);
+  }
+  setInterval(() => { if (view.mode === "3d" && !document.hidden) centerStage(); }, 300);
   new ResizeObserver(resize).observe(host);
 
   async function setMode(mode, save) {
@@ -221,7 +244,7 @@
     }
   }
   btns.forEach((b) => b.addEventListener("click", () => setMode(b.dataset.view, true)));
-  $("#fit").addEventListener("click", () => { if (view.mode === "3d" && view.fg) view.fg.zoomToFit(calm.matches ? 0 : 700, 40); });
+  $("#fit").addEventListener("click", () => { if (view.mode === "3d" && view.fg) view.fg.zoomToFit(calm.matches ? 0 : 700, fitPad(40)); });
 
   // Rebuild when the project changes (app.js replaces state.cy).
   let lastCy = null;
