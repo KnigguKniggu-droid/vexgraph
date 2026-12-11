@@ -41,10 +41,14 @@ def _license(raw) -> str | None:
 
 
 def parse_lock(text: str, project_id: str, project_name: str, source: str) -> Scan:
-    lock = json.loads(text)
-    packages = lock.get("packages")
-    if not packages:
+    try:
+        lock = json.loads(text.lstrip("\ufeff"))
+    except (ValueError, RecursionError) as e:
+        raise ValueError(f"This package-lock.json is not valid JSON ({str(e)[:80]}).") from None
+    packages = lock.get("packages") if isinstance(lock, dict) else None
+    if not packages or not isinstance(packages, dict):
         raise ValueError("Only package-lock.json v2/v3 (with a 'packages' map) is supported.")
+    packages = {k: v for k, v in packages.items() if isinstance(v, dict)}
     scan = Scan(project_id, project_name, ECO, source)
     path_to_key: dict[str, str] = {}
     for path, entry in packages.items():
@@ -63,9 +67,8 @@ def parse_lock(text: str, project_id: str, project_name: str, source: str) -> Sc
                 scan.edges.add((None, path_to_key[target], "workspace"))
 
     for path, entry in packages.items():
-        deps = {**entry.get("dependencies", {}), **entry.get("optionalDependencies", {})}
-        if path == "":
-            deps.update(entry.get("devDependencies", {}))
+        maps = ["dependencies", "optionalDependencies"] + (["devDependencies"] if path == "" else [])
+        deps = {k: v for m in maps if isinstance(entry.get(m), dict) for k, v in entry[m].items()}
         src = None if path == "" else path_to_key.get(path)
         if path and src is None:
             continue

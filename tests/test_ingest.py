@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from vexgraph import ingest_code, ingest_npm
 
 
@@ -108,3 +110,36 @@ def test_npm_workspaces_are_linked_to_the_project():
     assert (None, "npm:@acme/api@1.0.0", "workspace") in edges
     assert ("npm:@acme/api@1.0.0", "npm:lodash@4.17.11", "4.17.11") in edges
     assert ("npm:@acme/web@1.0.0", "npm:@acme/api@1.0.0", "*") in edges
+
+
+def test_hashed_and_odd_requirements_are_all_read():
+    """pip-compile --generate-hashes output used to parse to nothing, so a scan reported no advisories at all."""
+    from vexgraph.ingest_pypi import parse_requirements
+
+    text = ("﻿# via pip-compile\r\n"
+            "django==1.11 \\\r\n    --hash=sha256:aaaa \\\r\n    --hash=sha256:bbbb\r\n"
+            "requests==2.5.0 ; python_version > '3' --hash=sha256:cccc  # pinned\n"
+            "flask[async]==2.0.0\n-r other.txt\n-e git+https://github.com/x/y.git#egg=y\n--index-url https://pypi.org/simple\n"
+            "pyyaml==5.1\t# comment\n")
+    got = {name: pin for name, pin, _, _ in parse_requirements(text)}
+    assert got == {"django": "1.11", "requests": "2.5.0", "flask": "2.0.0", "pyyaml": "5.1"}
+
+
+@pytest.mark.parametrize("text", ["", "[1, 2]", "null", '"x"', '{"lockfileVersion": 3, "packages": [1]}',
+                                  '{"lockfileVersion": 1, "dependencies": {}}', '{"packages": {', "[" * 100000])
+def test_bad_lockfiles_fail_with_a_clear_message(text):
+    from vexgraph.ingest_npm import parse_lock
+
+    with pytest.raises(ValueError, match="package-lock.json"):
+        parse_lock(text, "p", "p", "s")
+
+
+def test_lockfile_with_a_bom_and_odd_entries_still_parses():
+    import json
+
+    from vexgraph.ingest_npm import parse_lock
+
+    lock = {"lockfileVersion": 3, "packages": {"": {"dependencies": {"a": "^1"}}, "node_modules/a": {
+        "version": "1.0.0", "dependencies": ["not", "a", "map"]}, "node_modules/b": "junk"}}
+    scan = parse_lock("﻿" + json.dumps(lock), "p", "p", "s")
+    assert list(scan.releases) == ["npm:a@1.0.0"]

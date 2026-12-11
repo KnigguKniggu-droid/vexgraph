@@ -80,8 +80,13 @@ def _archive_requires(doc: dict) -> list[str]:
 def parse_requirements(text: str) -> list[tuple[str, str | None, str, frozenset]]:
     """Returns (name, pinned version or None, raw spec, extras)."""
     out = []
+    # pip-compile --generate-hashes writes `pkg==1.0 \` then indented `--hash=...` lines: join continuations
+    # and drop per-requirement options, or every line fails to parse and the scan silently finds nothing.
+    text = re.sub(r"\\\r?\n", " ", text.lstrip("\ufeff"))
     for raw in text.splitlines():
-        line = raw.split("#", 1)[0].strip()
+        line = re.split(r"\s--?[A-Za-z]", " " + raw.split(" #", 1)[0].split("\t#", 1)[0], maxsplit=1)[0].strip()
+        if line.startswith("#"):
+            continue
         if not line or line.startswith(("-", "git+", "http")):
             continue
         try:

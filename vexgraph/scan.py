@@ -42,6 +42,7 @@ def _deps_scan(text: str, eco: str, pid: str, name: str, source: str, maintainer
 def scan_text(db: Store, text: str, filename: str, project_name: str, source: str,
               maintainers: bool = True) -> dict:
     """An uploaded lockfile on its own: dependencies and vulns, no source code."""
+    text = text.lstrip("\ufeff")  # editors on Windows save a byte-order mark
     eco = detect(filename, text)
     scan = _deps_scan(text, eco, slug(project_name), project_name, source, maintainers)
     return load(db, scan)
