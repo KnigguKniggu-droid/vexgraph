@@ -1306,3 +1306,30 @@ kbd { color: var(--ink); background: var(--surface); border-color: var(--line); 
 .notice b { color: var(--fault-hi); }
 body:not(.spatial) .tabs .hud-fold { display: none; }
 .funnel .step.hot b, .fix-n { color: var(--fault-hi); }
+
+/* no dark fills: secondary buttons and pressed toggles are light with an ink rule; crimson stays the one primary */
+.btn:not(.ghost), #auto-triage { background: var(--ground); color: var(--ink); border: 1px solid var(--ink); }
+.btn:not(.ghost):hover, #auto-triage:hover { background: var(--surface-2); }
+.top-actions #open-scan, .cypher-actions #run, .ask .btn { border: 0; }
+.view-toggle button { color: var(--muted); }
+.view-toggle button.on { background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.tag3d.hov { background: var(--ground); color: var(--ink); border-color: var(--ink); }
+.tabs.has-ink button:focus-visible, .tabs.has-ink button.on:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; box-shadow: inset 0 0 0 5px var(--lime); }
+
+/* the grid fits a 900px-tall window without scrolling */
+.tile { padding: 12px 14px; }
+.t-loud { padding: 14px 48px 12px 16px; }
+.funnel .step { padding: 5px 0 6px; }
+.funnel .step .w { margin-top: 5px; }
+.t-fix .fix { padding: 6px 0; }
+.tile h3 { margin-bottom: 8px; }
+
+/* phones: the lime tile takes one column of three, about 5% of the screen */
+@media (max-width: 760px) {
+  .bento { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: "loud pkg pkg" "loud dir dir" "fun fun fun" "rch rch rch" "fix fix fix"; }
+  .t-loud { padding: 12px; }
+  .t-loud .headline { font-size: 46px; }
+  .t-loud .headline-label { font-size: 12px; }
+  .loud-sub { font-size: 10.5px; }
+}
+@media (min-width: 1201px) { body.spatial .hud-peek { top: 166px; } }

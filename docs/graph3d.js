@@ -57,7 +57,7 @@
   const isHot = (l) => view.litEdges.has(linkKey(l));
   // the legend chips hide kinds of node in 2D; 3D follows the same display state
   const shown = (n) => { const id = n.id || n; const el = state.cy && state.cy.getElementById(id); return !el || !el.length || el.style("display") !== "none"; };
-  addEventListener("vex:filter", () => { if (view.fg) view.fg.nodeVisibility(view.fg.nodeVisibility()).linkVisibility(view.fg.linkVisibility()); });
+  addEventListener("vex:filter", () => { if (view.fg) { view.fg.nodeVisibility(view.fg.nodeVisibility()).linkVisibility(view.fg.linkVisibility()); setTags(); } });
 
   async function build() {
     const ForceGraph3D = await loadLib();
@@ -289,7 +289,7 @@
     // packages on the three shortest chains the detail panel lists first get their names before the rest
     const near = new Set(view.source !== "query" && Array.isArray(state.lit?.[0]) ? state.lit[0].slice(0, 3).flat() : []);
     const rank = (n) => (RANK[n.kind] ?? 4) + (n.kind === "release" && !near.has(n.id) ? 2 : 0);
-    tagNodes = (view.data?.nodes || []).filter((n) => view.lit.has(n.id) && n.id !== view.hover)
+    tagNodes = (view.data?.nodes || []).filter((n) => view.lit.has(n.id) && n.id !== view.hover && shown(n))
       .sort((a, b) => rank(a) - rank(b)).slice(0, 18);
     const hov = view.hover && (view.data?.nodes || []).find((n) => n.id === view.hover);
     if (hov) tagNodes.unshift(hov);  // the node of the hovered list row is named first
