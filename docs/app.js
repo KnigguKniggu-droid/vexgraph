@@ -255,7 +255,7 @@ function renderList() {
 $("#f-text").addEventListener("input", renderList);
 
 /* ---------- graph ---------- */
-const COLORS = { used: "#ff5b2e", reachable: "#f0b43c", "test-only": "#5d6874", unreferenced: "#5d6874" };
+const COLORS = { used: "#ff3352", reachable: "#ffa0ae", "test-only": "#5c5658", unreferenced: "#5c5658" };
 
 async function renderGraph() {
   const g = await api(`/api/projects/${state.project}/graph`);
@@ -270,18 +270,18 @@ async function renderGraph() {
     maxZoom: 1.8,
     minZoom: 0.15,
     style: [
-      { selector: "node", style: { "background-color": "#9aa4af", label: "data(label)", color: "#c9c4b9", "font-size": 9, "font-family": "JetBrains Mono, monospace", width: 10, height: 10, "text-valign": "bottom", "text-margin-y": 3, "text-background-color": "#101317", "text-background-opacity": 0.85, "text-background-padding": 1, "text-background-shape": "roundrectangle", "min-zoomed-font-size": 7 } },
-      { selector: "node[kind='project']", style: { "background-color": "#ece7dc", width: 26, height: 26, "font-size": 13, "font-weight": 700, color: "#ece7dc" } },
+      { selector: "node", style: { "background-color": "#9b9496", label: "data(label)", color: "#cfc7c1", "font-size": 9, "font-family": "JetBrains Mono, monospace", width: 10, height: 10, "text-valign": "bottom", "text-margin-y": 3, "text-background-color": "#0b0809", "text-background-opacity": 0.85, "text-background-padding": 1, "text-background-shape": "roundrectangle", "min-zoomed-font-size": 7 } },
+      { selector: "node[kind='project']", style: { "background-color": "#f4efe8", width: 26, height: 26, "font-size": 13, "font-weight": 700, color: "#f4efe8" } },
       { selector: "node[kind='vuln']", style: { "background-color": "data(color)", shape: "diamond", width: 13, height: 13, label: "" } },
       { selector: "node[kind='vuln'][reach='used']", style: { width: 17, height: 17 } },
-      { selector: "node[kind='file']", style: { "background-color": "#79a8ff", shape: "round-rectangle", width: 12, height: 9, color: "#79a8ff" } },
+      { selector: "node[kind='file']", style: { "background-color": "#82aaff", shape: "round-rectangle", width: 12, height: 9, color: "#82aaff" } },
       { selector: "node[?dev]", style: { opacity: 0.55 } },
-      { selector: "edge", style: { width: 1, "line-color": "#39414b", "curve-style": "bezier", "target-arrow-shape": "triangle", "target-arrow-color": "#39414b", "arrow-scale": 0.6 } },
-      { selector: "edge[type='AFFECTS']", style: { "line-color": "#5a2a1e", "target-arrow-color": "#5a2a1e", "line-style": "dashed" } },
-      { selector: "edge[type='IMPORTS']", style: { "line-color": "#2d4670", "target-arrow-color": "#2d4670" } },
+      { selector: "edge", style: { width: 1, "line-color": "#3a3234", "curve-style": "bezier", "target-arrow-shape": "triangle", "target-arrow-color": "#3a3234", "arrow-scale": 0.6 } },
+      { selector: "edge[type='AFFECTS']", style: { "line-color": "#5e1424", "target-arrow-color": "#5e1424", "line-style": "dashed" } },
+      { selector: "edge[type='IMPORTS']", style: { "line-color": "#2e4470", "target-arrow-color": "#2e4470" } },
       { selector: ".faded", style: { opacity: 0.12 } },
-      { selector: "edge.hot", style: { "line-color": "#ff5b2e", "target-arrow-color": "#ff5b2e", width: 2.5, opacity: 1 } },
-      { selector: "node.hot", style: { "border-width": 2, "border-color": "#ff5b2e", opacity: 1 } },
+      { selector: "edge.hot", style: { "line-color": "#ff3352", "target-arrow-color": "#ff3352", width: 2.5, opacity: 1 } },
+      { selector: "node.hot", style: { "border-width": 2, "border-color": "#ff3352", opacity: 1 } },
     ],
     layout: { name: "cose", animate: false, nodeRepulsion: 14000, nodeOverlap: 20, idealEdgeLength: 54, numIter: 1200, randomize: true },
   });

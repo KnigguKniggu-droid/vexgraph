@@ -5,7 +5,7 @@
   const $ = (s) => document.querySelector(s);
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   const LIB = document.currentScript.src.replace(/graph3d\.js.*$/, "vendor/3d-force-graph.min.js");
-  const C = { project: "#f4efe8", release: "#8b8f98", file: "#7fa8ff", used: "#ff4b2b", reachable: "#ffb648", cold: "#4e4a4c", hot: "#ff4b2b", edge: "rgba(160,150,150,0.16)", edgeHot: "#ff6a3d", dim: "#2a2526" };
+  const C = { project: "#f4efe8", release: "#8b8f98", file: "#82aaff", used: "#ff3352", reachable: "#ffa0ae", cold: "#4e4849", hot: "#ff3352", edge: "rgba(160,150,150,0.16)", edgeHot: "#ff5770", dim: "#2a2526" };
   const view = { mode: "2d", fg: null, lib: null, data: null, lit: new Set(), litEdges: new Set(), source: null, sig: "", spin: true };
 
   const webgl = (() => { try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch (e) { return false; } })();
@@ -70,7 +70,7 @@
         .linkDirectionalParticles((l) => isHot(l) && !calm.matches ? 3 : 0)
         .linkDirectionalParticleWidth(2.2)
         .linkDirectionalParticleSpeed(0.012)
-        .linkDirectionalParticleColor(() => "#ffd2b8")
+        .linkDirectionalParticleColor(() => "#ffd6dc")
         .cooldownTicks(calm.matches ? 60 : 160)
         .warmupTicks(calm.matches ? 80 : 20)
         .onNodeClick((n) => { stopSpin(); const el = state.cy && state.cy.getElementById(n.id); if (el && el.length) el.emit("tap"); focusOn([n]); })

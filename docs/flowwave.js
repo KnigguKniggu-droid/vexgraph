@@ -16,7 +16,7 @@
 
   // Fixed parameters (the Flow Wave constants, retuned for a dark stage that must stay readable).
   const K = {
-    colorLow: [0.30, 0.06, 0.04], colorHigh: [1.0, 0.42, 0.22], colorCrest: [1.0, 0.75, 0.45],
+    colorLow: [0.26, 0.03, 0.07], colorHigh: [1.0, 0.20, 0.32], colorCrest: [1.0, 0.80, 0.83],
     opacity: 0.75, pointSize: 6.5, brightness: 1.0, waveHeight: 3.0, flow: 1.0, scale: 0.275,
     cam: [0, 4.6, 16], look: [0, 2.2, 0], fov: 45, parallax: 1.2, pointerRadius: 6.0, pointerStrength: 0.9,
   };
