@@ -61,7 +61,7 @@
   const status = nav.querySelector(".orient-status"), gizmo = nav.querySelector(".gizmo");
   $(".canvas-head h2")?.after(status); // the status line reads as the graph bar's subtitle
   const ns = "http://www.w3.org/2000/svg";
-  const AX = [["x", [1, 0, 0], "#ff3352"], ["y", [0, 1, 0], "#f4efe8"], ["z", [0, 0, 1], "#82aaff"]];
+  const AX = [["x", [1, 0, 0], "#d4163a"], ["y", [0, 1, 0], "#221010"], ["z", [0, 0, 1], "#7b6363"]];
   const axEls = AX.map(([name, , col]) => {
     const g = document.createElementNS(ns, "g");
     g.innerHTML = `<line x1="0" y1="0" stroke="${col}" stroke-width="2.2" stroke-linecap="round"/><circle r="6.5" fill="${col}"/><text text-anchor="middle" dy="3.3">${name.toUpperCase()}</text>`;
@@ -110,7 +110,7 @@
     e.preventDefault();
   });
 
-  // ---- depth fog: far nodes sink into the dark, so depth reads without moving the camera ----
+  // ---- depth fog: far nodes fade into the light ground, so depth reads without moving the camera ----
   let fogged = null;
   function fog() {
     const fg = g3()?.fg; if (!fg) return;
@@ -119,7 +119,7 @@
       let Color = null;
       scene.traverse((o) => { if (!Color && o.material && o.material.color) Color = o.material.color.constructor; });
       if (!Color) return;
-      scene.fog = { isFog: true, name: "", color: new Color(0x0a0708), near: 100, far: 1000, clone() { return this; }, toJSON() { return {}; } };
+      scene.fog = { isFog: true, name: "", color: new Color(0xf3f4f6), near: 100, far: 1000, clone() { return this; }, toJSON() { return {}; } };
       scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); });
       fogged = scene;
     }

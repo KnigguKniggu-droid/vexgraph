@@ -6,7 +6,7 @@
   const intro = $("#intro");
 
   if (!STATIC) {
-    $("#intro-where").textContent = "This page queries the Relate store in data/graph through the local server.";
+    $("#intro-where").textContent = "It reads data/graph through the local server.";
     $('.go[data-go="cypher"] small').textContent = "read-only Cypher";
   }
   try { if (sessionStorage.getItem("vexgraph-intro") === "hidden") intro.classList.add("hidden"); } catch (e) {}

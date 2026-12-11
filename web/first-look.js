@@ -1,4 +1,4 @@
-// First look: the first time someone lands on the qs advisory, three short captions over the
+// First look: the first time someone lands on the qs advisory, three short captions (8 words at most) over the
 // stage say what Vexgraph just did, while the qs chain lights up one hop at a time in 3D.
 // Numbers come from the project's own funnel, never from this file. It never blocks a click:
 // the captions take no pointer events, any key, click, wheel or touch ends them, and they run
@@ -24,6 +24,7 @@
   function end() {
     if (over) return;
     over = true; mark();
+    document.body.classList.remove("fl-on");
     box.classList.add("out");
     setTimeout(() => box.remove(), calm.matches ? 0 : 450);
     ["pointerdown", "wheel", "keydown", "touchstart"].forEach((t) => window.removeEventListener(t, end, true));
@@ -59,9 +60,9 @@
     const chain = chains.find((c) => c.some((k) => /:express@/.test(k))) || chains[0] || [];
     const b = (x) => `<b>${Number(x).toLocaleString()}</b>`;
     const beats = [
-      `A scanner prints ${b(f.advisories)} advisories for OWASP NodeGoat.`,
-      `The graph closes ${b(f.tier1)} with no AI: dev-only, or no code path reaches them.`,
-      `qs stays open. No file imports it, but Express parses every query string with it.`,
+      `A scanner flags ${b(f.advisories)} advisories in NodeGoat.`,
+      `Rules close ${b(f.tier1)} of them, with no AI.`,
+      `qs stays open because Express parses every query.`,
     ];
     // Sit where the hero question sits: just above the Query / Simulate / Agent shortcuts, over the
     // sea and clear of the chain; under the graph header if the shortcuts are hidden.
@@ -69,6 +70,7 @@
     if (go && go.offsetParent) box.style.bottom = `${Math.round(sb.bottom - go.getBoundingClientRect().top + 12)}px`;
     else if (head) box.style.top = `${Math.round(head.getBoundingClientRect().bottom - sb.top + 14)}px`;
     stage.append(box);
+    document.body.classList.add("fl-on");  // the hero line steps aside while the captions run
     if (calm.matches) { await show(3, 3, beats[2], 6000); return end(); }
     await show(1, 3, beats[0], 2600);
     await show(2, 3, beats[1], 2800);

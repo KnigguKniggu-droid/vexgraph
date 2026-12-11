@@ -5,7 +5,8 @@
   const $ = (s) => document.querySelector(s);
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   const LIB = document.currentScript.src.replace(/graph3d\.js.*$/, "vendor/3d-force-graph.min.js");
-  const C = { project: "#f4efe8", release: "#8b8f98", file: "#82aaff", used: "#ff3352", reachable: "#ffa0ae", cold: "#4e4849", hot: "#ff3352", edge: "rgba(160,150,150,0.16)", edgeHot: "#ff5770", dim: "#2a2526", litCold: "#d9cfd1" };
+  // light stage: ink and crimson on a grey ground; a lit chain turns acid lime (crimson stays on used advisories)
+  const C = { project: "#221010", release: "#7b6363", file: "#221010", used: "#d4163a", reachable: "#d9627a", cold: "#b9b1b2", hot: "#c6e400", edge: "rgba(34,16,16,0.22)", edgeHot: "#221010", dim: "#dcdadb", litCold: "#a59b9c", hover: "#221010" };
   const view = { mode: "2d", fg: null, lib: null, data: null, lit: new Set(), litEdges: new Set(), source: null, sig: "", spin: true };
 
   const webgl = (() => { try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch (e) { return false; } })();
@@ -39,7 +40,7 @@
   }
 
   function nodeColor(n) {
-    if (n.id === view.hover) return C.project;
+    if (n.id === view.hover) return C.hover;
     if (!view.lit.size) return colorOf(n);
     // A lit advisory nobody's code references would keep its grey and vanish among the dimmed
     // nodes, so lit cold advisories turn pale instead.
@@ -54,6 +55,9 @@
     return n.id === view.hover ? Math.max(base * 4, 14) : view.lit.has(n.id) ? base * 3 : base;
   }
   const isHot = (l) => view.litEdges.has(linkKey(l));
+  // the legend chips hide kinds of node in 2D; 3D follows the same display state
+  const shown = (n) => { const id = n.id || n; const el = state.cy && state.cy.getElementById(id); return !el || !el.length || el.style("display") !== "none"; };
+  addEventListener("vex:filter", () => { if (view.fg) { view.fg.nodeVisibility(view.fg.nodeVisibility()).linkVisibility(view.fg.linkVisibility()); setTags(); } });
 
   async function build() {
     const ForceGraph3D = await loadLib();
@@ -69,6 +73,8 @@
         .nodeVal(nodeSize)
         .nodeRelSize(3.2)
         .nodeColor(nodeColor)
+        .nodeVisibility(shown)
+        .linkVisibility((l) => shown(l.source) && shown(l.target))
         .nodeOpacity(0.92)
         .nodeResolution(14)
         .linkColor((l) => isHot(l) ? C.edgeHot : C.edge)
@@ -77,7 +83,7 @@
         .linkDirectionalParticles((l) => isHot(l) && !calm.matches ? 3 : 0)
         .linkDirectionalParticleWidth(2.2)
         .linkDirectionalParticleSpeed(0.012)
-        .linkDirectionalParticleColor(() => "#ffd6dc")
+        .linkDirectionalParticleColor(() => "#d4163a")
         .cooldownTicks(calm.matches ? 60 : 160)
         .warmupTicks(calm.matches ? 80 : 20)
         .onNodeClick((n) => { stopSpin(); const el = state.cy && state.cy.getElementById(n.id); if (el && el.length) el.emit("tap"); focusOn([n]); })
@@ -283,7 +289,7 @@
     // packages on the three shortest chains the detail panel lists first get their names before the rest
     const near = new Set(view.source !== "query" && Array.isArray(state.lit?.[0]) ? state.lit[0].slice(0, 3).flat() : []);
     const rank = (n) => (RANK[n.kind] ?? 4) + (n.kind === "release" && !near.has(n.id) ? 2 : 0);
-    tagNodes = (view.data?.nodes || []).filter((n) => view.lit.has(n.id) && n.id !== view.hover)
+    tagNodes = (view.data?.nodes || []).filter((n) => view.lit.has(n.id) && n.id !== view.hover && shown(n))
       .sort((a, b) => rank(a) - rank(b)).slice(0, 18);
     const hov = view.hover && (view.data?.nodes || []).find((n) => n.id === view.hover);
     if (hov) tagNodes.unshift(hov);  // the node of the hovered list row is named first

@@ -6,8 +6,8 @@
   <title>Vexgraph</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400..900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Cpath d=%22M2 20 L10 14 L15 19 L21 8 L30 13%22 fill=%22none%22 stroke=%22%23ff3352%22 stroke-width=%223.5%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="/static/style.css?v=20261211w8">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Cpath d=%22M2 20 L10 14 L15 19 L21 8 L30 13%22 fill=%22none%22 stroke=%22%23d4163a%22 stroke-width=%223.5%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/style.css?v=20261211L6">
 </head>
 <body>
   <header class="top">
@@ -35,18 +35,17 @@
 
     <section class="canvas">
       <div class="canvas-head">
-        <h2>Risk graph</h2>
-        <div class="legend">
-          <span><i class="dot project"></i>project</span>
-          <span><i class="dot release"></i>package</span>
-          <span><i class="dot vuln used"></i>vuln, used by your code</span>
-          <span><i class="dot vuln reachable"></i>reachable</span>
-          <span><i class="dot vuln cold"></i>not referenced</span>
-          <span><i class="dot file"></i>your source file</span>
+        <h2 class="sr">Risk graph</h2>
+        <div class="legend" role="group" aria-label="Show or hide kinds of node">
+          <button type="button" class="chip" data-kind="used" aria-pressed="true"><i class="dot vuln used"></i>used by your code</button>
+          <button type="button" class="chip" data-kind="reachable" aria-pressed="true"><i class="dot vuln reachable"></i>reachable</button>
+          <button type="button" class="chip" data-kind="cold" aria-pressed="true"><i class="dot vuln cold"></i>not referenced</button>
+          <button type="button" class="chip" data-kind="release" aria-pressed="true"><i class="dot release"></i>package</button>
+          <button type="button" class="chip" data-kind="file" aria-pressed="true"><i class="dot file"></i>your file</button>
         </div>
         <div class="canvas-tools">
           <div class="view-toggle" role="group" aria-label="Graph view"><button type="button" data-view="2d" class="on" aria-pressed="true">2D</button><button type="button" data-view="3d" aria-pressed="false">3D</button></div>
-          <label><input type="checkbox" id="hide-cold"> Hide unreferenced</label>
+          <label class="sr"><input type="checkbox" id="hide-cold" tabindex="-1"> Hide unreferenced</label>
           <button class="btn ghost" id="fit">Fit</button>
           <button class="btn ghost" id="keys-open" type="button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button>
         </div>
@@ -54,11 +53,11 @@
       <div id="cy"></div>
       <section class="intro" id="intro" aria-label="What this is">
         <h1 class="hero-q">Which advisories actually <em>reach your code?</em></h1>
-        <p>Vexgraph maps lockfiles, advisories, your source files and every triage decision into one Relate graph. <span id="intro-where">The graph on this page is a real Relate database running inside your browser tab.</span> <a class="intro-story" href="/static/story.html">The two-minute story</a></p>
+        <p>Lockfiles, advisories, your code and every decision in one Relate graph. <span id="intro-where">It runs live in this tab.</span> <a class="intro-story" href="/static/story.html">Two-minute story</a></p>
         <div class="intro-go">
-          <button class="go" data-go="cypher" type="button"><span>Query it</span><small>read-only Cypher, live</small></button>
-          <button class="go" data-go="simulate" type="button"><span>Simulate an upgrade</span><small>transaction, then rollback</small></button>
-          <button class="go" data-go="agent" type="button"><span>Watch the agent</span><small>tool calls are Cypher</small></button>
+          <button class="go" data-go="cypher" type="button" title="Read-only Cypher, live"><span>Query it</span><small>read-only Cypher, live</small></button>
+          <button class="go" data-go="simulate" type="button" title="A transaction, then rollback"><span>Simulate an upgrade</span><small>transaction, then rollback</small></button>
+          <button class="go" data-go="agent" type="button" title="Its tool calls are Cypher"><span>Watch the agent</span><small>tool calls are Cypher</small></button>
         </div>
         <button class="intro-x" id="intro-x" type="button" aria-label="Hide this introduction">&times;</button>
       </section>
@@ -75,26 +74,26 @@
       <div class="tab on" id="tab-vulns">
         <div class="filters">
           <select id="f-vex">
-            <option value="open">Inbox: no decision yet</option>
+            <option value="open">Inbox</option>
             <option value="affected">Affected</option>
             <option value="not_affected">Not affected</option>
-            <option value="under_investigation">Under investigation</option>
-            <option value="stale">Stale decisions</option>
+            <option value="under_investigation">Investigating</option>
+            <option value="stale">Stale</option>
             <option value="">Everything</option>
           </select>
           <select id="f-reach">
-            <option value="">All reachability</option>
-            <option value="used">Used by your code</option>
+            <option value="">Any reach</option>
+            <option value="used">Used</option>
             <option value="reachable">Reachable</option>
             <option value="test-only">Tests only</option>
             <option value="unreferenced">Not referenced</option>
           </select>
           <select id="f-sev">
-            <option value="">All severities</option>
+            <option value="">Any severity</option>
             <option value="critical">Critical</option>
             <option value="high">High+</option>
           </select>
-          <input id="f-text" placeholder="Filter by package or text">
+          <input id="f-text" placeholder="Filter" aria-label="Filter by package or text">
         </div>
         <div id="vuln-list" class="list"></div>
       </div>
@@ -109,11 +108,11 @@
         </div>
         <div class="agent-actions">
           <button class="btn" id="auto-triage">Run the triage agent</button>
-          <span class="hint">Claude takes the open advisories the rules could not settle, reads your call sites, and records an OpenVEX decision with evidence for each.</span>
+          <span class="hint">Claude reads your call sites and records an OpenVEX decision, with evidence, for each open advisory.</span>
         </div>
         <div id="chat" class="chat"></div>
         <form id="ask" class="ask">
-          <input id="question" placeholder="Ask about this project, e.g. Which critical vuln does our code actually call?" autocomplete="off">
+          <input id="question" placeholder="Ask about this project" autocomplete="off">
           <button class="btn">Ask</button>
         </form>
       </div>
@@ -125,7 +124,6 @@
           <button class="btn" id="run">Run (read-only)</button>
           <button class="btn ghost" id="explain">Show plan</button>
           <button class="btn ghost" id="cancel-query" type="button">Cancel</button>
-          <span class="hint">Runs in Relate's read-only mode; writes are refused.</span>
         </div>
         <div id="result" class="result"></div>
       </div>
@@ -135,7 +133,7 @@
   <dialog id="scan-dialog">
     <form method="dialog" class="scan-form" id="scan-form">
       <h3>Scan a project</h3>
-      <p>Point Vexgraph at a public repo. It clones it, reads <code>package-lock.json</code> or <code>requirements.txt</code>, pulls advisories, and maps which packages your own code imports.</p>
+      <p>Vexgraph clones a public repo, reads <code>package-lock.json</code> or <code>requirements.txt</code>, pulls advisories and maps what your code imports.</p>
       <label>Repository URL <input id="scan-url" placeholder="https://github.com/owner/repo"></label>
       <div class="or">or upload just a lockfile (no code reachability)</div>
       <label>Lockfile <input type="file" id="scan-file" accept=".json,.txt"></label>
@@ -149,14 +147,14 @@
   </dialog>
 
   <script src="/static/vendor/cytoscape.min.js"></script>
-  <script src="/static/app.js?v=20261211w8"></script>
-  <script src="/static/tour.js?v=20261211w8"></script>
-  <script src="/static/graph3d.js?v=20261211w8"></script>
-  <script src="/static/ui.js?v=20261211w8"></script>
-  <script src="/static/flowwave.js?v=20261211w8"></script>
+  <script src="/static/app.js?v=20261211L6"></script>
+  <script src="/static/tour.js?v=20261211L6"></script>
+  <script src="/static/graph3d.js?v=20261211L6"></script>
+  <script src="/static/ui.js?v=20261211L6"></script>
+  <script src="/static/flowwave.js?v=20261211L6"></script>
   <script src="/static/vendor/lenis.min.js"></script>
-  <script src="/static/hud.js?v=20261211w8"></script>
-  <script src="/static/first-look.js?v=20261211w8"></script>
-  <script src="/static/details.js?v=20261211w8"></script>
+  <script src="/static/hud.js?v=20261211L6"></script>
+  <script src="/static/first-look.js?v=20261211L6"></script>
+  <script src="/static/details.js?v=20261211L6"></script>
 </body>
 </html>
