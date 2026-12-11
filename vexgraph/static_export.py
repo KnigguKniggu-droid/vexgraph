@@ -92,7 +92,9 @@ def export(db: Store, out_dir: str = "docs") -> dict:
         shutil.copy(WEB / name, out / name)
     shutil.copytree(WEB / "vendor", out / "vendor", dirs_exist_ok=True)
     shutil.copy(WEB / "story.html", out / "story.html")
-    shutil.copy(WEB / "story.js", out / "story.js")
+    # the landing page and its standalone parts (data marquees, globe, flythrough)
+    for name in ("story.js", "vx-marquee.js", "vx-marquee.css", "vx-globe.js", "vx-globe-data.js", "vx-globe.css"):
+        shutil.copy(WEB / name, out / name)
     shutil.copytree(WEB / "img", out / "img", dirs_exist_ok=True)
     (out / ".nojekyll").write_text("", encoding="utf-8")
 

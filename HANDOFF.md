@@ -292,10 +292,19 @@ What he wants: **bold, premium, unmistakably different; 3D; glowing particle sea
   height, parted by the cursor. Rebuilt in plain WebGL in `flowwave.js`, recoloured to fault red, surging when
   a query lights nodes, a simulation runs or the agent answers.
 
-Current tokens: stage warm black `#0b0809` with a light behind the graph; fault red `#ff4b2b`; paper
-`#f4efe8`; glass panels radius 18; Archivo 900 at `font-stretch` 62% for display, JetBrains Mono for code.
-3D is default on desktop with WebGL, 2D elsewhere, choice remembered. Hero folds to its shortcut row once
-you explore.
+**Direction from Dec 11 (William, agreed to go ahead): light everywhere.** This reverses the dark red and black
+look above. Palette is a trio: ground `#f3f4f6` (about 60% of the screen), crimson base `#d4163a` (about 30%: big
+type, buttons, the scroll shift), acid lime `#c6e400` as the one pop (5% at most: the qs chain, the one loud number,
+the focus halo). Lime is a fill only, always with ink `#221010` text or an ink ring, because it is 1.3:1 on the
+ground; lime-family small text is `#607000`. Body text is ink `#221010`, secondary text `#7b6363`, rules `#cac6c7`.
+Every text pair passes WCAG AA. No near-black grounds anywhere; the landing's contrast moment shifts the ground to
+crimson, never to black. Glow only where something emits light (additive blending vanishes on a light ground).
+Type: Hanken Grotesk (sans, 750–900 for display), JetBrains Mono for code and data.
+
+The landing (`story.html`, same URL) opens on a half globe built from NodeGoat's own graph with the qs chain lit,
+"VEXGRAPH" set huge behind it, and two data marquees (real advisory IDs and chains, never slogans) with one
+Pause motion control. Scroll pinning is allowed on the landing only (the qs flythrough); the app stays unpinned.
+Headings avoid the "two short sentences with periods" rhythm (and its em-dash swap).
 
 Known leftover: iPad header overflow was reported once (810 px viewport); re-check after PR 16.
 

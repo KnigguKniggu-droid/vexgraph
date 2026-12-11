@@ -1,0 +1,18 @@
+/* vx-globe: square element; the sphere fills ~78% of it, arcs and labels use the rest */
+.vx-globe { position: relative; width: 100%; aspect-ratio: 1 / 1; touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.vx-globe__poster, .vx-globe__canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.vx-globe__poster { object-fit: contain; pointer-events: none; transition: opacity .9s ease; }
+.vx-globe__canvas { opacity: 0; transition: opacity .9s ease; }
+.vx-globe--live { cursor: grab; }
+.vx-globe--drag { cursor: grabbing; }
+.vx-globe--live .vx-globe__canvas { opacity: 1; }
+.vx-globe--live .vx-globe__poster { opacity: 0; }
+.vx-globe__labels { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .9s ease .3s; }
+.vx-globe--live .vx-globe__labels { opacity: 1; }
+.vx-globe__label { position: absolute; left: 0; top: 0; padding: 3px 7px 4px; border-radius: 2px; white-space: nowrap; will-change: transform, opacity;
+  font: 500 12px/1.25 "JetBrains Mono", ui-monospace, monospace; letter-spacing: -.01em; color: #221010; background: rgba(243, 244, 246, .88); box-shadow: inset 0 0 0 1px #cac6c7; }
+.vx-globe__label--root { font-weight: 700; }
+.vx-globe__label--adv { background: #d4163a; color: #f3f4f6; box-shadow: none; }
+.vx-globe__label small { display: block; font-size: 10.5px; letter-spacing: .02em; opacity: .9; }
+@media (max-width: 699px) { .vx-globe__label { font-size: 10.5px; padding: 2px 5px 3px; } .vx-globe__label small { font-size: 9.5px; } }
+@media (prefers-reduced-motion: reduce) { .vx-globe__poster, .vx-globe__canvas, .vx-globe__labels { transition: none; } }

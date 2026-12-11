@@ -1,0 +1,127 @@
+/* Vexgraph path marquee: two wavy data bands on SVG text paths. */
+.vx-pm {
+  --vx-pm-ink: #221010;
+  --vx-pm-mute: #7b6363;
+  --vx-pm-rule: #cac6c7;
+  --vx-pm-crimson: #d4163a;
+  --vx-pm-lime: #c6e400;
+  position: relative;
+  width: 100%;
+  height: var(--vx-pm-h, 112px);
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.vx-pm__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.vx-pm__path { fill: none; stroke: none; }
+.vx-pm__text {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-ligatures: none;
+  font-kerning: none;
+  dominant-baseline: central;
+}
+.vx-pm__measure { visibility: hidden; }
+
+/* far band: behind the globe, quiet */
+.vx-pm--far { --vx-pm-h: 96px; z-index: 1; }
+.vx-pm--far .vx-pm__text {
+  font-size: 14px;
+  font-weight: 400;
+  fill: var(--vx-pm-mute);
+}
+.vx-pm--far .vx-pm__sep { fill: var(--vx-pm-rule); }
+.vx-pm--far .vx-pm__id { fill: var(--vx-pm-ink); fill-opacity: .62; }
+
+/* near band: in front of the globe, a step larger */
+.vx-pm--near { --vx-pm-h: 120px; z-index: 3; }
+.vx-pm--near .vx-pm__text {
+  font-size: 17px;
+  font-weight: 600;
+  fill: var(--vx-pm-ink);
+}
+.vx-pm--near .vx-pm__arrow { fill: var(--vx-pm-mute); font-weight: 400; }
+.vx-pm--near .vx-pm__leaf { fill: var(--vx-pm-crimson); }
+.vx-pm--near .vx-pm__sep {
+  fill: var(--vx-pm-lime);
+  stroke: var(--vx-pm-ink);
+  stroke-width: 1.5px;
+  paint-order: stroke fill;
+  stroke-linejoin: round;
+}
+
+@media (max-width: 640px) {
+  .vx-pm--far { --vx-pm-h: 72px; }
+  .vx-pm--far .vx-pm__text { font-size: 13px; }
+  .vx-pm--near { --vx-pm-h: 88px; }
+  .vx-pm--near .vx-pm__text { font-size: 15px; }
+}
+
+/* screen-reader copy of the items, read once */
+.vx-pm__items {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  margin: -1px; padding: 0; border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* the one page-wide motion switch */
+.vx-motion {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 16px 0 14px;
+  border: 1px solid #cac6c7;
+  border-radius: 999px;
+  background: #f3f4f6;
+  color: #221010;
+  font: 500 13px/1 "JetBrains Mono", ui-monospace, monospace;
+  letter-spacing: .01em;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color .15s ease, background-color .15s ease;
+}
+.vx-motion:hover { border-color: #221010; background: #ebecee; }
+.vx-motion:focus { outline: none; }
+.vx-motion:focus-visible {
+  outline: 2px solid #221010;
+  outline-offset: 0;
+  box-shadow: 0 0 0 6px #c6e400;
+}
+.vx-motion__icon {
+  position: relative;
+  width: 10px; height: 12px;
+  flex: none;
+}
+/* pause: two bars */
+.vx-motion__icon::before,
+.vx-motion__icon::after {
+  content: "";
+  position: absolute;
+  top: 0; width: 3px; height: 12px;
+  background: currentColor;
+}
+.vx-motion__icon::before { left: 1px; }
+.vx-motion__icon::after { right: 1px; }
+/* play: triangle */
+.vx-motion[data-vx-state="off"] .vx-motion__icon::after { display: none; }
+.vx-motion[data-vx-state="off"] .vx-motion__icon::before {
+  left: 1px; width: 0; height: 0;
+  background: none;
+  border-style: solid;
+  border-width: 6px 0 6px 10px;
+  border-color: transparent transparent transparent currentColor;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vx-motion { transition: none; }
+}
