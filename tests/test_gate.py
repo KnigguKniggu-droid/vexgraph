@@ -12,9 +12,34 @@ def test_gate_and_baseline():
     finally:
         db.close()
     assert len(affected) == f["affected"]
-    assert len(open_) == f["affected"] + f["open"] + f["under_investigation"]
+    cur = vex.current(db := Store(DEFAULT_STORE, read_only=True), "owasp-nodegoat")
+    db.close()
+    proposed_safe = sum(1 for d in cur.values() if vex.enforced(d)["status"] != d["status"])
+    assert len(open_) == f["affected"] + f["open"] + f["under_investigation"] + proposed_safe
     assert vex.baseline_ids({"failing": open_}) == {x["vuln"] for x in open_}
     openvex = {"statements": [{"vulnerability": {"name": "A"}, "status": "affected"},
                               {"vulnerability": {"name": "B"}, "status": "not_affected"},
                               {"vulnerability": {"name": "C"}, "status": "under_investigation"}]}
     assert vex.baseline_ids(openvex) == {"A", "C"}
+
+
+def test_unreviewed_agent_safe_call_is_not_enforced():
+    """An agent's not_affected stays a proposal: CI and OpenVEX treat it as under_investigation
+    until a person approves it; an approved one, a rule's or a person's own call counts as made."""
+    base = {"status": "not_affected", "tier": "3", "review": "proposed", "impact_statement": "never called",
+            "justification": "vulnerable_code_not_in_execute_path"}
+    for review in (None, "proposed", "needs_rereview"):
+        assert vex.enforced({**base, "review": review})["status"] == "under_investigation"
+    assert vex.enforced({**base, "review": "approved"})["status"] == "not_affected"
+    assert vex.enforced({**base, "tier": "1", "review": None})["status"] == "not_affected"
+    assert vex.enforced({**base, "tier": "human", "review": None})["status"] == "not_affected"
+    assert vex.enforced({**base, "status": "affected"})["status"] == "affected"
+    db = Store(DEFAULT_STORE, read_only=True)
+    try:
+        doc = vex.openvex(db, "owasp-nodegoat")
+        cur = vex.current(db, "owasp-nodegoat")
+    finally:
+        db.close()
+    pending = {v for v, d in cur.items() if d["tier"] == "3" and d["status"] == "not_affected" and d["review"] != "approved"}
+    by_id = {s["vulnerability"]["name"]: s for s in doc["statements"]}
+    assert pending and all(by_id[v]["status"] == "under_investigation" for v in pending)
