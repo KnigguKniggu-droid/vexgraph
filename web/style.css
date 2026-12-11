@@ -801,3 +801,8 @@ dialog { padding: 0; }
 }
 .intro-story { color: var(--paper); font-weight: 600; text-decoration: none; border-bottom: 1px solid rgba(255, 91, 46, .6); white-space: nowrap; }
 .intro-story:hover { border-bottom-color: var(--fault); }
+
+/* the toast wraps inside the graph panel; the header and legend get a solid backing over node labels */
+/* centred with margins, not translateX: the rise animation overwrites transform */
+.lit-toast { white-space: normal; left: 12px; right: 12px; margin: 0 auto; width: fit-content; max-width: calc(100% - 24px); transform: none; }
+.canvas-head { background: linear-gradient(rgba(9, 6, 7, .94) 78%, rgba(9, 6, 7, 0)); }
