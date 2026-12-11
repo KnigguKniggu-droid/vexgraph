@@ -219,7 +219,7 @@ def _sarif(args, db) -> int:
         failing = vex.gate(db, args.project, args.fail_on) if args.fail_on != "never" else []
     finally:
         db.close()
-    text = json.dumps(doc, indent=2, ensure_ascii=False)
+    text = json.dumps(doc, indent=2)
     if args.output:
         Path(args.output).write_text(text + "\n")
         levels = [r["level"] for r in doc["runs"][0]["results"]]
