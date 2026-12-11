@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Vexgraph: 221 alerts, 36 need you</title>
+  <title>Vexgraph: 36 of 221 alerts need you</title>
   <meta name="description" content="Vexgraph puts your source files, your full dependency tree and every matching advisory into one Relate graph, then settles each advisory with evidence and exports OpenVEX.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
@@ -226,7 +226,7 @@
     <div class="wrap grid">
       <div>
         <div class="big"><b>228</b><s>543</s></div>
-        <p>Across the three demo apps, 543 advisories match an installed version. Rules close 228 of them with no AI, each with its reason. The rest go to the agent or stay open for a person: undecided never counts as safe.</p>
+        <p>Rules close 228 of the 543 advisories across the three demo apps with no AI, each with its reason. The rest go to the agent or stay open, because undecided never counts as safe.</p>
       </div>
       <div class="facts">
         <div><strong>19 / 21</strong><span>noise advisories cleared on a 31-case hand-labelled benchmark</span></div>
@@ -343,29 +343,29 @@
 
   <section id="pipeline" style="padding-top: 0">
     <div class="wrap">
-      <h2>Cheap checks first. The model only sees what they could not settle.</h2>
-      <p class="sub">NodeGoat, all 221 advisories, as they move through the funnel. Every step writes a decision node into the graph, tied to the version it judged.</p>
+      <h2>Cheap checks run first, and the model sees only what they leave open</h2>
+      <p class="sub">All 221 NodeGoat advisories through the funnel. Each step writes a decision into the graph, tied to the version it judged.</p>
       <div class="pipeline">
         <div class="stage"><div><h3>Version match</h3><p>Advisories that match an installed version</p></div><div class="meter"><i style="width:100%"></i></div><div class="n">221</div></div>
         <div class="stage"><div><h3>Rules</h3><p>Dev-only, or no code path imports it</p></div><div class="meter"><i style="width:83.7%"></i></div><div class="n">185</div></div>
-        <div class="stage"><div><h3>Symbol check</h3><p>The named functions are unused, so it stays open with a hint</p></div><div class="meter"><i style="width:2%"></i></div><div class="n">1</div></div>
-        <div class="stage ai"><div><h3>Claude agent and a skeptic</h3><p>Reads your call sites over Cypher; a second agent argues against every "safe" call</p></div><div class="meter"><i style="width:2.7%"></i></div><div class="n">6</div></div>
-        <div class="stage human"><div><h3>Waiting for your review</h3><p>Approve or reject each agent call; a rejection needs a reason, and the next run reads it</p></div><div class="meter"><i style="width:2.7%"></i></div><div class="n">6</div></div>
-        <div class="stage hit"><div><h3>Affected: fix these</h3><p>Evidence at file and line, exported as OpenVEX</p></div><div class="meter"><i style="width:1%"></i></div><div class="n">1</div></div>
+        <div class="stage"><div><h3>Symbol check</h3><p>Named functions unused: stays open, with a hint</p></div><div class="meter"><i style="width:2%"></i></div><div class="n">1</div></div>
+        <div class="stage ai"><div><h3>Claude agent and a skeptic</h3><p>Reads your call sites over Cypher while a second agent argues against every "safe" call</p></div><div class="meter"><i style="width:2.7%"></i></div><div class="n">6</div></div>
+        <div class="stage human"><div><h3>Waiting for your review</h3><p>Approve or reject each call, with a reason the next run reads</p></div><div class="meter"><i style="width:2.7%"></i></div><div class="n">6</div></div>
+        <div class="stage hit"><div><h3>Affected</h3><p>Evidence at file and line, exported as OpenVEX</p></div><div class="meter"><i style="width:1%"></i></div><div class="n">1</div></div>
       </div>
-      <p class="note">A "not affected" with no citation that checks out against the stored source drops back to under investigation. The model's authority stops at the evidence.</p>
+      <p class="note">A "not affected" whose citation fails against the stored source drops back to under investigation, so the model's authority stops at the evidence.</p>
 
       <div class="bento">
         <div class="tile tall">
-          <div class="cap"><h3>Every advisory, with its receipts</h3><p>How it reaches you, the shortest chains, the decision and the line it rests on. Each has a link you can share.</p></div>
+          <div class="cap"><h3>Every advisory, with its receipts</h3><p>The shortest chains, the decision and the line it rests on, with a link to share.</p></div>
           <div class="img" style="background-image:url(img/detail.webp)" role="img" aria-label="The advisory detail panel for qs"></div>
         </div>
         <div class="tile">
-          <div class="cap"><h3>The agent's tools are Cypher</h3><p>Paste your own key and Claude triages from your tab. Without one you see the recorded Opus run.</p></div>
+          <div class="cap"><h3>The agent's tools are Cypher</h3><p>Paste your key and Claude triages from your tab, or watch the recorded Opus run.</p></div>
           <div class="img" style="background-image:url(img/agent.webp)" role="img" aria-label="The Agent tab with the recorded run"></div>
         </div>
         <div class="tile">
-          <div class="cap"><h3>Real Relate, in your browser</h3><p>6,255 nodes and 15,395 relationships in Relate WASM. Any read-only query, and an upgrade simulated in a transaction that rolls back.</p></div>
+          <div class="cap"><h3>Real Relate, in your browser</h3><p>6,255 nodes and 15,395 relationships in Relate WASM, with any read-only query and upgrades simulated in a rolled-back transaction.</p></div>
           <div class="img" style="background-image:url(img/cypher.webp)" role="img" aria-label="The Cypher tab running a preset query in Relate WASM"></div>
         </div>
       </div>
@@ -376,11 +376,11 @@
     <div class="wrap grid">
       <div>
         <h2>Why it has to be a graph</h2>
-        <p class="sub">"Is this advisory reachable from my code?" is a path question. In tables it is a recursive join, repeated for every advisory. In Relate it is one pattern.</p>
+        <p class="sub">"Is this advisory reachable from my code?" is a path question: a recursive join per advisory in tables, one pattern in Relate.</p>
         <ul class="plain">
-          <li><b>Decisions go stale by themselves.</b> A decision points at the release it judged. Move the lockfile and the pattern stops matching.</li>
-          <li><b>What-if without risk.</b> An upgrade is applied, measured and rolled back inside one Relate transaction.</li>
-          <li><b>Memory with provenance.</b> Vector search finds earlier decisions on similar advisories, and the agent's use of them is recorded as an edge.</li>
+          <li><b>Decisions go stale by themselves</b> because each points at the release it judged, so moving the lockfile stops the match.</li>
+          <li><b>What-if without risk:</b> an upgrade is applied, measured and rolled back in one Relate transaction.</li>
+          <li><b>Memory with provenance:</b> vector search finds earlier decisions on similar advisories, and each use is recorded as an edge.</li>
         </ul>
       </div>
       <pre><span class="c">// which vulns does our own code pull in, and from which file?</span>
@@ -395,21 +395,21 @@
 
   <section>
     <div class="wrap">
-      <h2>Settle it once. Enforce it everywhere.</h2>
-      <p class="sub">The same graph, the same decisions, wherever the next install or merge happens.</p>
+      <h2>One decision, enforced in CI, at install and in your agent</h2>
+      <p class="sub">The same graph and decisions wherever the next install or merge happens.</p>
       <div class="enforce">
-        <div><code>vexgraph check</code><p>Fails CI on anything affected, or only on risk that is new since your baseline.</p></div>
-        <div><code>openvex</code><p>Standard OpenVEX that validates against the 0.2.0 schema, for the scanner you already run.</p></div>
-        <div><code>vexgraph mcp</code><p>Claude Code and other agents read the same decisions and graph over MCP.</p></div>
-        <div><code>vexgraph guard</code><p>Stops an agent installing a known-bad version, or a package name that does not exist.</p></div>
+        <div><code>vexgraph check</code><p>Fails CI on anything affected, or only on risk new since your baseline.</p></div>
+        <div><code>openvex</code><p>OpenVEX that validates against the 0.2.0 schema, for the scanner you already run.</p></div>
+        <div><code>vexgraph mcp</code><p>Agents read the same decisions and graph over MCP.</p></div>
+        <div><code>vexgraph guard</code><p>Stops an agent installing a known-bad version or a package that does not exist.</p></div>
       </div>
     </div>
   </section>
 
   <section class="close">
     <div class="wrap">
-      <h2>Open the graph. Ask it anything.</h2>
-      <p class="sub" style="margin: 0 auto">No install. Real Relate runs in this tab, on all three OWASP demo apps.</p>
+      <h2>Open the graph and ask it anything</h2>
+      <p class="sub" style="margin: 0 auto">Real Relate runs in this tab on all three OWASP demo apps, with nothing to install.</p>
       <div class="actions">
         <a class="cta" href="./">Open the live graph</a>
         <a class="textlink" href="https://github.com/KnigguKniggu-droid/vexgraph">Read the code on GitHub</a>
