@@ -154,14 +154,17 @@ def triage_funnel(project: str) -> str:
 def record_vex_decision(project: str, vuln_id: str, status: str, impact_statement: str,
                         justification: str = "", action_statement: str = "",
                         evidence_path: str = "", evidence_line: int = 0, author: str = "agent:mcp") -> str:
-    """Record an OpenVEX decision (affected, not_affected, under_investigation) in one Relate
-    transaction, linked to the advisory, the assessed version and the evidence file."""
+    """Propose an OpenVEX decision (affected, not_affected, under_investigation) in one Relate
+    transaction, linked to the advisory, the assessed version and the evidence file. It is
+    recorded as an agent proposal: a not_affected call does not clear CI or the OpenVEX export
+    until a person approves it with `vexgraph review`."""
     if db.read_only:
         return "error: the store is open read-only because the web app holds it; stop the web app or record from the UI."
     try:
         return _j(vex.record(db, project, vuln_id, {
             "status": status, "justification": justification or None, "impact_statement": impact_statement,
-            "action_statement": action_statement, "tier": 3, "author": author,
+            "action_statement": action_statement, "tier": 3, "review": "proposed",
+            "author": author if author.startswith("agent:") else f"agent:{author}",
             "evidence": [{"path": evidence_path, "line": evidence_line}] if evidence_path else [],
         }))
     except Exception as e:

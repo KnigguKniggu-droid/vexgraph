@@ -184,6 +184,19 @@ def current(db: Store, pid: str) -> dict[str, dict]:
     return out
 
 
+UNREVIEWED = (None, "proposed", "needs_rereview")
+
+
+def enforced(d: dict) -> dict:
+    """The decision as CI and OpenVEX may act on it. An agent's not_affected is only a
+    proposal until a person approves it, so until then it is exported and gated as
+    under_investigation: an unreviewed "safe" call must never suppress an alert."""
+    if d["status"] == "not_affected" and d["tier"] == "3" and d["review"] in UNREVIEWED:
+        return {**d, "status": "under_investigation", "justification": None,
+                "impact_statement": f"Agent proposes not_affected; awaiting human review. {d['impact_statement'] or ''}".strip()}
+    return d
+
+
 def stale(db: Store, pid: str) -> list[dict]:
     """Decisions made about a version the project no longer installs. If no
     newer decision exists for that vuln, the advisory needs a fresh look."""
@@ -307,7 +320,7 @@ def gate(db: Store, pid: str, fail_on: str = "affected") -> list[dict]:
     out = []
     for r in _vuln_rows(db, pid):
         d = cur.get(r["id"])
-        status = d["status"] if d else "open"
+        status = enforced(d)["status"] if d else "open"
         if status == "affected" or (fail_on == "open" and status in ("open", "under_investigation")):
             out.append({"vuln": r["id"], "status": status, "severity": r["severity"]})
     return sorted({x["vuln"]: x for x in out}.values(), key=lambda x: x["vuln"])
@@ -622,6 +635,7 @@ def openvex(db: Store, pid: str) -> dict:
     aliases = {r["id"]: r["aliases"] or [] for r in db.run("MATCH (v:Vuln) RETURN v.id AS id, v.aliases AS aliases")}
     statements = []
     for vid, d in sorted(current(db, pid).items()):
+        d = enforced(d)
         r = rel.get(d["release"]) if d["release"] else None
         st = {
             "vulnerability": {"name": vid, "aliases": aliases.get(vid, [])},
