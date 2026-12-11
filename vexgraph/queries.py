@@ -63,7 +63,7 @@ def projects(db: Store) -> list[dict]:
 def overview(db: Store, pid: str) -> dict:
     base = next((p for p in projects(db) if p["id"] == pid), None)
     if base is None:
-        raise KeyError(pid)
+        raise KeyError(f"no project '{pid}'; list_projects shows the ids")
     sev = db.run(
         """MATCH (:Project {id: $pid})-[:INCLUDES]->(:Release)<-[:AFFECTS]-(v:Vuln)
         WITH DISTINCT v RETURN v.severity AS severity, count(*) AS n""",
@@ -121,7 +121,7 @@ def vuln_paths(db: Store, pid: str, vid: str, limit: int = 12) -> dict:
         {"vid": vid},
     )
     if not info:
-        raise KeyError(vid)
+        raise KeyError(f"no advisory '{vid}' in the graph")
     _project(db, pid)
     chains = db.run(
         f"""MATCH (proj:Project {{id: $pid}})-[:INCLUDES]->(r:Release)<-[:AFFECTS]-(:Vuln {{id: $vid}})
@@ -214,7 +214,7 @@ def similar(db: Store, text: str | None = None, vid: str | None = None, k: int =
     if vid:
         src = db.run("MATCH (v:Vuln {id: $vid}) RETURN v.summary AS s, v.details AS d", {"vid": vid})
         if not src:
-            raise KeyError(vid)
+            raise KeyError(f"no advisory '{vid}' in the graph")
         cw = db.run("MATCH (:Vuln {id: $vid})-[:CLASSIFIED_AS]->(w) RETURN w.id AS c", {"vid": vid})
         text = f"{src[0]['s']} {src[0]['d'] or ''} {' '.join(c['c'] for c in cw)}"
     rows = db.run(
@@ -419,7 +419,7 @@ def read_source(db: Store, pid: str, path: str, start: int = 1, end: int = 200) 
         {"pid": pid, "path": path},
     )
     if not rows:
-        raise KeyError(path)
+        raise KeyError(f"no source file '{path}' in {pid}")
     lines = rows[0]["text"].splitlines()
     start = max(1, start)
     return {"path": path, "from": start, "lines": "\n".join(f"{i}: {l}" for i, l in enumerate(lines[start - 1:end], start)),
