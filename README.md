@@ -18,7 +18,7 @@ Vexgraph puts your app's source files, its full dependency tree and every matchi
 > Two-minute visual overview: **https://kniggukniggu-droid.github.io/vexgraph/story.html**
 >
 > 0. No install: **https://kniggukniggu-droid.github.io/vexgraph/** (Chrome or Edge recommended) runs the same UI, and its Cypher tab runs **real Relate (WASM 1.6.0) in your browser** on the whole graph: 6,255 nodes, 15,395 relationships, loaded in about 2 seconds. Type any read-only query, vector and full-text `SEARCH` included.
-> 1. `pip install -e .` (Python 3.10+, `git` on your PATH)
+> 1. `python3 -m venv .venv && source .venv/bin/activate && pip install -e .` (Python 3.10+, `git` on your PATH; on a Mac, `python3 --version` must not be the built-in 3.9, see [Prerequisites](#prerequisites))
 > 2. `vexgraph serve` and open http://127.0.0.1:8000. The committed store already holds three scanned OWASP projects, and the page opens on the clearest story in it.
 > 3. Click any advisory in the **Vulnerabilities** tab: you'll see the chain that brings it in, the line of your code that imports it, and the recorded decision.
 > 4. Open the **Cypher** tab. Every view is a query you can run yourself; writes are refused.
@@ -206,14 +206,16 @@ Relate features this uses, all in-process from Python (`pip install relate-db`):
 
 ### Prerequisites
 
-Python 3.10 or newer and `git`. No database server and no signup: Relate runs inside the Python process.
+Python 3.10 or newer (checked on 3.12, 3.14 and 3.15) and `git`. No database server and no signup: Relate runs inside the Python process.
+
+On macOS there is no `python` command, and `/usr/bin/python3` is Apple's 3.9: with it, `pip install -e .` fails with a confusing "setup.py not found" error. Check `python3 --version`; if it says 3.9, install a newer one (`brew install python@3.12`, then use `python3.12` below).
 
 ### Install
 
 ```bash
 git clone https://github.com/KnigguKniggu-droid/vexgraph
 cd vexgraph
-python -m venv .venv && source .venv/bin/activate    # Windows: .venv\Scripts\activate
+python3 -m venv .venv && source .venv/bin/activate   # Windows: py -m venv .venv; .venv\Scripts\activate
 pip install -e ".[dev]"
 ```
 
