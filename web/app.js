@@ -195,7 +195,9 @@ function renderSummary(ov, vulns, plan) {
   const count = (lvl) => uniq.filter((v) => v.reach === lvl).length;
   const used = count("used"), reach = count("reachable"), tests = count("test-only"), cold = count("unreferenced");
   const total = uniq.length || 1;
-  const attention = f.affected + f.open + f.under_investigation;
+  // need_person is what CI and OpenVEX enforce: an agent's "safe" call counts until a person signs it
+  const attention = f.need_person ?? (f.affected + f.open + f.under_investigation);
+  const pending = f.agent_safe_pending || 0;
   const step = (n, text, cls = "") => `<div class="step ${cls}"><span>${text}</span><b>${n}</b><div class="w"><i style="width:${(100 * n) / (f.advisories || 1)}%"></i></div></div>`;
   const seg = (n, cls) => `<i class="reach-${cls}" style="width:${(100 * n) / total}%"></i>`;
   const rc = ov.receipts;
@@ -204,7 +206,7 @@ function renderSummary(ov, vulns, plan) {
       <div class="tile t-loud">
         <div class="headline">${attention}</div>
         <div class="headline-label">of <b>${f.advisories}</b> advisories still need you</div>
-        <div class="loud-sub">${f.affected} affected · ${f.open + f.under_investigation} unsettled</div>
+        <div class="loud-sub" title="${pending ? `includes ${pending} agent &quot;safe&quot; call${pending === 1 ? "" : "s"} waiting for your sign-off` : ""}">${f.affected} affected · ${attention - f.affected} unsettled</div>
       </div>
       <div class="tile t-pkg"><b>${ov.releases.toLocaleString()}</b><span>packages</span></div>
       <div class="tile t-dir"><b>${ov.direct}</b><span>direct deps</span></div>
