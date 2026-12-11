@@ -258,6 +258,8 @@ def review_loop(db, project=None, ask=input, say=print) -> int:
             if a["role"] == "defender" and a["claim"] == d["impact_statement"]:
                 continue  # the defender restates the decision, already shown above
             say(f"  {a['role']} ({'sustained' if a['sustained'] else 'not sustained'}): {a['claim']}")
+        if d.get("audit"):
+            say(f"  second check, {d['audit_by']}: {d['audit']}. {d['audit_reason']}")
         while True:
             c = ask("  [a]pprove, [r]eject, [s]kip, [q]uit? ").strip().lower()[:1]
             if c in ("a", "r", "s", "q"):
