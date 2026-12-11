@@ -16,7 +16,7 @@
   var CYCLE = 5.2;           // seconds per chain pulse
   var LABEL_SIDE = ["t", "l", "b", "r"]; // project, express, qs, advisory
   var instances = [];
-  var userPaused = false, motionOn = true;
+  var userPaused = false, motionOn = true, optedIn = false;
   var reduceMQ = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
 
   /* ---------- geometry (model space, unit sphere, y = pole) ---------- */
@@ -415,7 +415,7 @@
     for (var i = 0; i < instances.length; i++) {
       var g = instances[i];
       var wasStatic = g.staticMode;
-      g.staticMode = reduced || userPaused || !motionOn;
+      g.staticMode = (reduced && !optedIn) || userPaused || !motionOn;
       if (g.staticMode !== wasStatic && g.gl && !g.raf) g.draw();
       if (g.shouldRun()) g.start(); else g.stop();
     }
@@ -437,7 +437,13 @@
     update();
   }
 
-  window.addEventListener("vx:motion", function (e) { motionOn = !(e && e.detail && e.detail.on === false); update(); });
+  window.addEventListener("vx:motion", function (e) {
+    var d = (e && e.detail) || {};
+    motionOn = d.on !== false;
+    // a press of Play under reduced motion is the visitor opting in, so the globe turns with the bands
+    optedIn = motionOn && (optedIn || d.user === true);
+    update();
+  });
   document.addEventListener("visibilitychange", update);
   if (reduceMQ) { if (reduceMQ.addEventListener) reduceMQ.addEventListener("change", update); else if (reduceMQ.addListener) reduceMQ.addListener(update); }
 
