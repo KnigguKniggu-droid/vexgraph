@@ -9,8 +9,8 @@ Vexgraph puts your app's source files, its full dependency tree and every matchi
 | Criterion | Where to look |
 |---|---|
 | Relate and connected context (30) | The [live demo](https://kniggukniggu-droid.github.io/vexgraph/): its Cypher tab is Relate WASM on the whole graph. [How it uses Relate](#how-it-uses-relate) lists every Relate feature used and why the graph matters. |
-| Functionality and completeness (25) | Steps 0 to 6 below. Every agent tool call shows the Cypher it ran, and `vexgraph check`, `guard`, `verify` and `openvex` all run from the CLI. |
-| Usefulness (20) | [Use case](#use-case), [the benchmark](#does-it-work-a-benchmark) (19 of 21 noise advisories cleared, 0 wrong "safe" calls) and the install guard, which blocks hallucinated package names. |
+| Functionality and completeness (25) | Steps 0 to 6 below. Every agent tool call shows the Cypher it ran, and `vexgraph check`, `guard`, `verify`, `openvex` and `sarif` all run from the CLI. |
+| Usefulness (20) | [Use case](#use-case), [the benchmark](#does-it-work-a-benchmark) (19 of 21 noise advisories cleared, 0 wrong "safe" calls) the install guard, which blocks hallucinated package names, and [Code Scanning alerts](#alerts-in-github-code-scanning-sarif) on the exact import line. |
 | Documentation and reproducibility (15) | This README and [Questions judges ask](#questions-judges-ask). The numbers in this README are recomputed from the store by `tests/test_readme_numbers.py`. |
 | Creativity (10) | An agent and a skeptic argue each call in the graph itself, and earlier rejected calls are found by vector search before the next decision. See [Why a graph](#why-a-graph). |
 
@@ -27,7 +27,7 @@ Vexgraph puts your app's source files, its full dependency tree and every matchi
 >
 > Every advisory has its own link: open one and press **copy link to this**, e.g. [the qs trap in NodeGoat](https://kniggukniggu-droid.github.io/vexgraph/?project=owasp-nodegoat&vuln=GHSA-hrpp-h998-j3pp).
 
-**One workflow:** settle each advisory once, in the UI or by letting the agent propose and a person approve, then enforce it everywhere: `vexgraph check` fails CI on anything affected (or only on what is new since a baseline; copy [examples/vexgraph-gate.yml](examples/vexgraph-gate.yml) into your repo), the OpenVEX export feeds your scanner, and Claude Code reads the same decisions over MCP while the install guard stops it adding known-bad versions or packages that don't exist.
+**One workflow:** settle each advisory once, in the UI or by letting the agent propose and a person approve, then enforce it everywhere: `vexgraph check` fails CI on anything affected (or only on what is new since a baseline; copy [examples/vexgraph-gate.yml](examples/vexgraph-gate.yml) into your repo), the OpenVEX export feeds your scanner, `vexgraph sarif` turns the same decisions into GitHub Code Scanning alerts, and Claude Code reads the same decisions over MCP while the install guard stops it adding known-bad versions or packages that don't exist.
 
 One Relate store does four jobs in that loop:
 
@@ -189,6 +189,7 @@ Relate features this uses, all in-process from Python (`pip install relate-db`):
 - **What-if upgrades.** It shows which advisories a bump clears and which decisions would go stale. This runs in a Relate transaction that is rolled back.
 - **Safe upgrade plan:** the minimum bumps that clear everything still open or affected.
 - **OpenVEX export**, valid against the official OpenVEX 0.2.0 JSON schema (`tests/test_openvex_schema.py` checks all three projects), and a **CI gate** (`vexgraph check <project> --fail-on affected|open` lists each failing advisory, exits 1 on failure and 2 if it could not run, such as an unknown project id or an unreadable baseline).
+- **SARIF for GitHub Code Scanning** (`vexgraph sarif`): one alert per advisory on the line that imports the package that brings it in, with VEX `not_affected` calls carried as suppressions with their justification; valid against the official SARIF 2.1.0 schema (`tests/test_sarif.py`). [More below](#alerts-in-github-code-scanning-sarif).
 - **Install guard** for coding agents: a Claude Code hook that blocks `npm install` / `pip install` of packages the registry has never heard of (hallucinated names, the slopsquatting risk) or of versions with known high or critical advisories, and asks you first when a name is one letter off a package your project already uses.
 - **MCP server** for coding agents: `get_reachable_vulns`, `explain_path`, `get_vex_evidence`, `safe_upgrade_plan`, `simulate_upgrade`, `verify_receipts`, `record_vex_decision` and more. Approving or rejecting agent proposals is deliberately not an MCP tool: that stays with a person.
 
@@ -228,6 +229,7 @@ vexgraph check owasp-nodegoat --fail-on open --baseline vex-baseline.json       
 vexgraph verify owasp-pygoat       # re-check every decision's file:line citation; exit 1 if one fails
 vexgraph simulate owasp-pygoat pyyaml 6.0.1   # what-if, rolled back
 vexgraph openvex owasp-juice-shop > juice-shop.openvex.json
+vexgraph sarif owasp-nodegoat -o nodegoat.sarif   # GitHub Code Scanning alerts at the import line
 pytest -q                           # tests run against the committed store
 ```
 
@@ -290,6 +292,26 @@ echo '{"tool_input":{"command":"npm install express-jwt-validator-pro"}}' | vexg
 ```
 
 If the lookup itself fails (offline, registry down), the guard lets the command through and says so, so it never wedges the agent.
+
+### Alerts in GitHub Code Scanning (SARIF)
+
+```bash
+vexgraph sarif <project> -o vexgraph.sarif   # add --fail-on affected|open to exit 1 like `vexgraph check`
+```
+
+Every advisory becomes one Code Scanning alert, placed where the graph says your code reaches it: the line that imports the vulnerable package, or, when it arrives deeper in the tree, the line that imports the package on its chain that pulls it in. NodeGoat's qs prototype-pollution advisory lands on `server.js:3`, `const express = require("express");`, with the message naming the chain `owasp-nodegoat → express@4.16.4 → qs@6.5.2`, the VEX status and tier, and the decision's evidence line. Advisories no source file reaches sit on the lockfile, line 1, so nothing silently disappears. `affected` is an error, open and `under_investigation` a warning (an agent's unreviewed `not_affected` included, as in `vexgraph check`), and a settled `not_affected` is a note with a SARIF suppression holding its VEX justification and impact statement. Rules carry the advisory summary, link, CWE tags and CVSS as `security-severity`, so GitHub ranks them like any other security alert. Fingerprints hash project, advisory and release, so an alert keeps its identity across runs and line moves.
+
+The `code-scanning` job in [examples/vexgraph-gate.yml](examples/vexgraph-gate.yml) does it in CI; it alone gets `security-events: write`:
+
+```yaml
+- run: vexgraph sarif app -o vexgraph.sarif
+- id: upload
+  uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3  # v4.39.6
+  with:
+    sarif_file: vexgraph.sarif
+```
+
+GitHub's upload keeps a suppression but doesn't dismiss the alert by itself; the example's last step, `advanced-security/dismiss-alerts`, dismisses the suppressed ones and reopens any whose decision was later rejected.
 
 ## Where the data lives
 

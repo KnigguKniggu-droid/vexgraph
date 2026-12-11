@@ -4,12 +4,19 @@
 #   VEXGRAPH_STORE=.vexgraph/graph vexgraph scan . --name app
 #   VEXGRAPH_STORE=.vexgraph/graph vexgraph check app --fail-on open --write-baseline .vexgraph-baseline.json
 # (An OpenVEX file exported by Vexgraph also works as the baseline.)
+# The second job, code-scanning, uploads every advisory to GitHub Code Scanning as SARIF: an alert on
+# the line that imports the package that brings it in, and VEX not_affected calls as dismissed alerts
+# with their justification. Delete that job if you only want the gate.
 name: vexgraph gate
-on: [pull_request]
+on:
+  pull_request:
+  push:
+    branches: [main]  # Code Scanning compares PR alerts against an analysis of the default branch
 permissions:
   contents: read
 jobs:
   gate:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     env:
       VEXGRAPH_STORE: .vexgraph/graph
@@ -35,3 +42,38 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
           exit $code
+
+  # Optional: Vexgraph's findings as Code Scanning alerts (Security tab and PR annotations).
+  code-scanning:
+    runs-on: ubuntu-latest
+    permissions:  # only this job may write security events; the gate stays read-only
+      contents: read
+      security-events: write
+    env:
+      VEXGRAPH_STORE: .vexgraph/graph
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.12"
+      - run: pip install "git+https://github.com/KnigguKniggu-droid/vexgraph"
+      - name: Scan this repo into a fresh Relate graph
+        run: vexgraph scan . --name app --no-maintainers > /dev/null
+      - name: Write SARIF (affected = error, open = warning, not_affected = suppressed note)
+        run: vexgraph sarif app -o vexgraph.sarif
+      - name: Upload to Code Scanning
+        id: upload
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3  # v4.39.6
+        with:
+          sarif_file: vexgraph.sarif
+      # Upload keeps a suppressed result's justification but does not dismiss its alert by itself.
+      # This step dismisses the alerts whose SARIF result is suppressed (a VEX not_affected), and
+      # reopens one whose suppression went away (say a reviewer rejected the decision).
+      - name: Dismiss alerts that VEX says are not_affected
+        if: github.ref == 'refs/heads/main'
+        uses: advanced-security/dismiss-alerts@a18f986bdb40edba0dd7a74382c15d4a3d50a1c8  # v2.0.3
+        with:
+          sarif-id: ${{ steps.upload.outputs.sarif-id }}
+          sarif-file: vexgraph.sarif
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

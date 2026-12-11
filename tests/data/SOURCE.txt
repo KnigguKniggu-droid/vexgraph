@@ -1,2 +1,8 @@
 openvex_json_schema.json: https://raw.githubusercontent.com/openvex/spec/main/openvex_json_schema.json
 OpenVEX 0.2.0 schema, Apache-2.0 (github.com/openvex/spec). Fetched 10 December 2026.
+
+sarif-schema-2.1.0.json: https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/sarif-2.1/schema/sarif-schema-2.1.0.json
+SARIF 2.1.0 JSON schema (OASIS Static Analysis Results Interchange Format TC; its "id" is the
+docs.oasis-open.org errata01 copy). Copyright OASIS Open, used under the OASIS IPR Policy
+(https://www.oasis-open.org/policies-guidelines/ipr/), as the sarif-spec repo's LICENSE.md states.
+Fetched 11 December 2026, unmodified.

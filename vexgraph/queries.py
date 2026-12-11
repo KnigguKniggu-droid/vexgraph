@@ -123,7 +123,17 @@ def vuln_paths(db: Store, pid: str, vid: str, limit: int = 12) -> dict:
     if not info:
         raise KeyError(f"no advisory '{vid}' in the graph")
     _project(db, pid)
-    chains = db.run(
+    from . import vex
+
+    reach = reachability(db, pid).get(vid)
+    return {**info[0], "project": pid, "chains": chains(db, pid, vid, limit),
+            "decisions": vex.decisions(db, pid, vid), "reachability": reach}
+
+
+def chains(db: Store, pid: str, vid: str, limit: int = 12) -> list[list[str]]:
+    """Up to `limit` shortest simple chains project -> ... -> a release the advisory affects,
+    as node keys (the project id first)."""
+    rows = db.run(
         f"""MATCH (proj:Project {{id: $pid}})-[:INCLUDES]->(r:Release)<-[:AFFECTS]-(:Vuln {{id: $vid}})
         MATCH p = SHORTEST $limit (proj)-[:DEPENDS_ON {{project: $pid}}]->{{1,{MAX_DEPTH + 1}}}(r)
         WHERE {SIMPLE}
@@ -131,11 +141,7 @@ def vuln_paths(db: Store, pid: str, vid: str, limit: int = 12) -> dict:
         RETURN [n IN nodes(p) | coalesce(n.key, n.id)] AS chain""",
         {"pid": pid, "vid": vid, "limit": max(1, int(limit))},
     )
-    from . import vex
-
-    reach = reachability(db, pid).get(vid)
-    return {**info[0], "project": pid, "chains": [c["chain"] for c in chains],
-            "decisions": vex.decisions(db, pid, vid), "reachability": reach}
+    return [c["chain"] for c in rows]
 
 
 def why(db: Store, pid: str, package: str, limit: int = 10) -> dict:

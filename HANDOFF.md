@@ -239,6 +239,7 @@ they leave open, a not_affected without a verifiable citation drops to under_inv
 | 16 | Panel overhaul (`ui.js`: icons, command bar, timeline funnel, detail cards, syntax-highlighted Cypher, data-tool tables, empty/loading states) and the "ember sea" WebGL particle field (`flowwave.js`) that surges on queries |
 | 17 | Detail cards on deep links |
 | 18 | This full-context handoff |
+| 39 | `vexgraph sarif`: SARIF 2.1.0 for GitHub Code Scanning, one alert per advisory at the importing file:line (lockfile line 1 if unreached), enforced not_affected as suppressions; upload + dismiss-alerts job in the gate example; schema-validated in `tests/test_sarif.py` |
 
 Tests: 148 pytest cases plus the two Node checks, all green on main.
 

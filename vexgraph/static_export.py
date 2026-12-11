@@ -13,6 +13,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from . import queries as Q, vex
+from .sarif import sarif
 from .store import ROOT, SCHEMA, Store
 
 WEB = ROOT / "web"
@@ -125,8 +126,9 @@ def export(db: Store, out_dir: str = "docs") -> dict:
         _write(out, f"{base}/graph", Q.risk_graph(db, pid))
         _write(out, f"{base}/decisions", vex.decisions(db, pid))
         _write(out, f"{base}/openvex", vex.openvex(db, pid))
+        _write(out, f"{base}/sarif", sarif(db, pid))
         packages = {v["package"] for v in vulns} | {r for v in vulns for r in v["roots"]} | {x["dependency"] for x in plan}
-        files += 6
+        files += 7
         for vid in sorted({v["id"] for v in vulns}):
             _write(out, f"{base}/vulns/{vid}", Q.vuln_paths(db, pid, vid))
             _write(out, "/api/similar", Q.similar(db, None, vid), {"vid": vid})

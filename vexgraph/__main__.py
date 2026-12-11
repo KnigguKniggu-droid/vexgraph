@@ -80,6 +80,11 @@ def _run(argv: list[str] | None) -> int:
     g = sub.add_parser("guard", help="check an install command for known advisories (Claude Code hook with --hook)")
     g.add_argument("command", nargs="?", default="")
     g.add_argument("--hook", action="store_true", help="read a PreToolUse event on stdin; exit 2 blocks the install")
+    sf = sub.add_parser("sarif", help="SARIF 2.1.0 for GitHub Code Scanning: one alert per advisory at the importing file:line")
+    sf.add_argument("project")
+    sf.add_argument("-o", "--output", help="write to this file (default: stdout)")
+    sf.add_argument("--fail-on", choices=["affected", "open", "never"], default="never",
+                    help="exit 1 like `vexgraph check` (default never: upload first, gate separately)")
     e = sub.add_parser("export-static", help="write the UI and data to a folder for GitHub Pages")
     e.add_argument("out", nargs="?", default="docs")
     args = ap.parse_args(argv)
@@ -104,6 +109,8 @@ def _run(argv: list[str] | None) -> int:
 
     from .store import Store
 
+    if args.cmd == "sarif":
+        return _sarif(args, Store(read_only=True))
     db = Store()
     try:
         return _dispatch(args, db)
@@ -202,6 +209,26 @@ def _dispatch(args, db) -> int:
 
         out(export(db, args.out))
     return 0
+
+def _sarif(args, db) -> int:
+    from . import vex
+    from .sarif import sarif
+
+    try:
+        doc = sarif(db, args.project)
+        failing = vex.gate(db, args.project, args.fail_on) if args.fail_on != "never" else []
+    finally:
+        db.close()
+    text = json.dumps(doc, indent=2)
+    if args.output:
+        Path(args.output).write_text(text + "\n")
+        levels = [r["level"] for r in doc["runs"][0]["results"]]
+        print(f"{args.output}: {levels.count('error')} error, {levels.count('warning')} warning, "
+              f"{levels.count('note')} suppressed (not_affected)", file=sys.stderr)
+    else:
+        print(text)
+    return 1 if failing else 0
+
 
 def review_loop(db, project=None, ask=input, say=print) -> int:
     """Walk a person through each pending agent decision: the claim, its evidence, the skeptic's
