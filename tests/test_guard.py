@@ -67,7 +67,7 @@ import pytest
     ("python -m pip install reqeusts", [("pypi", "reqeusts", None)]),
     ("uv pip install reqeusts", [("pypi", "reqeusts", None)]),
     ("uv add reqeusts", [("pypi", "reqeusts", None)]),
-    ('uv add "httpx>=0.27"', [("pypi", "httpx", None)]),
+    ('uv add "httpx>=0.27"', [("pypi", "httpx", ">=0.27")]),
     ("poetry add reqeusts==2.0", [("pypi", "reqeusts", "2.0")]),
     ("poetry add flask@2.3.0", [("pypi", "flask", "2.3.0")]),
     ("pdm add djangoo", [("pypi", "djangoo", None)]),
@@ -124,3 +124,76 @@ def test_extra_index_asks_the_user(monkeypatch, capsys):
     assert out["permissionDecision"] == "ask" and "dependency confusion" in out["permissionDecisionReason"]
     assert guard.alt_indexes("npm install --registry=https://registry.npmjs.org/ lodash") == []
     assert guard.alt_indexes("pip install -i https://pypi.org/simple requests") == []
+
+
+# Version specs that used to slip through (Dec 11 stress test): a range was checked as the latest release, or
+# not at all, while the installer would pick an old known-bad version.
+@pytest.mark.parametrize("command,expected", [
+    ("npm i 'lodash@<4.17.12'", [("npm", "lodash", "<4.17.12")]),
+    ('npm i "lodash@4.17.10 || 4.17.11"', [("npm", "lodash", "4.17.10 || 4.17.11")]),
+    ("npm i foo@npm:lodash@4.17.11", [("npm", "lodash", "4.17.11")]),
+    ("npm i -p lodash@4.17.11", [("npm", "lodash", "4.17.11")]),
+    ("pip install 'django<1.12'", [("pypi", "django", "<1.12")]),
+    ("pip install 'django == 1.11'", [("pypi", "django", "1.11")]),
+    ("pip install django===1.11", [("pypi", "django", "1.11")]),
+    ("pip install 'django==1.11.*'", [("pypi", "django", "==1.11.*")]),
+    ("pip install django~=1.11.0", [("pypi", "django", "~=1.11.0")]),
+    ("pip install --target out django==1.11", [("pypi", "django", "1.11")]),
+    ("""pip install 'requests[socks]==2.5.0; python_version>"3"'""", [("pypi", "requests", "2.5.0")]),
+    ("poetry add django@^1.11", [("pypi", "django", ">=1.11,<2")]),
+    ("poetry add django@~1.11", [("pypi", "django", ">=1.11,<1.12")]),
+    ("poetry add 'django@>=1.11,<1.12'", [("pypi", "django", ">=1.11,<1.12")]),
+    ("pip install git+https://github.com/x/y.git", []),
+])
+def test_version_specs_are_kept(command, expected):
+    assert guard._targets(command) == expected
+
+
+def _fake_registries(monkeypatch, npm_versions=(), pypi_releases=()):
+    monkeypatch.setattr(guard, "exists", lambda eco, name: True)
+    monkeypatch.setattr(guard, "known_names", lambda eco: set())
+    monkeypatch.setattr(guard.http, "get_json", lambda url, use_cache=True: {"versions": {v: {} for v in npm_versions}})
+    monkeypatch.setattr(guard.ingest_pypi, "http", type("H", (), {"get_json": staticmethod(
+        lambda url, use_cache=True: {"releases": {v: [{"yanked": False}] for v in pypi_releases}})}))
+    seen = []
+
+    def add_vulns(scan):
+        for rel in scan.releases.values():
+            seen.append(rel.version)
+            if rel.version == "4.17.11":
+                scan.vulns["GHSA-jf85-cpcp-j695"] = type("V", (), {"id": "GHSA-jf85-cpcp-j695", "severity": "critical",
+                                                                    "summary": "Prototype Pollution in lodash"})()
+    monkeypatch.setattr(guard.ingest_npm, "add_vulns", add_vulns)
+    return seen
+
+
+def test_npm_range_is_checked_at_the_version_npm_would_install(monkeypatch, capsys):
+    seen = _fake_registries(monkeypatch, npm_versions=["4.17.10", "4.17.11", "4.17.21"])
+    assert _hook(monkeypatch, "npm i 'lodash@<4.17.12'") == 2
+    assert seen == ["4.17.11"] and "GHSA-jf85-cpcp-j695" in capsys.readouterr().err
+
+
+def test_pypi_range_is_checked_at_the_version_pip_would_install(monkeypatch):
+    _fake_registries(monkeypatch, pypi_releases=["1.11", "1.11.29", "4.2"])
+    asked = []
+    monkeypatch.setattr(guard.ingest_pypi, "_release_json",
+                        lambda name, ver: asked.append(ver) or {"info": {"version": ver or "4.2"}, "releases": {
+                            "1.11": [{}], "1.11.29": [{}], "4.2": [{}]}, "vulnerabilities": []})
+    assert guard._pypi_version("django", "<1.12") == "1.11.29"
+    assert guard._pypi_version("django", ">=1.11,<2") == "1.11.29"
+    assert guard._pypi_version("django", "==1.11.*") == "1.11.29"
+    assert guard._pypi_version("django", "1.11") == "1.11"
+
+
+def test_a_spec_nothing_satisfies_asks_the_user(monkeypatch, capsys):
+    _fake_registries(monkeypatch, npm_versions=["1.0.0"])
+    assert _hook(monkeypatch, "npm i 'left-pad@>=9'") == 0
+    out = json.loads(capsys.readouterr().out)["hookSpecificOutput"]
+    assert out["permissionDecision"] == "ask" and "could not tell which version" in out["permissionDecisionReason"]
+
+
+def test_partial_v_version_is_a_range_not_a_dist_tag(monkeypatch):
+    seen = _fake_registries(monkeypatch, npm_versions=["4.16.0", "4.17.11", "4.17.21"])
+    assert guard._npm_version("lodash", "v4.17") == "4.17.21"
+    assert guard._npm_version("lodash", "v4.16") == "4.16.0"
+    assert seen == []

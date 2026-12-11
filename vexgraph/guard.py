@@ -21,6 +21,10 @@ import shlex
 import sys
 from urllib.parse import quote
 
+import nodesemver
+from packaging.requirements import InvalidRequirement, Requirement
+from packaging.specifiers import InvalidSpecifier, SpecifierSet
+
 from . import http, ingest_npm, ingest_pypi
 from .model import Release, Scan
 
@@ -36,16 +40,69 @@ INSTALLERS = [
 _INSTALLERS = [(re.compile(r"^\s*(?:sudo\s+)?" + pat + r"\b"), eco, mode) for pat, eco, mode in INSTALLERS]
 VALUE_FLAGS = {"-p", "--package", "--from", "--with", "-r", "--requirement", "-c", "--constraint", "--index-url", "-i",
                "--extra-index-url", "--registry", "--group", "-G", "--source"}
+# Options that take a value, per ecosystem and mode: the value is not a package, and a boolean flag must not
+# swallow the package after it (npm's -p is --parseable, so `npm i -p lodash@4.17.11` must still see lodash).
+_VALUE_FLAGS = {
+    ("pypi", "many"): VALUE_FLAGS | {"-t", "--target", "--prefix", "--root", "--src", "-f", "--find-links",
+                                     "--trusted-host", "--cache-dir", "--log", "--python-version", "--platform",
+                                     "--abi", "--implementation", "--progress-bar", "--report", "--config-settings",
+                                     "--upgrade-strategy", "--only-binary", "--no-binary", "--proxy", "--cert",
+                                     "--client-cert", "--timeout", "--retries", "--exists-action", "--python",
+                                     "--default-index", "--index", "--optional", "--extra"},
+    ("pypi", "one"): VALUE_FLAGS | {"--python", "--default-index", "--index"},
+    ("npm", "many"): {"--registry", "--tag", "--omit", "--include", "--workspace", "-w", "--install-strategy",
+                      "--cache", "--userconfig", "--before"},
+    ("npm", "one"): {"-p", "--package", "-c", "--call", "--registry", "--cache"},
+}
+
+
+def _poetry_spec(c: str) -> str | None:
+    """Poetry/uv `name@constraint` to PEP 440: ^1.11 -> >=1.11,<2; ~1.11 -> >=1.11,<1.12; 1.11.* and 1.11 as is."""
+    c = c.strip()
+    m = re.fullmatch(r"([\^~])\s*(\d+(?:\.\d+)*)", c)
+    if not m:
+        return c if re.fullmatch(r"\d+(?:\.\d+)*", c) else (c if c[:1] in "<>=!~" else ("==" + c if c else None))
+    op, v = m.groups()
+    parts = [int(x) for x in v.split(".")]
+    if op == "^":
+        i = next((k for k, x in enumerate(parts) if x), len(parts) - 1)
+    else:
+        i = 1 if len(parts) > 1 else 0
+    upper = parts[:i + 1]
+    upper[-1] += 1
+    return f">={v},<{'.'.join(map(str, upper))}"
 
 
 def _parse(eco: str, w: str) -> tuple[str, str, str | None] | None:
+    """(eco, name, ver) where ver is an exact version, an npm dist-tag or range, a PEP 440 specifier
+    (starts with an operator), or None for "whatever the installer picks", which is the latest."""
     if eco == "npm":
         if w.startswith((".", "/", "~")) or "://" in w or (("/" in w) and not w.startswith("@")):
             return None
+        alias = re.fullmatch(r"(@?[^@\s]+)@npm:(.+)", w)  # npm i my-name@npm:real-pkg@1.2.3 installs real-pkg
+        if alias:
+            return _parse(eco, alias.group(2))
         name, _, ver = w.rpartition("@") if w.count("@") > (1 if w.startswith("@") else 0) else (w, "", "")
-        return ("npm", name, ver or None)
-    m = re.match(r"([A-Za-z0-9][A-Za-z0-9_.\-]*)(?:\[[^\]]*\])?(?:(?:==|@)([\w.]+)|\s*[<>!~=]=?[^\s]*)?$", w)
-    return ("pypi", m.group(1), m.group(2)) if m and not w.endswith((".txt", ".toml", ".whl")) else None
+        if not name or ver.startswith(("git", "http", "file:", "link:", "workspace:")):
+            return None
+        return ("npm", name, ver.strip() or None)
+    if w.endswith((".txt", ".toml", ".whl", ".tar.gz", ".zip")) or "://" in w or w.startswith((".", "/", "~")):
+        return None
+    poetry = re.fullmatch(r"([A-Za-z0-9][A-Za-z0-9_.\-]*)(?:\[[^\]]*\])?@(?!\s*\w+\+?\w*://)(.+)", w)
+    if poetry:  # poetry add django@^1.11, uv add flask@2.3.0
+        name, spec = poetry.group(1), _poetry_spec(poetry.group(2))
+    else:
+        try:
+            req = Requirement(w)  # extras, markers, spaces, ===, ==1.2.*, ranges
+        except InvalidRequirement:
+            return None
+        if req.url:
+            return None
+        name, spec = req.name, str(req.specifier) or None
+    if spec and re.fullmatch(r"\d+(?:\.\d+)*", spec):
+        return ("pypi", name, spec)
+    exact = re.fullmatch(r"===?\s*([\w.!+\-]+)", spec or "")
+    return ("pypi", name, exact.group(1) if exact and "*" not in spec else spec)
 
 
 WRAPPERS = {"sudo", "doas", "env", "time", "nohup", "command", "exec", "nice", "stdbuf"}
@@ -57,12 +114,41 @@ PRE_VALUE = {"npm": {"--prefix", "-C", "--workspace", "-w", "--userconfig"},
 INDEX_FLAGS = {"--index-url", "-i", "--extra-index-url", "--registry", "--default-index", "--index"}
 
 
+def _split_unquoted(command: str) -> list[str]:
+    out, cur, quote_ch, i = [], [], None, 0
+    while i < len(command):
+        ch = command[i]
+        if quote_ch:
+            if ch == "\\" and quote_ch == '"' and i + 1 < len(command):
+                cur.append(command[i:i + 2])
+                i += 2
+                continue
+            if ch == quote_ch:
+                quote_ch = None
+            cur.append(ch)
+        elif ch in "'\"":
+            quote_ch = ch
+            cur.append(ch)
+        elif ch in ";|&\n()`":
+            out.append("".join(cur))
+            cur = []
+        else:
+            cur.append(ch)
+        i += 1
+    out.append("".join(cur))
+    return [p for p in out if p.strip()]
+
+
 def _segments(command: str, depth: int = 0) -> list[list[str]]:
     """Each simple command as words, with what an agent could put in front of an
     installer stripped: env assignments, sudo/env/time wrappers, `bash -c "..."`,
     paths and versioned names (/usr/bin/python3.12), and options before the verb."""
     out = []
-    for part in re.split(r"&&|\|\||[;|&\n()`]|\$\(", command):
+    parts = re.split(r"&&|\|\||[;|&\n()`]|\$\(", command)
+    # A quoted spec can hold the same characters (`"pkg==1.0; python_version>'3'"`, `"x@1 || 2"`):
+    # splitting there breaks the quotes and the whole install used to be skipped. Also split outside quotes only.
+    parts += [p for p in _split_unquoted(command) if p not in parts]
+    for part in parts:
         try:
             words = shlex.split(part)
         except ValueError:
@@ -106,7 +192,8 @@ def _targets(command: str) -> list[tuple[str, str, str | None]]:
         if not hit:
             continue
         m, eco, mode = hit
-        rest = joined[m.end():].split()
+        rest = words[len(joined[:m.end()].split()):]  # keep quoted words whole: "django == 1.11" is one spec
+        flags = _VALUE_FLAGS[(eco, mode)]
         skip = False
         fetched = False  # npx -p pkg cmd: the positional is a command, not a package
         for w in rest:
@@ -119,7 +206,7 @@ def _targets(command: str) -> list[tuple[str, str, str | None]]:
                         fetched = True
                 continue
             if w.startswith("-"):
-                skip = w in VALUE_FLAGS
+                skip = w in flags
                 continue
             if mode == "one" and fetched:
                 break
@@ -128,7 +215,7 @@ def _targets(command: str) -> list[tuple[str, str, str | None]]:
                 out.append(t)
             if mode == "one":
                 break
-    return out
+    return list(dict.fromkeys(out))
 
 
 def alt_indexes(command: str) -> list[str]:
@@ -148,10 +235,35 @@ def alt_indexes(command: str) -> list[str]:
 
 
 def _npm_version(name: str, ver: str | None) -> str | None:
-    if ver and re.fullmatch(r"\d+\.\d+\.\d+[\w.\-]*", ver):
+    """The version npm would install: exact, a dist-tag, or the highest one a range allows.
+    None when the registry can't be asked; "" when it answered and nothing matches."""
+    if ver and re.fullmatch(r"v?\d+\.\d+\.\d+[\w.\-+]*", ver):
+        return ver.lstrip("v")
+    if not ver or re.fullmatch(r"(?![vV]?\d)[A-Za-z][\w.\-]*", ver):  # a dist-tag (latest, next), not v4.16
+        doc = http.get_json(f"https://registry.npmjs.org/{quote(name, safe='@')}/{ver or 'latest'}", use_cache=False)
+        return (doc or {}).get("version")
+    # A range (<4.17.12, ^4.0.0, 4, 1.x || 2.x): `npm install` takes the highest match, which may well be a
+    # known-bad version. Asking the registry for the range itself 404s, which used to skip the check.
+    doc = http.get_json(f"https://registry.npmjs.org/{quote(name, safe='@')}", use_cache=False)
+    if not doc:
+        return None
+    try:
+        return nodesemver.max_satisfying(list(doc.get("versions") or {}), ver, loose=True) or ""
+    except Exception:
+        return ""
+
+
+def _pypi_version(name: str, ver: str | None) -> str | None:
+    """The release pip would install for an exact pin or a PEP 440 specifier. None when PyPI can't be asked;
+    "" when it answered and nothing matches."""
+    if not ver or not ver[:1] in "<>=!~":
         return ver
-    doc = http.get_json(f"https://registry.npmjs.org/{name}/{ver or 'latest'}", use_cache=False)
-    return (doc or {}).get("version")
+    if not ingest_pypi._release_json(name, None):
+        return None
+    try:
+        return ingest_pypi._best_version(name, SpecifierSet(ver)) or ""
+    except InvalidSpecifier:
+        return ""
 
 
 def exists(eco: str, name: str) -> bool | None:
@@ -212,8 +324,11 @@ def check(command: str) -> list[dict]:
             findings.append({"package": f"{eco}:{name}", "missing": True, "advisories": []})
             continue
         twin = lookalike(eco, name, names.setdefault(eco, known_names(eco)))
+        version = _npm_version(name, ver) if eco == "npm" else _pypi_version(name, ver)
+        if version == "":  # the registry answered, but no release fits what was asked for
+            findings.append({"package": f"{eco}:{name}@{ver}", "unresolved": True, "advisories": []})
+            continue
         if eco == "npm":
-            version = _npm_version(name, ver)
             if not version:
                 continue
             scan = Scan("guard", "guard", "npm", "guard")
@@ -222,7 +337,7 @@ def check(command: str) -> list[dict]:
             ingest_npm.add_vulns(scan)
             vulns = [(v.id, v.severity, v.summary) for v in scan.vulns.values()]
         else:
-            doc = ingest_pypi._release_json(name, ver)
+            doc = ingest_pypi._release_json(name, version)
             if not doc:
                 continue
             version = doc["info"]["version"]
@@ -262,8 +377,11 @@ def hook_main() -> int:
     bad = [(f["package"], a) for f in findings for a in f["advisories"] if a["severity"] in BLOCK]
     twins = [(f["package"], f["lookalike_of"]) for f in findings if f.get("lookalike_of")]
     alt = alt_indexes(command)
-    if (twins or alt) and not bad:
+    unresolved = [f["package"] for f in findings if f.get("unresolved")]
+    if (twins or alt or unresolved) and not bad:
         reason = "; ".join([f"{p} is one letter away from {t}, which this project already uses (possible typosquat)" for p, t in twins]
+                           + [f"could not tell which version of {p} this installs, so it was not checked for "
+                              "advisories" for p in unresolved]
                            + [f"installs from a non-default index {u}, where a package with the same name as a "
                               "real one can win (dependency confusion)" for u in alt])
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask",
