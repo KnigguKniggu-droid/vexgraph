@@ -329,6 +329,10 @@ def gate(db: Store, pid: str, fail_on: str = "affected") -> list[dict]:
 def baseline_ids(doc: dict) -> set[str]:
     """Advisories a baseline already accepts: a `vexgraph check --write-baseline` file, or an
     OpenVEX document (its affected and under_investigation statements)."""
+    if isinstance(doc, list):
+        doc = {"failing": doc}
+    if not isinstance(doc, dict):
+        raise ValueError("baseline must be a --write-baseline file, an OpenVEX document or a list of advisory ids")
     if "statements" in doc:
         return {s["vulnerability"]["name"] for s in doc["statements"]
                 if s.get("status") in ("affected", "under_investigation")}

@@ -176,8 +176,11 @@ def _dispatch(args, db) -> int:
     elif args.cmd == "check":
         f = vex.funnel(db, args.project)
         failing = vex.gate(db, args.project, args.fail_on)
+        pending = len(failing) - f["affected"] - (f["open"] + f["under_investigation"] if args.fail_on == "open" else 0)
         print(f"{args.project}: {f['affected']} affected, {f['open']} open, {f['under_investigation']} under investigation, "
-              f"{f['not_affected']} not affected ({f['stale']} stale decisions)")
+              f"{f['not_affected']} not affected ({f['stale']} stale decisions)"
+              + (f"; {pending} of the not affected are agent proposals awaiting review, so they still count as open"
+                 if pending > 0 else ""))
         if args.write_baseline:
             Path(args.write_baseline).write_text(json.dumps(
                 {"project": args.project, "fail_on": args.fail_on, "failing": failing}, indent=1))
@@ -190,6 +193,9 @@ def _dispatch(args, db) -> int:
                 print(f"NEW  {x['vuln']}  {x['status']}  {x['severity'] or ''}")
             print(f"{len(new)} new since the baseline ({len(failing) - len(new)} already accepted)")
             return 1 if new else 0
+        for x in failing:
+            print(f"FAIL  {x['vuln']}  {x['status']}  {x['severity'] or ''}")
+        print(f"{len(failing)} advisor{'y' if len(failing) == 1 else 'ies'} fail --fail-on {args.fail_on}" if failing else "pass")
         return 1 if failing else 0
     elif args.cmd == "export-static":
         from .static_export import export

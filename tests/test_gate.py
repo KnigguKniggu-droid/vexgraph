@@ -43,3 +43,17 @@ def test_unreviewed_agent_safe_call_is_not_enforced():
     pending = {v for v, d in cur.items() if d["tier"] == "3" and d["status"] == "not_affected" and d["review"] != "approved"}
     by_id = {s["vulnerability"]["name"]: s for s in doc["statements"]}
     assert pending and all(by_id[v]["status"] == "under_investigation" for v in pending)
+
+
+def test_check_lists_what_fails_and_rejects_a_bad_baseline(tmp_path, capsys):
+    from vexgraph.__main__ import main
+    assert main(["check", "owasp-nodegoat", "--fail-on", "open"]) == 1
+    out = capsys.readouterr().out
+    assert "FAIL  GHSA-hrpp-h998-j3pp  affected" in out and "awaiting review" in out
+    assert out.strip().endswith("36 advisories fail --fail-on open")
+    bad = tmp_path / "b.json"
+    bad.write_text('"not a baseline"')
+    assert main(["check", "owasp-nodegoat", "--baseline", str(bad)]) == 2
+    ids = tmp_path / "ids.json"
+    ids.write_text('["GHSA-hrpp-h998-j3pp"]')
+    assert main(["check", "owasp-nodegoat", "--baseline", str(ids)]) == 0
