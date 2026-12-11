@@ -236,7 +236,8 @@ def test_shared_advisory_keeps_every_projects_range(syn):
 def test_odd_names_and_unknown_ids(syn):
     assert Q.why(syn, "X", "we'ird\"pkg")["chains"] == [["X", "npm:root@1.0.0", "npm:we'ird\"pkg@1.0.0"]]
     assert Q.dependents(syn, "X", "@SCOPE/PKG")["releases"][0]["direct_dependencies_affected"] == ["root"]
-    assert Q.why(syn, "X", "nope")["chains"] == []
+    with pytest.raises(KeyError, match="not installed"):  # a typo'd package must not read as "nothing pulls it in"
+        Q.why(syn, "X", "nope")
     for fn in (Q.vulns, Q.fix_plan, Q.risk_graph, vex.funnel, vex.upgrade_plan, vex.verify):
         with pytest.raises(KeyError):  # a typo'd project id must not read as "no vulnerabilities"
             fn(syn, "nope")

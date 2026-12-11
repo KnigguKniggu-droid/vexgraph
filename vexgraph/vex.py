@@ -338,10 +338,17 @@ def baseline_ids(doc: dict) -> set[str]:
         doc = {"failing": doc}
     if not isinstance(doc, dict):
         raise ValueError("baseline must be a --write-baseline file, an OpenVEX document or a list of advisory ids")
-    if "statements" in doc:
-        return {s["vulnerability"]["name"] for s in doc["statements"]
-                if s.get("status") in ("affected", "under_investigation")}
-    return {x["vuln"] if isinstance(x, dict) else x for x in doc.get("failing", [])}
+    try:
+        if "statements" in doc:
+            return {s["vulnerability"]["name"] for s in doc["statements"]
+                    if s.get("status") in ("affected", "under_investigation")}
+        failing = doc.get("failing", [])
+        if not isinstance(failing, list):
+            raise TypeError
+        return {x["vuln"] if isinstance(x, dict) else x for x in failing}
+    except (KeyError, TypeError):
+        raise ValueError("baseline is malformed: each OpenVEX statement needs vulnerability.name, "
+                         "and each failing entry must be an advisory id or have a 'vuln' key") from None
 
 
 def prior_decisions(db: Store, vid: str, k: int = 5) -> list[dict]:

@@ -187,7 +187,10 @@ def _dispatch(args, db) -> int:
             print(f"baseline: {len(failing)} advisories written to {args.write_baseline}")
             return 0
         if args.baseline:
-            known = vex.baseline_ids(json.loads(Path(args.baseline).read_text()))
+            doc = json.loads(Path(args.baseline).read_text())
+            if isinstance(doc, dict) and doc.get("project") not in (None, args.project):
+                raise ValueError(f"baseline was written for {doc['project']}, not {args.project}")
+            known = vex.baseline_ids(doc)
             new = [x for x in failing if x["vuln"] not in known]
             for x in new:
                 print(f"NEW  {x['vuln']}  {x['status']}  {x['severity'] or ''}")
