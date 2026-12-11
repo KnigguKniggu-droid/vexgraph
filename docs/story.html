@@ -84,17 +84,7 @@
     .facts strong { font-weight: 850; font-size: 40px; line-height: 1; }
     .facts span { font-size: 15.5px; }
 
-    /* qs trap (static fallback; the flythrough replaces it) */
-    .split { display: grid; grid-template-columns: 1.1fr 1fr; gap: 64px; align-items: center; }
-    .split > *, .number .grid > *, .why .grid > *, .stage > * { min-width: 0; }
-    .shot { border: 1px solid var(--rule); border-radius: 18px; overflow: hidden; background: var(--surface); }
-    .chain { font-family: var(--mono); font-size: 14.5px; background: var(--surface); border-radius: 12px; padding: 14px 16px; margin: 26px 0; overflow-x: auto; white-space: nowrap; }
-    .chain i { font-style: normal; background: var(--lime); color: var(--ink); padding: 1px 6px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--ink); }
-    .verdicts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 8px; }
-    .verdicts div { padding: 16px; border-radius: 14px; background: var(--surface); font-size: 15px; color: var(--mute); }
-    .verdicts b { display: block; color: var(--ink); font-size: 16px; margin-bottom: 4px; }
-    .verdicts .bad b { text-decoration: line-through; text-decoration-color: var(--base); }
-    .verdicts .good { background: var(--base); color: var(--on-base); } .verdicts .good b { color: var(--on-base); }
+    .number .grid > *, .why .grid > *, .stage > * { min-width: 0; }
 
     /* pipeline */
     .pipeline { margin-top: 48px; display: grid; gap: 8px; }
@@ -142,11 +132,10 @@
 
     @media (max-width: 900px) {
       nav .links { display: none; }
-      .number .grid, .split, .why .grid { grid-template-columns: 1fr; gap: 40px; }
+      .number .grid, .why .grid { grid-template-columns: 1fr; gap: 40px; }
       .stage { grid-template-columns: 1fr 64px; } .stage .meter { grid-column: 1 / -1; grid-row: 2; }
       .bento { grid-template-columns: 1fr; } .tile.tall { grid-row: auto; } .tile.tall .img { min-height: 380px; }
       .enforce { grid-template-columns: 1fr 1fr; }
-      .verdicts { grid-template-columns: 1fr; }
       section { padding: 80px 0; }
     }
     @media (max-width: 600px) {
@@ -158,6 +147,7 @@
   </style>
   <link rel="stylesheet" href="vx-marquee.css?v=20261211w9">
   <link rel="stylesheet" href="vx-globe.css?v=20261211w9">
+  <link rel="stylesheet" href="fly.css?v=20261211w9">
 </head>
 <body>
   <nav>
@@ -247,20 +237,109 @@
     </div>
   </div>
 
-  <section id="trap">
-    <div class="wrap split">
-      <div class="shot"><img src="img/graph.webp" alt="The Vexgraph risk graph for OWASP NodeGoat, framed on the chains that bring in qs" loading="lazy" width="1400" height="1000"></div>
-      <div>
-        <h2>The advisory a simple scanner gets wrong</h2>
-        <p class="sub">NodeGoat never imports qs. A direct-import check calls it safe and moves on. But Express parses every query string with qs, so attacker input reaches it on every request.</p>
-        <div class="chain">owasp-nodegoat → express@4.16.4 → <i>qs@6.5.2</i></div>
-        <div class="verdicts">
-          <div class="bad"><b>Direct-import check: safe</b>No file imports qs.</div>
-          <div class="good"><b>Vexgraph: kept open</b>It follows the chain and rests the call on the line that imports express.</div>
-        </div>
+  <section id="trap" class="vx-fly" aria-labelledby="vx-fly-title">
+  <div class="vx-fly-stage">
+    <div class="vx-fly-world">
+      <div class="vx-fly-deco" aria-hidden="true">
+        <span class="vx-fly-ghost" data-vx-g="project">async@2.6.1</span>
+        <span class="vx-fly-ghost" data-vx-g="project">body-parser@1.18.3</span>
+        <span class="vx-fly-ghost" data-vx-g="project">cross-env@7.0.2</span>
+        <span class="vx-fly-ghost" data-vx-g="project">cypress@3.3.1</span>
+        <span class="vx-fly-ghost" data-vx-g="project">express-session@1.15.6</span>
+        <span class="vx-fly-ghost" data-vx-g="project">forever@2.0.0</span>
+        <span class="vx-fly-ghost" data-vx-g="project">grunt-cli@1.3.2</span>
+        <span class="vx-fly-ghost" data-vx-g="project">grunt-concurrent@2.3.1</span>
+        <span class="vx-fly-ghost" data-vx-g="project">grunt-contrib-watch@1.1.0</span>
+        <span class="vx-fly-ghost" data-vx-g="project">grunt-env@1.0.1</span>
+        <span class="vx-fly-ghost" data-vx-g="project">grunt-if@0.2.0</span>
+        <span class="vx-fly-ghost" data-vx-g="project">grunt-jsbeautifier@0.2.13</span>
+        <span class="vx-fly-ghost" data-vx-g="project">grunt-npm-install@0.3.1</span>
+        <span class="vx-fly-ghost" data-vx-g="project">grunt-retire@0.3.12</span>
+        <span class="vx-fly-ghost" data-vx-g="project">grunt@1.0.3</span>
+        <span class="vx-fly-ghost" data-vx-g="project">helmet@2.3.0</span>
+        <span class="vx-fly-ghost" data-vx-g="project">jshint@2.12.0</span>
+        <span class="vx-fly-ghost" data-vx-g="project">marked@0.3.5</span>
+        <span class="vx-fly-ghost" data-vx-g="project">mocha@2.5.3</span>
+        <span class="vx-fly-ghost" data-vx-g="project">mongodb@2.2.36</span>
+        <span class="vx-fly-ghost" data-vx-g="project">nodemon@1.19.1</span>
+        <span class="vx-fly-ghost" data-vx-g="project">selenium-webdriver@2.53.3</span>
+        <span class="vx-fly-ghost" data-vx-g="project">swig@1.4.2</span>
+        <span class="vx-fly-ghost" data-vx-g="project">underscore@1.9.1</span>
+        <span class="vx-fly-ghost" data-vx-g="project">zaproxy@0.2.0</span>
+        <span class="vx-fly-ghost" data-vx-g="express">path-to-regexp@0.1.7</span>
+        <span class="vx-fly-ghost" data-vx-g="express">proxy-addr@2.0.4</span>
+        <span class="vx-fly-ghost" data-vx-g="express">send@0.16.2</span>
+        <span class="vx-fly-ghost" data-vx-g="express">serve-static@1.13.2</span>
+        <i class="vx-fly-edge" data-vx-edge="project express"></i>
+        <i class="vx-fly-edge" data-vx-edge="express qs"></i>
+        <i class="vx-fly-edge vx-fly-edge--call" data-vx-edge="code qs"></i>
+        <i class="vx-fly-ring" data-vx-ring="express"></i>
+        <span class="vx-fly-tag" data-vx-tag="project express">DEPENDS_ON</span>
+        <span class="vx-fly-tag" data-vx-tag="express qs">DEPENDS_ON</span>
+        <span class="vx-fly-tag vx-fly-tag--call" data-vx-tag="code qs">qs.parse</span>
+      </div>
+
+      <header class="vx-fly-p vx-fly-intro" data-vx-plane="intro">
+        <p class="vx-fly-kicker">GHSA-hrpp-h998-j3pp · qs@6.5.2</p>
+        <h2 id="vx-fly-title" class="vx-fly-h">The advisory a simple scanner gets wrong</h2>
+      </header>
+
+      <div class="vx-fly-p vx-fly-node vx-fly-node--project" data-vx-plane="project">
+        <i class="vx-fly-dot" aria-hidden="true"></i>
+        <h3 class="vx-fly-name">owasp-nodegoat</h3>
+        <p class="vx-fly-role">the project</p>
+      </div>
+      <div class="vx-fly-p vx-fly-text" data-vx-plane="t1">
+        <p class="vx-fly-lead">NodeGoat never imports qs.</p>
+        <p class="vx-fly-meta">Files that import qs: 0. server.js brings in express:</p>
+        <p class="vx-fly-snip"><code><span class="vx-fly-loc">server.js:3</span> const express = require("express");</code></p>
+      </div>
+
+      <div class="vx-fly-p vx-fly-node vx-fly-node--express" data-vx-plane="express">
+        <i class="vx-fly-dot" aria-hidden="true"></i>
+        <h3 class="vx-fly-name">express@4.16.4</h3>
+        <p class="vx-fly-role">direct dependency</p>
+      </div>
+      <div class="vx-fly-p vx-fly-text" data-vx-plane="t2">
+        <p class="vx-fly-lead">Express brings qs@6.5.2 with it.</p>
+        <p class="vx-fly-meta">Its package.json pins <code>"qs": "6.5.2"</code>, and every Express app installs a query parser.</p>
+      </div>
+
+      <figure class="vx-fly-p vx-fly-code" data-vx-plane="code">
+        <figcaption class="vx-fly-file">express@4.16.4 · lib/utils.js</figcaption>
+        <pre class="vx-fly-pre"><code><span class="vx-fly-ln" aria-hidden="true">284</span>/**
+<span class="vx-fly-ln" aria-hidden="true">285</span> * Parse an extended query string with qs.
+<span class="vx-fly-ln" aria-hidden="true">286</span> *
+<span class="vx-fly-ln" aria-hidden="true">287</span> * @return {Object}
+<span class="vx-fly-ln" aria-hidden="true">288</span> * @private
+<span class="vx-fly-ln" aria-hidden="true">289</span> */
+<span class="vx-fly-ln" aria-hidden="true">290</span> 
+<span class="vx-fly-ln" aria-hidden="true">291</span>function parseExtendedQueryString(str) {
+<mark class="vx-fly-hit"><span class="vx-fly-ln" aria-hidden="true">292</span>  return qs.parse(str, {</mark>
+<span class="vx-fly-ln" aria-hidden="true">293</span>    allowPrototypes: true
+<span class="vx-fly-ln" aria-hidden="true">294</span>  });
+<span class="vx-fly-ln" aria-hidden="true">295</span>}</code></pre>
+        <p class="vx-fly-meta">The default query parser is <code>'extended'</code> (lib/application.js:77), so every query string reaches line 292.</p>
+      </figure>
+
+      <div class="vx-fly-p vx-fly-node vx-fly-node--qs" data-vx-plane="qs">
+        <i class="vx-fly-dot" aria-hidden="true"></i>
+        <h3 class="vx-fly-name">qs@6.5.2</h3>
+        <p class="vx-fly-role">two hops down</p>
+      </div>
+      <div class="vx-fly-p vx-fly-text vx-fly-adv" data-vx-plane="t4">
+        <p class="vx-fly-kicker">GHSA-hrpp-h998-j3pp</p>
+        <p class="vx-fly-lead">qs vulnerable to Prototype Pollution</p>
+        <p class="vx-fly-meta"><span>High · 7.5</span> <span>CWE-1321</span> <span>affected <code>&gt;=6.5.0 &lt;6.5.3</code></span></p>
+      </div>
+
+      <div class="vx-fly-p vx-fly-verdicts" data-vx-plane="end">
+        <p class="vx-fly-v vx-fly-v--naive"><b>Direct-import check: safe</b> <span>No file imports qs.</span></p>
+        <p class="vx-fly-v vx-fly-v--graph"><b>Vexgraph: kept open</b> <span>It follows the chain through express to qs.parse.</span></p>
       </div>
     </div>
-  </section>
+  </div>
+</section>
 
   <section id="pipeline" style="padding-top: 0">
     <div class="wrap">
@@ -348,6 +427,7 @@
   <script src="vx-marquee.js?v=20261211w9"></script>
   <script src="vx-globe-data.js?v=20261211w9"></script>
   <script src="vx-globe.js?v=20261211w9"></script>
+  <script src="fly.js?v=20261211w9"></script>
   <script src="story.js?v=20261211w9"></script>
 </body>
 </html>

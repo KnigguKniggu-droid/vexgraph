@@ -1,0 +1,164 @@
+/* qs flythrough (#trap). Static layout is the default (no JS, reduced motion);
+   fly.js adds .vx-fly--3d to pin the stage and place the planes in 3D. */
+
+.vx-fly {
+  --vx-ground: #f3f4f6; --vx-surface: #ebecee; --vx-ink: #221010; --vx-mute: #7b6363; --vx-rule: #cac6c7;
+  --vx-base: #d4163a; --vx-base-text: #d00e37; --vx-on-base: #f3f4f6; --vx-lime: #c6e400;
+  --vx-fg: var(--vx-ink); --vx-fg-mute: var(--vx-mute); --vx-accent: var(--vx-base-text); --vx-line: var(--vx-rule);
+  --vx-sans: "Hanken Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --vx-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  position: relative;
+  padding: clamp(80px, 10vw, 112px) 0;
+  background: var(--vx-ground);
+  color: var(--vx-fg);
+  font: 17px/1.5 var(--vx-sans);
+}
+.vx-fly :where(h2, h3, p, figure, figcaption, pre, code, mark, header) { margin: 0; padding: 0; font: inherit; color: inherit; background: none; border: 0; max-width: none; letter-spacing: normal; }
+.vx-fly code { font-family: var(--vx-mono); font-size: .92em; }
+.vx-fly code, .vx-fly-kicker, .vx-fly-name, .vx-fly-role, .vx-fly-snip, .vx-fly-file, .vx-fly-pre, .vx-fly-ghost, .vx-fly-tag { font-variant-ligatures: none; }
+
+/* ---------- shared type ---------- */
+.vx-fly-kicker { font: 500 13px/1.4 var(--vx-mono); letter-spacing: .02em; color: var(--vx-fg-mute); }
+.vx-fly .vx-fly-h { font-weight: 800; font-size: clamp(34px, 4.6vw, 60px); line-height: 1.02; letter-spacing: -.025em; margin-top: 14px; max-width: 16ch; }
+.vx-fly .vx-fly-name { font: 600 15px/1.25 var(--vx-mono); letter-spacing: -.01em; white-space: nowrap; }
+.vx-fly-role { font: 500 12px/1.3 var(--vx-mono); color: var(--vx-fg-mute); text-transform: uppercase; letter-spacing: .08em; margin-top: 4px; }
+.vx-fly .vx-fly-lead { font-weight: 750; font-size: 24px; line-height: 1.15; letter-spacing: -.015em; }
+.vx-fly .vx-fly-meta { color: var(--vx-fg-mute); font-size: 16px; line-height: 1.5; margin-top: 10px; }
+.vx-fly .vx-fly-adv .vx-fly-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-family: var(--vx-mono); font-size: 13.5px; }
+.vx-fly .vx-fly-adv .vx-fly-kicker { margin-bottom: 8px; }
+.vx-fly .vx-fly-snip { margin-top: 12px; font: 13.5px/1.5 var(--vx-mono); white-space: nowrap; }
+.vx-fly-loc { color: var(--vx-accent); font-weight: 600; margin-right: .6em; }
+
+/* node markers */
+.vx-fly-node { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center; }
+.vx-fly-node .vx-fly-dot { grid-row: span 2; display: block; width: 22px; height: 22px; border-radius: 50%; border: 2.5px solid var(--vx-ink); background: var(--vx-ground); }
+.vx-fly-node--express .vx-fly-dot { background: var(--vx-ink); }
+.vx-fly-node--qs .vx-fly-dot { background: var(--vx-lime); border-width: 4px; box-shadow: 0 0 0 3px var(--vx-ground), 0 0 0 5px var(--vx-ink); }
+
+/* code sheet */
+.vx-fly-code { background: var(--vx-ground); border: 1px solid var(--vx-rule); border-radius: 14px; padding: 16px 0 18px; color: var(--vx-ink); }
+.vx-fly .vx-fly-file { font: 600 12.5px/1.4 var(--vx-mono); color: var(--vx-mute); padding: 0 20px 12px; border-bottom: 1px solid var(--vx-rule); }
+.vx-fly .vx-fly-pre { font: 13.5px/1.7 var(--vx-mono); white-space: pre; overflow-x: auto; padding: 12px 0; color: var(--vx-ink); tab-size: 2; }
+.vx-fly .vx-fly-pre code { font: inherit; display: block; }
+.vx-fly-ln { display: inline-block; width: 4.2em; padding-right: 1.2em; text-align: right; color: var(--vx-mute); user-select: none; }
+.vx-fly .vx-fly-hit { display: inline-block; width: 100%; background: var(--vx-base); color: var(--vx-on-base); font-weight: 600; }
+.vx-fly-hit .vx-fly-ln { color: var(--vx-on-base); }
+.vx-fly .vx-fly-code .vx-fly-meta { color: var(--vx-mute); padding: 0 20px; font-size: 14.5px; }
+
+/* verdicts */
+.vx-fly-verdicts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.vx-fly .vx-fly-v { border-top: 2px solid currentColor; padding-top: 12px; font-size: 16px; line-height: 1.45; }
+.vx-fly-v b { display: block; font-weight: 800; font-size: 22px; letter-spacing: -.01em; margin-bottom: 4px; }
+.vx-fly .vx-fly-v--naive { color: var(--vx-fg-mute); border-top-style: dashed; }
+.vx-fly-v--naive b { text-decoration: line-through; text-decoration-thickness: 2px; }
+.vx-fly .vx-fly-v--graph { color: var(--vx-fg); border-top-color: var(--vx-base); border-top-width: 3px; }
+
+/* ---------- static layout (default) ---------- */
+.vx-fly-stage { width: min(1180px, 100% - 48px); margin: 0 auto; }
+.vx-fly-world {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 40px;
+  grid-template-areas: "intro intro intro" "project express qs" "t1 t2 t4" "code code end";
+}
+.vx-fly-deco { display: none; }
+.vx-fly-intro { grid-area: intro; margin-bottom: 30px; }
+.vx-fly-world > [data-vx-plane="project"] { grid-area: project; }
+.vx-fly-world > [data-vx-plane="express"] { grid-area: express; }
+.vx-fly-world > [data-vx-plane="qs"] { grid-area: qs; }
+.vx-fly-world > [data-vx-plane="t1"] { grid-area: t1; }
+.vx-fly-world > [data-vx-plane="t2"] { grid-area: t2; }
+.vx-fly-world > [data-vx-plane="t4"] { grid-area: t4; }
+.vx-fly-world > [data-vx-plane="code"] { grid-area: code; margin-top: 26px; }
+.vx-fly-world > [data-vx-plane="end"] { grid-area: end; margin-top: 26px; grid-template-columns: 1fr; align-content: start; gap: 22px; }
+.vx-fly:not(.vx-fly--3d) .vx-fly-node { position: relative; padding-top: 18px; }
+/* the chain, drawn as a rule from each node to the next */
+.vx-fly:not(.vx-fly--3d) .vx-fly-node--project::after,
+.vx-fly:not(.vx-fly--3d) .vx-fly-node--express::after {
+  content: ""; position: absolute; left: 36px; right: -30px; top: calc(50% + 9px); height: 2px; background: var(--vx-ink); z-index: 0;
+}
+.vx-fly:not(.vx-fly--3d) .vx-fly-node .vx-fly-dot,
+.vx-fly:not(.vx-fly--3d) .vx-fly-node .vx-fly-name,
+.vx-fly:not(.vx-fly--3d) .vx-fly-node .vx-fly-role { position: relative; z-index: 1; }
+.vx-fly:not(.vx-fly--3d) .vx-fly-node .vx-fly-name,
+.vx-fly:not(.vx-fly--3d) .vx-fly-node .vx-fly-role { background: var(--vx-ground); justify-self: start; padding-right: 10px; }
+.vx-fly:not(.vx-fly--3d) .vx-fly-node .vx-fly-name { font-size: 18px; }
+.vx-fly:not(.vx-fly--3d) .vx-fly-role { margin-top: 0; padding-top: 4px; }
+
+@media (max-width: 700px) {
+  .vx-fly-world { grid-template-columns: minmax(0, 1fr); gap: 14px;
+    grid-template-areas: "intro" "project" "t1" "express" "t2" "code" "qs" "t4" "end"; }
+  .vx-fly-world > [data-vx-plane="qs"], .vx-fly-world > [data-vx-plane="express"] { margin-top: 22px; }
+  .vx-fly-world > [data-vx-plane="code"] { margin-top: 8px; }
+  .vx-fly:not(.vx-fly--3d) .vx-fly-node--project::after,
+  .vx-fly:not(.vx-fly--3d) .vx-fly-node--express::after { display: none; }
+  .vx-fly .vx-fly-pre { font-size: 12px; }
+  .vx-fly-ln { width: 3.4em; padding-right: .9em; }
+  .vx-fly-verdicts { grid-template-columns: 1fr; }
+  .vx-fly .vx-fly-snip { white-space: normal; }
+}
+
+/* ---------- 3D (pinned) ---------- */
+.vx-fly.vx-fly--3d { height: 420vh; padding: 0; background: none; }
+.vx-fly--3d .vx-fly-stage {
+  position: -webkit-sticky; position: sticky; top: 0; width: 100%; height: 100vh; height: 100svh; margin: 0;
+  overflow: hidden; overflow: clip; perspective: var(--vx-p, 1000px);
+  background: var(--vx-ground-now, var(--vx-ground)); color: var(--vx-fg);
+}
+.vx-fly--3d .vx-fly-world { display: block; position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d; }
+.vx-fly--3d .vx-fly-deco { display: block; position: absolute; left: 0; top: 0; transform-style: preserve-3d; }
+.vx-fly--3d .vx-fly-p,
+.vx-fly--3d .vx-fly-ghost,
+.vx-fly--3d .vx-fly-edge,
+.vx-fly--3d .vx-fly-ring,
+.vx-fly--3d .vx-fly-tag { position: absolute; left: 0; top: 0; margin: 0; transform-origin: 0 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.vx-fly--3d .vx-fly-world > [data-vx-plane] { margin: 0; }
+.vx-fly--3d .vx-fly-world > .vx-fly-verdicts { grid-template-columns: 1fr 1fr; gap: 28px; }
+
+/* planes at 1:1 when the camera sits on them */
+.vx-fly--3d .vx-fly-intro { width: min(760px, 56vw); }
+.vx-fly--3d .vx-fly-intro .vx-fly-h { font-size: clamp(44px, 5.4vw, 76px); max-width: none; }
+.vx-fly--3d .vx-fly-text { width: 430px; }
+.vx-fly--3d .vx-fly-lead { font-size: 30px; }
+.vx-fly--3d .vx-fly-code { width: 600px; box-shadow: 0 30px 60px -30px rgba(34, 16, 16, .35); }
+.vx-fly--3d .vx-fly-pre { overflow: visible; }
+.vx-fly--3d .vx-fly-verdicts { width: min(940px, 88vw); gap: 28px; }
+.vx-fly--3d .vx-fly-node { display: block; text-align: center; width: 520px; }
+.vx-fly--3d .vx-fly-node .vx-fly-dot { margin: 0 auto 18px; width: var(--vx-dot); height: var(--vx-dot); border-width: 4px; }
+.vx-fly--3d .vx-fly-node--project { --vx-dot: 56px; }
+.vx-fly--3d .vx-fly-node--express { --vx-dot: 72px; }
+.vx-fly--3d .vx-fly-node--qs { --vx-dot: 88px; }
+.vx-fly--3d .vx-fly-node--qs .vx-fly-dot { border-width: 6px; box-shadow: 0 0 0 6px var(--vx-ground-now, var(--vx-ground)), 0 0 0 9px var(--vx-ink); }
+.vx-fly--3d .vx-fly-name { font-size: 38px; font-weight: 700; letter-spacing: -.03em; }
+.vx-fly--3d .vx-fly-role { font-size: 15px; margin-top: 8px; }
+
+/* decoration (dropped in the stacked composition, <= 1000px) */
+.vx-fly--stacked .vx-fly-ghost, .vx-fly--stacked .vx-fly-ring, .vx-fly--stacked .vx-fly-tag { display: none; }
+.vx-fly-ghost { font: 500 22px/1 var(--vx-mono); color: var(--vx-fg-mute); white-space: nowrap; opacity: .4; }
+.vx-fly-ghost::before { content: ""; display: inline-block; width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid currentColor; margin-right: 12px; vertical-align: -1px; }
+.vx-fly--3d .vx-fly-edge { backface-visibility: visible; -webkit-backface-visibility: visible; }
+.vx-fly-edge { height: 4px; margin-top: -2px; transform-origin: 0 50%; background: var(--vx-fg); opacity: calc(.45 * var(--vx-edge-o, 1)); transform-style: preserve-3d; }
+.vx-fly-edge::after { content: ""; position: absolute; inset: 0; background: inherit; transform: rotateX(90deg); }
+.vx-fly-edge--call { background: repeating-linear-gradient(90deg, var(--vx-accent) 0 18px, transparent 18px 30px); opacity: calc(.9 * var(--vx-edge-o, 1)); }
+.vx-fly--3d .vx-fly-ring { transform-origin: 50% 50%; }
+.vx-fly-ring { width: 380px; height: 380px; margin: -190px 0 0 -190px; border-radius: 50%; border: 2px dashed var(--vx-line); }
+.vx-fly-tag { font: 600 20px/1 var(--vx-mono); letter-spacing: .04em; color: var(--vx-fg-mute); white-space: nowrap; }
+.vx-fly-tag--call { color: var(--vx-accent); }
+
+@media (max-width: 700px) {
+  .vx-fly.vx-fly--3d { height: 250vh; }
+  .vx-fly--3d .vx-fly-ghost, .vx-fly--3d .vx-fly-ring, .vx-fly--3d .vx-fly-tag { display: none; }
+  .vx-fly--3d .vx-fly-intro { width: 88vw; text-align: center; }
+  .vx-fly--3d .vx-fly-intro .vx-fly-h { font-size: 40px; }
+  .vx-fly--3d .vx-fly-text { width: min(340px, 86vw); }
+  .vx-fly--3d .vx-fly-lead { font-size: 27px; }
+  .vx-fly--3d .vx-fly-meta { font-size: 16.5px; }
+  .vx-fly--3d .vx-fly-code { width: min(360px, 90vw); }
+  .vx-fly--3d .vx-fly-pre { font-size: 12px; }
+  .vx-fly--3d .vx-fly-node { width: 90vw; }
+  .vx-fly--3d .vx-fly-name { font-size: 30px; }
+  .vx-fly--3d .vx-fly-node--project { --vx-dot: 44px; }
+  .vx-fly--3d .vx-fly-node--express { --vx-dot: 54px; }
+  .vx-fly--3d .vx-fly-node--qs { --vx-dot: 64px; }
+  .vx-fly--3d .vx-fly-verdicts, .vx-fly--3d .vx-fly-world > .vx-fly-verdicts { width: 88vw; grid-template-columns: 1fr; gap: 16px; }
+  .vx-fly--3d .vx-fly-v b { font-size: 21px; }
+  .vx-fly--3d .vx-fly-snip { white-space: normal; font-size: 13px; }
+}
