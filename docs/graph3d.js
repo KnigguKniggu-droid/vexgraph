@@ -249,7 +249,7 @@
       l: parseFloat(cs.getPropertyValue("--hud-l")) || 0,
       r: r.width - (parseFloat(cs.getPropertyValue("--hud-r")) || 0) - 56,  // the orientation buttons
       t: Math.max(0, edge(".canvas-head", "bottom") ?? 0),
-      b: Math.min(r.height, edge(".intro .intro-go", "top") ?? r.height),
+      b: Math.min(r.height, edge(".first-look", "top") ?? edge(".intro .intro-go", "top") ?? r.height),
     };
   }
   const tagText = (n) => n.kind === "vuln" ? n.id : n.kind === "file" ? String(n.label || n.id).replace(/^file:/, "") : (n.label || n.id);
@@ -295,6 +295,25 @@
     setSpin(on) { view.spin = on; startSpin(); },
     focusLit() { if (view.data && view.lit.size) { focusOn(view.data.nodes.filter((n) => view.lit.has(n.id))); return true; } return false; },
     clear: () => { view.source = null; clearLit(); },
+    // Light a chain one hop at a time (the first-visit trace), then hand back the full lit set.
+    // Resolves false when 3D isn't showing, so the caller can fall back.
+    trace(ids, step = 420) {
+      if (view.mode !== "3d" || !view.data) return Promise.resolve(false);
+      const have = new Set(view.data.nodes.map((n) => n.id));
+      const seq = ids.filter((id) => have.has(id));
+      const after = [...view.lit], src = view.source;
+      if (!seq.length) return Promise.resolve(false);
+      return new Promise((done) => {
+        let i = 0;
+        const tick = () => {
+          if (view.lit.size && !seq.slice(0, i).every((id) => view.lit.has(id))) return done(false);  // something else took over
+          setLit(seq.slice(0, ++i), src);
+          if (i < seq.length) setTimeout(tick, calm.matches ? 0 : step);
+          else setTimeout(() => { setLit(after.length ? after : seq, src); done(true); }, calm.matches ? 0 : step * 2);
+        };
+        tick();
+      });
+    },
   };
 
   let start = "2d";
