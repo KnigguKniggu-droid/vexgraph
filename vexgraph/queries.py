@@ -39,6 +39,14 @@ def _project(db: Store, pid: str) -> None:
         raise KeyError(f"no project '{pid}'; list_projects shows the ids")
 
 
+def _installed(db: Store, pid: str, package: str) -> None:
+    """A package name the project doesn't install is an error, not an empty answer."""
+    _project(db, pid)
+    if not db.run("MATCH (:Project {id: $pid})-[:INCLUDES]->(r:Release) WHERE toLower(r.name) = toLower($name) RETURN r.key LIMIT 1",
+                  {"pid": pid, "name": package}):
+        raise KeyError(f"{package} is not installed in {pid}")
+
+
 def _sev_sort(rows: list[dict], key: str = "severity") -> list[dict]:
     return sorted(rows, key=lambda r: (-SEV_RANK.get(r.get(key) or "unknown", 0), -(r.get("score") or 0)))
 
@@ -140,7 +148,7 @@ def vuln_paths(db: Store, pid: str, vid: str, limit: int = 12) -> dict:
 
 def why(db: Store, pid: str, package: str, limit: int = 10) -> dict:
     """Why is this package installed? Shortest chains from the project to it."""
-    _project(db, pid)
+    _installed(db, pid, package)
     chains = db.run(
         f"""MATCH (proj:Project {{id: $pid}})-[:INCLUDES]->(r:Release)
         WHERE toLower(r.name) = toLower($name)
@@ -177,7 +185,7 @@ def fix_plan(db: Store, pid: str) -> list[dict]:
 def dependents(db: Store, pid: str, package: str) -> dict:
     """Supply-chain blast radius: if this package were compromised, what in the
     project depends on it, directly or transitively?"""
-    _project(db, pid)
+    _installed(db, pid, package)
     rows = db.run(
         f"""MATCH (proj:Project {{id: $pid}})-[:INCLUDES]->(r:Release) WHERE toLower(r.name) = toLower($name)
         OPTIONAL MATCH xp = ANY SHORTEST (x:Release)-[:DEPENDS_ON {{project: $pid}}]->{{1,{MAX_DEPTH}}}(r)
@@ -291,6 +299,7 @@ def read_cypher(db: Store, query: str, params: dict | None = None, limit: int = 
         rows = db.run(query, params)
     finally:
         db.set_statement_timeout(None)
+    limit = max(0, int(limit))
     return {"rows": rows[:limit], "truncated": len(rows) > limit, "count": len(rows)}
 
 
