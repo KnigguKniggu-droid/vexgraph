@@ -27,6 +27,17 @@ def test_dns_rebinding_host_is_refused(client):
     assert r.status_code == 403
 
 
+@pytest.mark.parametrize("host", ["[::1]evil.com", "[::1].evil.com", "127.0.0.1:8000@evil.com", "localhost:80:evil", ""])
+def test_odd_host_headers_are_refused_with_security_headers(client, host):
+    r = client.get("/api/projects", headers={"host": host})
+    assert r.status_code == 403 and "content-security-policy" in r.headers and "evil" not in r.text
+
+
+@pytest.mark.parametrize("origin", ["http://[::1]evil.com", "http://127.0.0.1:8000@evil.com", "http://[zz"])
+def test_odd_origins_are_refused_not_500(client, origin):
+    assert client.post("/api/projects/x/rules", headers={"origin": origin}).status_code == 403
+
+
 def test_cross_site_post_is_refused(client):
     for origin in ("https://attacker.example", "null"):
         r = client.post("/api/cypher", json={"query": "RETURN 1"}, headers={"origin": origin})
