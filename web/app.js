@@ -326,7 +326,7 @@ function highlightChains(chains, extraIds = []) {
   chains.slice(0, 3).forEach((ch) => ch.forEach((id) => near.add(id)));
   const frame = cy.collection([...near].map((id) => cy.getElementById(id)).filter((n) => n.length));
   const target = frame.length > 1 ? frame : cy.elements(".hot");
-  if (target.length) cy.animate({ fit: { eles: target, padding: 70 }, duration: 350 });
+  if (target.length) cy.animate({ fit: { eles: target, padding: 90 }, duration: 350 });  // room for the legend row above
 }
 
 /* ---------- detail ---------- */

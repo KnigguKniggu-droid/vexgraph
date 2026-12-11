@@ -223,8 +223,21 @@
   }, 400);
 
   let start = "2d";
-  // 2D by default: it tells the reachability story and stays smooth on integrated GPUs. 3D is one click away.
-  try { start = localStorage.getItem("vexgraph-view") || "2d"; } catch (e) {}
-  const begin = () => (state.cy ? setMode(start) : setTimeout(begin, 200));
+  let chosen = null;
+  try { chosen = localStorage.getItem("vexgraph-view"); } catch (e) {}
+  start = chosen || (window.matchMedia("(min-width: 1201px)").matches ? "3d" : "2d");
+  // 3D is the desktop default, but a laptop GPU that can't keep it smooth gets the 2D view instead
+  // (only when 3D was our pick, not the visitor's): average the first ~60 frames after it starts.
+  function checkSmooth() {
+    let n = 0; const t0 = performance.now();
+    const tick = () => {
+      if (view.mode !== "3d") return;
+      if (++n < 60 && performance.now() - t0 < 4000) return requestAnimationFrame(tick);
+      const fps = Math.round((1000 * n) / (performance.now() - t0));
+      if (fps < 30) { setMode("2d"); toastSay(`3D ran at ${fps} fps on this device, so the 2D graph is shown. Press 3D to switch back.`); }
+    };
+    requestAnimationFrame(tick);
+  }
+  const begin = () => (state.cy ? setMode(start).then(() => { if (start === "3d" && !chosen) checkSmooth(); }) : setTimeout(begin, 200));
   begin();
 })();
