@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Vexgraph: which advisories actually reach your code</title>
+  <title>Vexgraph: 221 alerts, 34 need you</title>
   <meta name="description" content="Vexgraph puts your source files, your full dependency tree and every matching advisory into one Relate graph, then settles each advisory with evidence and exports OpenVEX.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
@@ -62,7 +62,8 @@
     .number { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--ink-2); padding: 88px 0; }
     .number .grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 64px; align-items: center; }
     .big { font-weight: 900; font-stretch: 68%; line-height: .85; font-size: clamp(110px, 17vw, 240px); display: flex; align-items: baseline; gap: .12em; }
-    .big s { color: var(--muted); text-decoration-thickness: .06em; text-decoration-color: var(--fault); font-size: .55em; }
+    .big s { color: var(--muted); text-decoration: none; font-size: .45em; }
+    .big s::before { content: "of "; font-size: .5em; vertical-align: middle; }
     .big b { color: var(--fault); }
     .number p { margin: 18px 0 0; color: #cfc9bd; max-width: 520px; }
     .facts { display: grid; gap: 0; }
@@ -154,8 +155,8 @@
 
   <header class="hero" id="top">
     <div class="wrap">
-      <h1 class="rise">543 alerts. <em>Your code</em> reaches a few.</h1>
-      <p class="lede rise d2">Vexgraph puts your source files, your full dependency tree and every matching security advisory into one Relate graph. Rules and a Claude agent walk it, settle each advisory with file and line evidence, and export the result as OpenVEX.</p>
+      <h1 class="rise">221 alerts. <em>34</em> need you.</h1>
+      <p class="lede rise d2">That is OWASP NodeGoat, after Vexgraph. It puts your source files, your full dependency tree and every matching security advisory into one Relate graph. Rules and a Claude agent walk it, settle each advisory with file and line evidence, and export the result as OpenVEX.</p>
       <div class="actions rise d3">
         <a class="cta" href="./?project=owasp-nodegoat&amp;vuln=GHSA-hrpp-h998-j3pp">See the qs trap, live
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2"/></svg></a>
@@ -167,8 +168,8 @@
   <div class="number">
     <div class="wrap grid">
       <div>
-        <div class="big"><s>221</s><b>34</b></div>
-        <p>OWASP NodeGoat matches 221 advisories by version. Vexgraph leaves 34 that still need a person: 1 confirmed affected, 33 not yet settled. Undecided never counts as safe.</p>
+        <div class="big"><b>228</b><s>543</s></div>
+        <p>Across the three demo apps, 543 advisories match an installed version. Rules close 228 of them with no AI, each with its reason. The rest go to the agent or stay open for a person: undecided never counts as safe.</p>
       </div>
       <div class="facts">
         <div><strong>19 / 21</strong><span>noise advisories cleared on a 31-case hand-labelled benchmark</span></div>
