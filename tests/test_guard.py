@@ -190,3 +190,10 @@ def test_a_spec_nothing_satisfies_asks_the_user(monkeypatch, capsys):
     assert _hook(monkeypatch, "npm i 'left-pad@>=9'") == 0
     out = json.loads(capsys.readouterr().out)["hookSpecificOutput"]
     assert out["permissionDecision"] == "ask" and "could not tell which version" in out["permissionDecisionReason"]
+
+
+def test_partial_v_version_is_a_range_not_a_dist_tag(monkeypatch):
+    seen = _fake_registries(monkeypatch, npm_versions=["4.16.0", "4.17.11", "4.17.21"])
+    assert guard._npm_version("lodash", "v4.17") == "4.17.21"
+    assert guard._npm_version("lodash", "v4.16") == "4.16.0"
+    assert seen == []

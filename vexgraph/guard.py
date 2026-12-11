@@ -239,7 +239,7 @@ def _npm_version(name: str, ver: str | None) -> str | None:
     None when the registry can't be asked; "" when it answered and nothing matches."""
     if ver and re.fullmatch(r"v?\d+\.\d+\.\d+[\w.\-+]*", ver):
         return ver.lstrip("v")
-    if not ver or re.fullmatch(r"[A-Za-z][\w.\-]*", ver):
+    if not ver or re.fullmatch(r"(?![vV]?\d)[A-Za-z][\w.\-]*", ver):  # a dist-tag (latest, next), not v4.16
         doc = http.get_json(f"https://registry.npmjs.org/{quote(name, safe='@')}/{ver or 'latest'}", use_cache=False)
         return (doc or {}).get("version")
     # A range (<4.17.12, ^4.0.0, 4, 1.x || 2.x): `npm install` takes the highest match, which may well be a
