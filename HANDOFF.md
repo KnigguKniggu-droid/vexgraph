@@ -359,7 +359,7 @@ Browser check for any UI change, against `docs/` served locally, with the page's
 
 ## 10. Open items before the deadline
 
-1. **Human review run (Kartikeya, on his PC):** `RUNBOOK.md`: `vexgraph review` on the 22 proposals, then
+1. **Human review run (Kartikeya, on his PC).** Dec 11: an independent Claude audit pass is now stored on all 22 proposals (`x.audit` agrees/disagrees, `x.audit_reason`, `x.audit_by`; 19 agree, 3 disagree). It never changes `review` or enforcement (`test_audit_pass_is_evidence_not_a_sign_off`); a person still signs. `RUNBOOK.md`: `vexgraph review` on the 22 proposals, then
    `triage <project> --learn -n 3` per project (~$0.50), push branch `review-run`. Until then the store has 0
    human verdicts and 0 `INFORMED_BY` edges, so the approve/reject part of the pitch has nothing real to show.
    After it lands: `export-static`, update README numbers that the test pins, merge.
