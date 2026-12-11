@@ -35,3 +35,24 @@ jobs:
         run: node tests/agent_tools_check.mjs
       - name: The committed store is unchanged by all of the above
         run: test -z "$(git status --porcelain data/graph)" || (git status --porcelain data/graph; exit 1)
+
+  # Judges clone on macOS and Windows too: run the tests and the benchmark there.
+  os-matrix:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      - run: pytest -q
+      - run: python bench/run.py
+      - name: The committed store is unchanged by all of the above
+        run: test -z "$(git status --porcelain data/graph)" || (git status --porcelain data/graph; exit 1)
