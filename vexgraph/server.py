@@ -38,21 +38,28 @@ SECURITY_HEADERS = {
 
 
 def _hostname(netloc: str) -> str:
-    netloc = netloc.strip().lower()
-    if netloc.startswith("["):
-        return netloc[: netloc.find("]") + 1]
-    return netloc.rsplit(":", 1)[0] if ":" in netloc else netloc
+    """host[:port] -> host; anything else (userinfo, junk after `]`, two ports) -> "" so it is refused."""
+    m = re.fullmatch(r"(\[[0-9a-f:.]+\]|[a-z0-9.\-]+)(?::\d{1,5})?", netloc.strip().lower())
+    return m.group(1) if m else ""
+
+
+def _refuse(detail: str) -> JSONResponse:
+    return JSONResponse({"detail": detail}, 403, headers=SECURITY_HEADERS)
 
 
 @app.middleware("http")
 async def local_only(request, call_next):
     host = request.headers.get("host", "")
     if _hostname(host) not in LOCAL_HOSTS:
-        return JSONResponse({"detail": f"Host '{host}' is not allowed. Set VEXGRAPH_ALLOWED_HOSTS to serve it."}, 403)
+        return _refuse("This Host is not allowed. Set VEXGRAPH_ALLOWED_HOSTS to serve it.")
     origin = request.headers.get("origin")
     if request.method not in ("GET", "HEAD", "OPTIONS") and origin is not None:
-        if origin == "null" or _hostname(urlsplit(origin).netloc) not in LOCAL_HOSTS:
-            return JSONResponse({"detail": "Cross-site requests are refused."}, 403)
+        try:
+            origin_host = _hostname(urlsplit(origin).netloc)
+        except ValueError:  # "http://[::1]evil.com" made urlsplit raise: a 500 with a traceback
+            origin_host = ""
+        if origin == "null" or origin_host not in LOCAL_HOSTS:
+            return _refuse("Cross-site requests are refused.")
     response = await call_next(request)
     for k, v in SECURITY_HEADERS.items():
         response.headers.setdefault(k, v)
