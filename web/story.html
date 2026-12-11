@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Vexgraph: 221 alerts, 34 need you</title>
   <meta name="description" content="Vexgraph puts your source files, your full dependency tree and every matching advisory into one Relate graph, then settles each advisory with evidence and exports OpenVEX.">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -17,7 +17,6 @@
       --sans: "Archivo", "Helvetica Neue", Arial, sans-serif; --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
     }
     * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
     body { margin: 0; background: var(--ink); color: var(--paper); font: 17px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
     a { color: inherit; }
     img { display: block; max-width: 100%; }
@@ -277,5 +276,7 @@
       <span>Demo data: OWASP NodeGoat, Juice Shop and PyGoat. MIT licence.</span>
     </div>
   </footer>
+  <script src="vendor/lenis.min.js"></script>
+  <script src="story.js"></script>
 </body>
 </html>

@@ -69,7 +69,7 @@
       if (/^(GHSA|CVE|PYSEC)-/.test(t.trim())) td.classList.add("id");
     }));
     const scroller = document.createElement("div");
-    scroller.className = "table-scroll";
+    scroller.className = "table-scroll"; scroller.setAttribute("data-lenis-prevent-horizontal", "");
     table.before(scroller); scroller.append(table);
     const meta = $("#result > p.hint");
     if (meta) meta.classList.add("result-meta");

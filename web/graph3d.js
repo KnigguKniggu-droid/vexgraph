@@ -222,6 +222,15 @@
     }
   }, 400);
 
+  // For the spatial HUD (hud.js): orientation controls read and steer the 3D scene through this.
+  window.vexGraph3d = {
+    get fg() { return view.fg; }, get mode() { return view.mode; }, get lit() { return view.lit; },
+    get spinning() { return !!(view.fg && view.fg.controls().autoRotate); },
+    setSpin(on) { view.spin = on; startSpin(); },
+    focusLit() { if (view.data && view.lit.size) { focusOn(view.data.nodes.filter((n) => view.lit.has(n.id))); return true; } return false; },
+    clear: () => { view.source = null; clearLit(); },
+  };
+
   let start = "2d";
   let chosen = null;
   try { chosen = localStorage.getItem("vexgraph-view"); } catch (e) {}
