@@ -155,6 +155,13 @@ def test_simulate_django_minor_bump_does_not_overclaim(scratch):
     assert "GHSA-vm8q-m57g-pff3" in r["still_affecting"]  # fixed on the 5.0 line only in 5.0.3
 
 
+def test_simulate_bumps_the_installed_copy_just_below_the_target(scratch):
+    # NodeGoat installs qs 0.6.6, 5.2.1 and 6.5.2. A bump to 6.5.3 replaces 6.5.2, not 0.6.6.
+    r = vex.simulate_upgrade(scratch, "owasp-nodegoat", "qs", "6.5.3")
+    assert r["from"] == "6.5.2"
+    assert vex.simulate_upgrade(scratch, "owasp-nodegoat", "qs", "0.1.0")["from"] == "0.6.6"  # nothing below: first by key
+
+
 @pytest.mark.parametrize("version", ["", "  ", "banana", "1.0.0; DROP"])
 def test_simulate_rejects_bad_versions(scratch, version):
     with pytest.raises(ValueError):
