@@ -15,6 +15,34 @@ DEMO = [
 
 
 def main(argv: list[str] | None = None) -> int:
+    try:
+        return _run(argv)
+    except (KeyError, ValueError, FileNotFoundError) as exc:
+        # A wrong project id, package, version or path is the user's typo, not a crash: say what to fix.
+        # Exit 2, so a CI gate can tell "vexgraph failed to run" apart from `check`'s exit 1 ("risk found").
+        msg = exc.args[0] if isinstance(exc, KeyError) and exc.args else exc
+        if isinstance(exc, FileNotFoundError):
+            msg = f"no such file or folder: {exc.filename}"
+        if str(msg).startswith("no project"):
+            msg = f"{str(msg).split(';')[0]}. Projects in the store: {', '.join(_project_ids()) or 'none'}"
+        print(f"vexgraph: {msg}", file=sys.stderr)
+        return 2
+
+
+def _project_ids() -> list[str]:
+    from .store import Store
+
+    try:
+        db = Store(read_only=True)
+        try:
+            return [r["id"] for r in db.run("MATCH (p:Project) RETURN p.id AS id ORDER BY id")]
+        finally:
+            db.close()
+    except Exception:  # noqa: BLE001  only decorates an error message
+        return []
+
+
+def _run(argv: list[str] | None) -> int:
     ap = argparse.ArgumentParser(prog="vexgraph", description="Which vulnerable dependencies does your code actually reach?")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("serve", help="run the web app on http://127.0.0.1:8000")
@@ -74,10 +102,18 @@ def main(argv: list[str] | None = None) -> int:
         mcp()
         return 0
 
-    from . import agent, scan, vex
     from .store import Store
 
     db = Store()
+    try:
+        return _dispatch(args, db)
+    finally:
+        db.close()
+
+
+def _dispatch(args, db) -> int:
+    from . import agent, scan, vex
+
     out = lambda x: print(json.dumps(x, indent=2, default=str))  # noqa: E731
 
     if args.cmd == "scan":
@@ -159,7 +195,6 @@ def main(argv: list[str] | None = None) -> int:
         from .static_export import export
 
         out(export(db, args.out))
-    db.close()
     return 0
 
 def review_loop(db, project=None, ask=input, say=print) -> int:

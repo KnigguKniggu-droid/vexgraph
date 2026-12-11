@@ -181,8 +181,12 @@ def check(command: str) -> list[dict]:
 
 def hook_main() -> int:
     """Claude Code PreToolUse: JSON on stdin, exit 2 with the reason on stderr to block."""
-    event = json.load(sys.stdin)
-    command = (event.get("tool_input") or {}).get("command", "")
+    try:
+        event = json.load(sys.stdin)
+        command = (event.get("tool_input") or {}).get("command", "") or ""
+    except (ValueError, AttributeError) as exc:  # not a hook event: fail open, like a lookup failure
+        print(f"vexgraph guard: expected a Claude Code hook event on stdin ({exc})", file=sys.stderr)
+        return 0
     try:
         findings = check(command)
     except Exception as exc:  # the guard must never wedge the agent; fail open and say so

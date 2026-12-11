@@ -613,7 +613,7 @@ def _purl(eco: str, name: str, version: str) -> str:
 def openvex(db: Store, pid: str) -> dict:
     proj = db.run("MATCH (p:Project {id: $pid}) RETURN p.name AS name, p.source AS source, p.ecosystem AS eco", {"pid": pid})
     if not proj:
-        raise KeyError(pid)
+        raise KeyError(f"no project '{pid}'; list_projects shows the ids")
     p = proj[0]
     product = p["source"] if str(p["source"]).startswith("http") else f"pkg:generic/{pid}"
     rel = {r["key"]: r for r in db.run(
