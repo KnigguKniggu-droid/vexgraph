@@ -171,7 +171,8 @@ def decisions(db: Store, pid: str, vid: str | None = None) -> list[dict]:
                x.tier AS tier, x.confidence AS confidence, x.author AS author, x.model AS model,
                x.prompt_hash AS prompt_hash, x.created_at AS created_at, r.key AS release,
                r IS NOT NULL AND NOT (p)-[:INCLUDES]->(r) AS stale, evidence, arguments,
-               x.review AS review, x.review_reason AS review_reason, x.reviewer AS reviewer
+               x.review AS review, x.review_reason AS review_reason, x.reviewer AS reviewer,
+               x.audit AS audit, x.audit_reason AS audit_reason, x.audit_by AS audit_by
         ORDER BY created_at DESC""",
         {"pid": pid, "vid": vid},
     )
@@ -446,6 +447,27 @@ def review(db: Store, decision_id: str, verdict: str, reason: str, reviewer: str
     if verdict == "rejected":
         out["tainted"] = taint(db, decision_id)
     return out
+
+
+AUDIT_VERDICTS = ("agrees", "disagrees")
+
+
+def audit(db: Store, decision_id: str, verdict: str, reason: str, auditor: str) -> dict:
+    """An independent second check of an agent decision, by a separate model run or tool.
+    It is evidence for the human reviewer, never a sign-off: it leaves `review` alone,
+    so CI and OpenVEX keep treating an unreviewed "safe" call as under_investigation."""
+    if verdict not in AUDIT_VERDICTS:
+        raise ValueError(f"audit verdict must be one of {', '.join(AUDIT_VERDICTS)}")
+    if not reason.strip() or not auditor.strip():
+        raise ValueError("an audit needs a reason and says who ran it")
+    rows = db.run(
+        """MATCH (x:VexDecision {id: $id}) SET x.audit = $v, x.audit_reason = $r, x.audit_by = $who, x.audited_at = $at
+        RETURN x.id AS id, x.review AS review, x.audit AS audit""",
+        {"id": decision_id, "v": verdict, "r": reason, "who": auditor, "at": _now()},
+    )
+    if not rows:
+        raise KeyError(f"no decision '{decision_id}'")
+    return rows[0]
 
 
 def pending_reviews(db: Store, pid: str | None = None) -> list[dict]:

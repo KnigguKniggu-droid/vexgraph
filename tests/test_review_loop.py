@@ -49,3 +49,20 @@ def test_relearn_targets_follow_reviews(db):
     for t in targets:
         assert t["review"] == "rejected"
         assert t["vuln"] not in live or live[t["vuln"]]["tier"] == "2"
+
+
+def test_audit_pass_is_evidence_not_a_sign_off():
+    """The committed store holds an independent Claude audit of every proposal. It must stay a
+    note for the human reviewer: nothing it agrees with is approved, enforced or exported as safe."""
+    from vexgraph.store import DEFAULT_STORE, Store
+    db = Store(DEFAULT_STORE, read_only=True)
+    try:
+        pending = vex.pending_reviews(db)
+        audited = [d for d in pending if d.get("audit")]
+        assert audited and all("not a person" in d["audit_by"] for d in audited)
+        for d in audited:
+            assert d["review"] in vex.UNREVIEWED
+            if d["status"] == "not_affected":
+                assert vex.enforced(d)["status"] == "under_investigation"
+    finally:
+        db.close()
