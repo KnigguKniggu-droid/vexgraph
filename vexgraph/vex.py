@@ -315,6 +315,9 @@ def funnel(db: Store, pid: str) -> dict:
         out[d["status"]] = out.get(d["status"], 0) + 1
         out["awaiting_review"] += d["review"] in ("proposed", "needs_rereview")
     out["open_severe"] = open_severe
+    # What still needs a person, as CI and OpenVEX enforce it: an agent's unreviewed "safe" call counts.
+    out["need_person"] = len(gate(db, pid, "open"))
+    out["agent_safe_pending"] = out["need_person"] - out["affected"] - out["open"] - out["under_investigation"]
     return out
 
 
