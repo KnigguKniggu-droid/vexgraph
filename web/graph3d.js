@@ -5,7 +5,7 @@
   const $ = (s) => document.querySelector(s);
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   const LIB = document.currentScript.src.replace(/graph3d\.js.*$/, "vendor/3d-force-graph.min.js");
-  const C = { project: "#f4efe8", release: "#8b8f98", file: "#82aaff", used: "#ff3352", reachable: "#ffa0ae", cold: "#4e4849", hot: "#ff3352", edge: "rgba(160,150,150,0.16)", edgeHot: "#ff5770", dim: "#2a2526" };
+  const C = { project: "#f4efe8", release: "#8b8f98", file: "#82aaff", used: "#ff3352", reachable: "#ffa0ae", cold: "#4e4849", hot: "#ff3352", edge: "rgba(160,150,150,0.16)", edgeHot: "#ff5770", dim: "#2a2526", litCold: "#d9cfd1" };
   const view = { mode: "2d", fg: null, lib: null, data: null, lit: new Set(), litEdges: new Set(), source: null, sig: "", spin: true };
 
   const webgl = (() => { try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch (e) { return false; } })();
@@ -40,7 +40,13 @@
 
   function nodeColor(n) {
     if (!view.lit.size) return colorOf(n);
-    return view.lit.has(n.id) ? (n.kind === "project" ? C.project : n.kind === "vuln" ? colorOf(n) : C.hot) : C.dim;
+    // A lit advisory nobody's code references would keep its grey and vanish among the dimmed
+    // nodes, so lit cold advisories turn pale instead.
+    if (!view.lit.has(n.id)) return C.dim;
+    if (n.kind === "project") return C.project;
+    if (n.kind === "file") return C.file;
+    if (n.kind === "vuln") return colorOf(n) === C.cold ? C.litCold : colorOf(n);
+    return C.hot;
   }
   function nodeSize(n) {
     const base = n.kind === "project" ? 22 : n.kind === "vuln" ? (n.reach === "used" ? 5 : n.reach === "reachable" ? 3.4 : 2) : n.kind === "file" ? 4 : 2;
@@ -112,6 +118,7 @@
     }
     view.source = source;
     refresh();
+    setTags();
   }
   function clearLit() { setLit([], null); toast.classList.add("hidden"); if (state.cy) state.cy.elements().removeClass("faded hot"); }
 
@@ -147,8 +154,10 @@
     });
     const found = new Set();
     table.querySelectorAll("td").forEach((td) => {
-      const text = td.textContent;
-      const parts = text.match(/[\w@./:\-]+/g) || [];
+      // ui.js turns list cells into pills (<b>a</b><i></i><b>b</b>): read each pill on its own,
+      // or the names run together and nothing on a chain matches.
+      const pills = td.querySelectorAll(".path-cell b");
+      const parts = pills.length ? [...pills].map((b) => b.textContent.trim()) : (td.textContent.match(/[\w@./:\-]+/g) || []);
       for (const p of parts) {
         const id = index.get(p) || index.get(`npm:${p}`) || index.get(`pypi:${p}`);
         if (id) found.add(id);
@@ -204,6 +213,7 @@
       try { await build(); } catch (e) { toastSay("3D could not start here, so the 2D graph is shown."); return setMode("2d"); }
       host.classList.remove("loading");
       view.fg.resumeAnimation();
+      setTags();
     } else {
       if (view.fg) view.fg.pauseAnimation();
       if (state.cy) { state.cy.resize(); }
@@ -221,6 +231,62 @@
       if (view.mode === "3d") build();
     }
   }, 400);
+
+  // Labels ride the lit nodes, so a chain reads as names in the scene and not only as colour.
+  // Plain HTML over the canvas: at most 18, placed each frame from graph2ScreenCoords, the
+  // project and your files first, and a label that would sit on top of another is skipped.
+  const tags = document.createElement("div");
+  tags.className = "tags3d off"; tags.setAttribute("aria-hidden", "true");
+  host.append(tags);
+  const RANK = { project: 0, file: 1, vuln: 2, release: 3 };
+  let tagNodes = [], tagEls = [], tagRaf = 0, tagBox = null, tagTick = 0;
+  // The free part of the stage: between the floating panels (hud.js sets --hud-l / --hud-r),
+  // below the graph header and above the hero shortcuts.
+  function freeBox() {
+    const r = host.getBoundingClientRect(), cs = getComputedStyle(document.body);
+    const edge = (sel, side) => { const el = $(sel); if (!el || !el.offsetParent) return null; const b = el.getBoundingClientRect(); return b[side] - r.top; };
+    return {
+      l: parseFloat(cs.getPropertyValue("--hud-l")) || 0,
+      r: r.width - (parseFloat(cs.getPropertyValue("--hud-r")) || 0) - 56,  // the orientation buttons
+      t: Math.max(0, edge(".canvas-head", "bottom") ?? 0),
+      b: Math.min(r.height, edge(".intro .intro-go", "top") ?? r.height),
+    };
+  }
+  const tagText = (n) => n.kind === "vuln" ? n.id : n.kind === "file" ? String(n.label || n.id).replace(/^file:/, "") : (n.label || n.id);
+  function setTags() {
+    if (tags.parentNode !== host) host.append(tags);  // the 3D library empties its container on start
+    tags.textContent = ""; tagBox = null;
+    // packages on the three shortest chains the detail panel lists first get their names before the rest
+    const near = new Set(view.source !== "query" && Array.isArray(state.lit?.[0]) ? state.lit[0].slice(0, 3).flat() : []);
+    const rank = (n) => (RANK[n.kind] ?? 4) + (n.kind === "release" && !near.has(n.id) ? 2 : 0);
+    tagNodes = (view.data?.nodes || []).filter((n) => view.lit.has(n.id))
+      .sort((a, b) => rank(a) - rank(b)).slice(0, 18);
+    tagEls = tagNodes.map((n) => {
+      const el = document.createElement("span");
+      el.className = `tag3d k-${n.kind}${n.kind === "vuln" ? ` r-${n.reach || "unreferenced"}` : ""}`;
+      el.textContent = tagText(n);
+      tags.append(el);
+      return el;
+    });
+    if (!tagRaf) tagRaf = requestAnimationFrame(placeTags);
+  }
+  function placeTags() {
+    tagRaf = 0;
+    if (!view.fg || view.mode !== "3d" || !tagNodes.length || document.hidden) { tags.classList.add("off"); return; }
+    tags.classList.remove("off");
+    if (!tagBox || ++tagTick % 30 === 0) tagBox = freeBox();
+    const B = tagBox, placed = [];
+    tagNodes.forEach((n, i) => {
+      const el = tagEls[i];
+      const p = n.x == null ? null : view.fg.graph2ScreenCoords(n.x, n.y, n.z);
+      const w = el.offsetWidth || 80;
+      const hit = !p || p.x < B.l || p.y < B.t || p.x + w > B.r || p.y > B.b - 26 ||
+        placed.some((q) => Math.abs(q.y - p.y) < 18 && p.x < q.x + q.w + 6 && q.x < p.x + w + 6);
+      el.style.opacity = hit ? "0" : "";
+      if (!hit) { placed.push({ x: p.x, y: p.y, w }); el.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px)`; }
+    });
+    tagRaf = requestAnimationFrame(placeTags);
+  }
 
   // For the spatial HUD (hud.js): orientation controls read and steer the 3D scene through this.
   window.vexGraph3d = {

@@ -970,3 +970,18 @@ body { background: var(--ink); }
 .t-kw { color: var(--fault-hi); }
 .result td.num, .result th.num { color: var(--file); }
 @media (max-width: 760px) { .headline { font-size: 96px; } .hero-q { font-size: 36px; } }
+
+/* labels riding the lit nodes in 3D */
+.tags3d { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+.tags3d.off { display: none; }
+.tag3d {
+  position: absolute; left: 0; top: 0; margin: 9px 0 0 9px; padding: 3px 7px 3px 6px; border-radius: 6px;
+  font: 500 10.5px/1.2 var(--mono); color: var(--paper); white-space: nowrap; will-change: transform;
+  background: rgba(11, 8, 9, .82); border: 1px solid rgba(255, 255, 255, .14); transition: opacity .18s;
+}
+.tag3d.k-project { font-family: var(--sans); font-weight: 700; font-size: 12px; letter-spacing: -.01em; }
+.tag3d.k-file { color: var(--file); border-color: rgba(130, 170, 255, .45); }
+.tag3d.k-vuln { border-color: rgb(var(--fault-rgb) / .55); }
+.tag3d.k-vuln.r-used { background: var(--fault); border-color: var(--fault); color: #fff; }
+.tag3d.k-release { border-left: 2px solid var(--fault); }
+@media (prefers-reduced-motion: reduce) { .tag3d { transition: none; } }
