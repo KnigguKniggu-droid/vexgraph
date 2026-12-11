@@ -39,6 +39,7 @@
   }
 
   function nodeColor(n) {
+    if (n.id === view.hover) return C.project;
     if (!view.lit.size) return colorOf(n);
     // A lit advisory nobody's code references would keep its grey and vanish among the dimmed
     // nodes, so lit cold advisories turn pale instead.
@@ -50,7 +51,7 @@
   }
   function nodeSize(n) {
     const base = n.kind === "project" ? 22 : n.kind === "vuln" ? (n.reach === "used" ? 5 : n.reach === "reachable" ? 3.4 : 2) : n.kind === "file" ? 4 : 2;
-    return view.lit.has(n.id) ? base * 3 : base;
+    return n.id === view.hover ? Math.max(base * 4, 14) : view.lit.has(n.id) ? base * 3 : base;
   }
   const isHot = (l) => view.litEdges.has(linkKey(l));
 
@@ -80,7 +81,7 @@
         .cooldownTicks(calm.matches ? 60 : 160)
         .warmupTicks(calm.matches ? 80 : 20)
         .onNodeClick((n) => { stopSpin(); const el = state.cy && state.cy.getElementById(n.id); if (el && el.length) el.emit("tap"); focusOn([n]); })
-        .onNodeHover((n) => { host.style.cursor = n ? "pointer" : "grab"; })
+        .onNodeHover((n) => { host.style.cursor = n ? "pointer" : "grab"; dispatchEvent(new CustomEvent("vex:hover", { detail: n ? n.id : null })); })
         .onBackgroundClick(() => { if (view.lit.size) { clearLit(); } })
         .onEngineStop(() => { if (view.fitPending) { view.fitPending = false; view.fg.zoomToFit(calm.matches ? 0 : 900, 30); } });
       view.fg.d3Force("charge").strength(-38);
@@ -259,11 +260,13 @@
     // packages on the three shortest chains the detail panel lists first get their names before the rest
     const near = new Set(view.source !== "query" && Array.isArray(state.lit?.[0]) ? state.lit[0].slice(0, 3).flat() : []);
     const rank = (n) => (RANK[n.kind] ?? 4) + (n.kind === "release" && !near.has(n.id) ? 2 : 0);
-    tagNodes = (view.data?.nodes || []).filter((n) => view.lit.has(n.id))
+    tagNodes = (view.data?.nodes || []).filter((n) => view.lit.has(n.id) && n.id !== view.hover)
       .sort((a, b) => rank(a) - rank(b)).slice(0, 18);
+    const hov = view.hover && (view.data?.nodes || []).find((n) => n.id === view.hover);
+    if (hov) tagNodes.unshift(hov);  // the node of the hovered list row is named first
     tagEls = tagNodes.map((n) => {
       const el = document.createElement("span");
-      el.className = `tag3d k-${n.kind}${n.kind === "vuln" ? ` r-${n.reach || "unreferenced"}` : ""}`;
+      el.className = `tag3d k-${n.kind}${n.kind === "vuln" ? ` r-${n.reach || "unreferenced"}` : ""}${n === hov ? " hov" : ""}`;
       el.textContent = tagText(n);
       tags.append(el);
       return el;
@@ -295,6 +298,12 @@
     setSpin(on) { view.spin = on; startSpin(); },
     focusLit() { if (view.data && view.lit.size) { focusOn(view.data.nodes.filter((n) => view.lit.has(n.id))); return true; } return false; },
     clear: () => { view.source = null; clearLit(); },
+    // A row hovered in the list lights its node here (null to let go).
+    hover(id) {
+      if (view.hover === id) return;
+      view.hover = id;
+      if (view.fg && view.mode === "3d") { view.fg.nodeColor(nodeColor).nodeVal(nodeSize); setTags(); }
+    },
     // Light a chain one hop at a time (the first-visit trace), then hand back the full lit set.
     // Resolves false when 3D isn't showing, so the caller can fall back.
     trace(ids, step = 420) {

@@ -282,6 +282,7 @@ async function renderGraph() {
       { selector: ".faded", style: { opacity: 0.12 } },
       { selector: "edge.hot", style: { "line-color": "#ff3352", "target-arrow-color": "#ff3352", width: 2.5, opacity: 1 } },
       { selector: "node.hot", style: { "border-width": 2, "border-color": "#ff3352", opacity: 1 } },
+      { selector: "node.twin", style: { "border-width": 3, "border-color": "#f4efe8", opacity: 1, "z-index": 20, label: "data(label)", color: "#f4efe8", "font-size": 11, "text-background-color": "#0b0809", "text-background-opacity": 0.85, "text-background-padding": 3 } },
     ],
     layout: { name: "cose", animate: false, nodeRepulsion: 14000, nodeOverlap: 20, idealEdgeLength: 54, numIter: 1200, randomize: true },
   });
@@ -293,6 +294,8 @@ async function renderGraph() {
     else if (d.kind === "file") showFile(d.path);
   });
   state.cy.on("tap", (evt) => { if (evt.target === state.cy) state.cy.elements().removeClass("faded hot"); });
+  // hovering a node marks its row in the list (details.js listens)
+  state.cy.on("mouseover mouseout", "node", (evt) => dispatchEvent(new CustomEvent("vex:hover", { detail: evt.type === "mouseover" ? evt.target.id() : null })));
 }
 
 function applyHideCold() {
