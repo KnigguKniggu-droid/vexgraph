@@ -88,3 +88,23 @@ def test_legacy_license_shapes_become_strings():
 def test_orm_dialect_loads_its_driver():
     js = ingest_code._js_imports("const { Sequelize } = require('sequelize')\nnew Sequelize('db', '', '', { dialect: 'sqlite' })\n")
     assert js["sqlite3"].by_string and "(dialect: sqlite)" in js["sqlite3"].symbols
+
+
+def test_npm_workspaces_are_linked_to_the_project():
+    """A monorepo's members are links in package-lock.json. Without following them, every
+    dependency of a workspace member had no chain back to the project."""
+    import json as _json
+    from vexgraph.ingest_npm import parse_lock
+    lock = {"lockfileVersion": 3, "packages": {
+        "": {"name": "mono", "workspaces": ["packages/*"], "dependencies": {"express": "^4"}},
+        "node_modules/express": {"version": "4.17.1"},
+        "node_modules/@acme/api": {"resolved": "packages/api", "link": True},
+        "node_modules/@acme/web": {"resolved": "packages/web", "link": True},
+        "packages/api": {"name": "@acme/api", "version": "1.0.0", "dependencies": {"lodash": "4.17.11"}},
+        "packages/web": {"name": "@acme/web", "version": "1.0.0", "dependencies": {"@acme/api": "*"}},
+        "node_modules/lodash": {"version": "4.17.11"},
+    }}
+    edges = parse_lock(_json.dumps(lock), "p", "p", "x").edges
+    assert (None, "npm:@acme/api@1.0.0", "workspace") in edges
+    assert ("npm:@acme/api@1.0.0", "npm:lodash@4.17.11", "4.17.11") in edges
+    assert ("npm:@acme/web@1.0.0", "npm:@acme/api@1.0.0", "*") in edges
