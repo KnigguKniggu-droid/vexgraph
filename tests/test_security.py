@@ -92,6 +92,49 @@ def test_runaway_read_query_is_cancelled(tmp_path, monkeypatch):
         db.close()
 
 
+def test_runaway_query_keeps_its_budget_under_concurrent_requests(tmp_path, monkeypatch):
+    """Set-timeout, run and clear-timeout used to be three jobs on the Relate thread, so another request's
+    clear could slip in between and the runaway query ran unbounded (Dec 11 stress test: >180 s on a 1 s budget)."""
+    import threading
+    import time
+
+    db = Store(str(tmp_path / "g"))
+    stop = threading.Event()
+    threads = []
+    try:
+        db.run("UNWIND range(1, 3000) AS i CREATE (:N {i: i})")
+        monkeypatch.setattr(Q, "READ_TIMEOUT_S", 1)
+
+        def noise():
+            while not stop.is_set():
+                Q.read_cypher(db, "RETURN 1 AS x")
+
+        threads = [threading.Thread(target=noise, daemon=True) for _ in range(4)]
+        for t in threads:
+            t.start()
+        for _ in range(3):
+            started = time.monotonic()
+            with pytest.raises(Exception, match="timed out"):
+                Q.read_cypher(db, "MATCH (a:N), (b:N), (c:N) RETURN count(*) AS n")
+            assert time.monotonic() - started < 10
+    finally:
+        stop.set()
+        for t in threads:
+            t.join(timeout=20)
+        db.close()
+
+
+def test_huge_results_are_counted_not_converted(tmp_path):
+    db = Store(str(tmp_path / "g"))
+    try:
+        out = Q.read_cypher(db, "UNWIND range(1, 500000) AS x RETURN x")
+        assert out["count"] == 500000 and out["truncated"] and len(out["rows"]) == 200
+        assert out["rows"][0] == {"x": 1}
+        assert Q.read_cypher(db, "RETURN 1 AS x") == {"rows": [{"x": 1}], "truncated": False, "count": 1}
+    finally:
+        db.close()
+
+
 def test_pages_page_keeps_its_csp():
     """`vexgraph export-static` rebuilds docs/index.html from web/index.html: the key-protecting CSP must survive."""
     import base64
