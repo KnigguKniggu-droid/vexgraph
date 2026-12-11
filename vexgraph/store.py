@@ -8,6 +8,7 @@ go through this class.
 from __future__ import annotations
 
 import atexit
+import itertools
 import os
 import queue
 import threading
@@ -106,6 +107,27 @@ class Store:
         def go():
             self._conn.statement_timeout = seconds
         self._on_thread(go)
+
+    def run_bounded(self, query: str, params: dict | None, timeout: float, limit: int) -> tuple[list[dict], int]:
+        """Run one statement under a time budget and convert only its first `limit` rows.
+
+        Setting the timeout, running and clearing it happen in a single job on the
+        Relate thread: as three separate jobs, a concurrent request's "clear" could
+        land between this one's "set" and "run", and the runaway query would then
+        hold the only connection with no budget at all. Returns (rows, total row count)."""
+        if self.log is not None:
+            self.log.append(query)
+
+        def go():
+            self._conn.statement_timeout = timeout
+            try:
+                cur = self._conn.execute(query, params or {})
+            finally:
+                self._conn.statement_timeout = None
+            rows = [{k: _plain(v) for k, v in row.items()} for row in itertools.islice(cur, limit)]
+            return rows, max(cur.rowcount, len(rows))
+
+        return self._on_thread(go)
 
     def plan(self, query: str, params: dict | None = None) -> dict:
         """Relate's plan for a statement, without running it."""
