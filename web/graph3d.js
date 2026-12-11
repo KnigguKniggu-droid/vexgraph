@@ -223,7 +223,8 @@
   }, 400);
 
   let start = "2d";
-  try { start = localStorage.getItem("vexgraph-view") || (window.matchMedia("(min-width: 1201px)").matches ? "3d" : "2d"); } catch (e) {}
+  // 2D by default: it tells the reachability story and stays smooth on integrated GPUs. 3D is one click away.
+  try { start = localStorage.getItem("vexgraph-view") || "2d"; } catch (e) {}
   const begin = () => (state.cy ? setMode(start) : setTimeout(begin, 200));
   begin();
 })();
