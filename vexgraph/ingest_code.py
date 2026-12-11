@@ -200,7 +200,7 @@ def scan_source(root: str) -> list[SourceFile]:
             try:
                 if p.stat().st_size > MAX_FILE:
                     continue
-                text = p.read_text(errors="replace")
+                text = p.read_text(encoding="utf-8", errors="replace")
             except OSError:
                 continue
             rel = p.relative_to(base).as_posix()

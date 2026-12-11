@@ -80,7 +80,7 @@ def main() -> None:
     ap.add_argument("--before", help="an older store to score as 'rules (before fix)'")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
-    cases = json.loads((HERE / "labels.json").read_text())["cases"]
+    cases = json.loads((HERE / "labels.json").read_text(encoding="utf-8"))["cases"]
 
     db = Store(args.store, read_only=True)
     columns = {

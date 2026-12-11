@@ -9,7 +9,7 @@ import pytest
 from vexgraph import vex
 from vexgraph.store import DEFAULT_STORE, Store
 
-SCHEMA = json.loads((Path(__file__).parent / "data" / "openvex_json_schema.json").read_text())
+SCHEMA = json.loads((Path(__file__).parent / "data" / "openvex_json_schema.json").read_text(encoding="utf-8"))
 
 
 @pytest.fixture(scope="module")

@@ -53,7 +53,7 @@ def main() -> None:
     total = sum(r["advisories"] for r in rows)
     cleared = sum(r["tier1"] for r in rows)
     OUT.write_text(json.dumps({"date": date.today().isoformat(), "apps": rows,
-                               "advisories": total, "cleared_by_rules": cleared}, indent=2))
+                               "advisories": total, "cleared_by_rules": cleared}, indent=2), encoding="utf-8")
     print("| App | Packages | Advisories | Cleared by rules | Pre-screened, still open | Open |")
     print("|---|---|---|---|---|---|")
     for r in rows:

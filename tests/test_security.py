@@ -161,4 +161,4 @@ def test_pages_page_keeps_its_csp():
     assert '<meta name="referrer" content="no-referrer">' in html
     for inline in re.findall(r"<script>(.*?)</script>", html, re.S):  # every inline script is allowed by hash
         assert f"'sha256-{base64.b64encode(hashlib.sha256(inline.encode()).digest()).decode()}'" in csp
-    assert (ROOT / "docs" / "index.html").read_text() == html, "docs/index.html is stale: run `vexgraph export-static`"
+    assert (ROOT / "docs" / "index.html").read_text(encoding="utf-8") == html, "docs/index.html is stale: run `vexgraph export-static`"

@@ -130,7 +130,7 @@ def _dispatch(args, db) -> int:
         elif Path(target).is_dir():
             r = scan.scan_folder(db, target, args.name, maintainers=not args.no_maintainers)
         else:
-            text = Path(target).read_text()
+            text = Path(target).read_text(encoding="utf-8-sig")
             r = scan.scan_text(db, text, target, args.name or Path(target).stem, f"file:{target}",
                                maintainers=not args.no_maintainers)
         r["rules"] = vex.run_rules(db, r["project"])
@@ -190,11 +190,11 @@ def _dispatch(args, db) -> int:
                  if pending > 0 else ""))
         if args.write_baseline:
             Path(args.write_baseline).write_text(json.dumps(
-                {"project": args.project, "fail_on": args.fail_on, "failing": failing}, indent=1))
+                {"project": args.project, "fail_on": args.fail_on, "failing": failing}, indent=1), encoding="utf-8")
             print(f"baseline: {len(failing)} advisories written to {args.write_baseline}")
             return 0
         if args.baseline:
-            known = vex.baseline_ids(json.loads(Path(args.baseline).read_text()))
+            known = vex.baseline_ids(json.loads(Path(args.baseline).read_text(encoding="utf-8")))
             new = [x for x in failing if x["vuln"] not in known]
             for x in new:
                 print(f"NEW  {x['vuln']}  {x['status']}  {x['severity'] or ''}")
@@ -221,7 +221,7 @@ def _sarif(args, db) -> int:
         db.close()
     text = json.dumps(doc, indent=2)
     if args.output:
-        Path(args.output).write_text(text + "\n")
+        Path(args.output).write_text(text + "\n", encoding="utf-8")
         levels = [r["level"] for r in doc["runs"][0]["results"]]
         print(f"{args.output}: {levels.count('error')} error, {levels.count('warning')} warning, "
               f"{levels.count('note')} suppressed (not_affected)", file=sys.stderr)

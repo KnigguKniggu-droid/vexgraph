@@ -15,7 +15,7 @@ MAY_BE_EMPTY = ("INFORMED_BY", "review = 'proposed'", "NOT (p)-[:INCLUDES]->(r)"
 
 
 def blocks(rel):
-    text = (ROOT / rel).read_text()
+    text = (ROOT / rel).read_text(encoding="utf-8")
     return [(rel, i, q.strip()) for i, q in enumerate(re.findall(r"```cypher\n(.*?)```", text, re.S))]
 
 

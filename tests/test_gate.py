@@ -52,10 +52,10 @@ def test_check_lists_what_fails_and_rejects_a_bad_baseline(tmp_path, capsys):
     assert "FAIL  GHSA-hrpp-h998-j3pp  affected" in out and "awaiting review" in out
     assert out.strip().endswith("36 advisories fail --fail-on open")
     bad = tmp_path / "b.json"
-    bad.write_text('"not a baseline"')
+    bad.write_text('"not a baseline"', encoding="utf-8")
     assert main(["check", "owasp-nodegoat", "--baseline", str(bad)]) == 2
     ids = tmp_path / "ids.json"
-    ids.write_text('["GHSA-hrpp-h998-j3pp"]')
+    ids.write_text('["GHSA-hrpp-h998-j3pp"]', encoding="utf-8")
     assert main(["check", "owasp-nodegoat", "--baseline", str(ids)]) == 0
 
 
