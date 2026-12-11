@@ -1119,3 +1119,12 @@ kbd {
 .keys ul { grid-template-columns: max-content 1fr; gap: 9px 14px; align-items: baseline; }
 .keys li { display: contents; }
 @media (hover: none) { #keys-open { display: none; } }
+
+/* AA: white text on a filled crimson needs the deeper fill (5.3:1); the bright crimson stays for marks and lines */
+:root { --fault-solid: #d4163a; --fault-solid-hover: #e01a3c; }
+.top-actions #open-scan, .cypher-actions #run, .ask .btn, .sev-critical, .tag3d.k-vuln.r-used { background: var(--fault-solid); }
+.tag3d.k-vuln.r-used { border-color: var(--fault-solid); }
+.top-actions #open-scan:hover, .cypher-actions #run:hover, .ask .btn:hover { background: var(--fault-solid-hover); }
+.code-edit:has(textarea:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 10px; }
+.row[data-id]:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.t-com { color: #91898c; }

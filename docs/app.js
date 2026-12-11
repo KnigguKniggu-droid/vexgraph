@@ -243,7 +243,7 @@ function renderList() {
     (!sev || (sev === "critical" ? v.severity === "critical" : SEV_RANK[v.severity] >= 3)) &&
     (!text || `${v.package} ${v.summary} ${v.id}`.toLowerCase().includes(text)));
   $("#vuln-list").innerHTML = rows.slice(0, 400).map((v) => `
-    <div class="row" data-id="${esc(v.id)}">
+    <div class="row" data-id="${esc(v.id)}" tabindex="0" role="button">
       <span class="rail reach-${esc(v.reach)}"></span>
       <span class="title">${esc(v.package)}@${esc(v.version)}: ${esc(v.summary)}</span>
       <span class="pill sev-${esc(v.severity)}">${esc(v.severity)}</span>
@@ -492,7 +492,7 @@ async function showPackage(name) {
     <h4>Where your code uses it</h4>
     ${usage.files.map((f) => `<p class="mono">${esc(f.path)}${f.test ? " (test)" : ""} · ${f.symbols.slice(0, 10).map(esc).join(", ")}</p>`).join("") || `<p class="hint">No source file imports it directly.</p>`}
     <h4>Vulnerabilities in or through it (${vulns.length})</h4>
-    ${vulns.slice(0, 40).map((v) => `<div class="row" data-id="${esc(v.id)}"><span class="rail reach-${esc(v.reach)}"></span><span class="title">${esc(v.package)}: ${esc(v.summary)}</span><span class="pill sev-${esc(v.severity)}">${esc(v.severity)}</span></div>`).join("")}
+    ${vulns.slice(0, 40).map((v) => `<div class="row" data-id="${esc(v.id)}" tabindex="0" role="button"><span class="rail reach-${esc(v.reach)}"></span><span class="title">${esc(v.package)}: ${esc(v.summary)}</span><span class="pill sev-${esc(v.severity)}">${esc(v.severity)}</span></div>`).join("")}
   `;
   $("#detail").querySelectorAll(".row").forEach((el) => el.addEventListener("click", () => showVuln(el.dataset.id)));
   highlightChains(why.chains, usage.files.map((f) => "file:" + f.path));

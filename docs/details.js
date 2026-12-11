@@ -81,6 +81,12 @@
     });
     panel.addEventListener("pointerleave", () => { if (twinId) { twinId = null; markNode(null); } });
   }
+  // advisory rows are buttons for the keyboard too: Enter or Space opens the detail
+  panel?.addEventListener("keydown", (e) => {
+    const row = (e.key === "Enter" || e.key === " ") && e.target.matches?.(".row[data-id]") ? e.target : null;
+    if (row) { e.preventDefault(); row.click(); }
+  });
+  panel?.addEventListener("focusin", (e) => { const row = e.target.closest?.(".row[data-id]"); if (row && row.dataset.id !== twinId) { twinId = row.dataset.id; markNode(twinId); } });
   addEventListener("vex:hover", (e) => {
     document.querySelectorAll(".row.twin").forEach((r) => r.classList.remove("twin"));
     if (e.detail) document.querySelectorAll(`.row[data-id="${CSS.escape(e.detail)}"]`).forEach((r) => r.classList.add("twin"));
