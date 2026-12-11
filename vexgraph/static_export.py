@@ -90,6 +90,8 @@ def export(db: Store, out_dir: str = "docs") -> dict:
     for name in ("app.js", "style.css", "relate-worker.js", "relate-live.js", "browser-agent.js", "tour.js", "graph3d.js", "ui.js", "flowwave.js"):
         shutil.copy(WEB / name, out / name)
     shutil.copytree(WEB / "vendor", out / "vendor", dirs_exist_ok=True)
+    shutil.copy(WEB / "story.html", out / "story.html")
+    shutil.copytree(WEB / "img", out / "img", dirs_exist_ok=True)
     (out / ".nojekyll").write_text("")
 
     (out / "data").mkdir(parents=True, exist_ok=True)
