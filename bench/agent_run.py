@@ -27,7 +27,7 @@ def main() -> int:
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 
-    cases = json.loads((HERE / "labels.json").read_text())["cases"]
+    cases = json.loads((HERE / "labels.json").read_text(encoding="utf-8"))["cases"]
     db = Store(args.store)
     cleared = store_verdicts(db, cases, tiers={"1", "2"})
     todo: dict[str, list[str]] = {}

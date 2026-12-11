@@ -78,7 +78,7 @@ def scan_folder(db: Store, folder: str | Path, project_name: str | None = None, 
     for fname, eco in LOCKFILES:
         lock = root / fname
         if lock.exists():
-            scan = _deps_scan(lock.read_text(), eco, slug(name), name, source or str(root), maintainers)
+            scan = _deps_scan(lock.read_text(encoding="utf-8-sig"), eco, slug(name), name, source or str(root), maintainers)
             scan.files = ingest_code.scan_source(str(root))
             scan.code_truncated = len(scan.files) >= ingest_code.MAX_FILES
             return load(db, scan)

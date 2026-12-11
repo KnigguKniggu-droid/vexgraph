@@ -11,7 +11,7 @@ from vexgraph import queries as Q, vex  # noqa: E402
 from vexgraph.store import DEFAULT_STORE, Store  # noqa: E402
 
 RUNS = 20
-src = (Path(__file__).resolve().parents[1] / "web/app.js").read_text()
+src = (Path(__file__).resolve().parents[1] / "web/app.js").read_text(encoding="utf-8")
 block = src[src.index("const EXAMPLES = ["):src.index("function renderExamples")]
 presets = re.findall(r'\["([^"]+)", `([^`]+)`\]', block)
 

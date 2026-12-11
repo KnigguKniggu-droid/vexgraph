@@ -8,7 +8,7 @@ import pytest
 from vexgraph import vex
 from vexgraph.store import DEFAULT_STORE, Store
 
-README = (Path(__file__).resolve().parents[1] / "README.md").read_text()
+README = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
 
 
 @pytest.fixture(scope="module")

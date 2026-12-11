@@ -11,7 +11,7 @@ from vexgraph import vex
 from vexgraph.sarif import safe_url, sarif
 from vexgraph.store import DEFAULT_STORE, Store
 
-SCHEMA = json.loads((Path(__file__).parent / "data" / "sarif-schema-2.1.0.json").read_text())
+SCHEMA = json.loads((Path(__file__).parent / "data" / "sarif-schema-2.1.0.json").read_text(encoding="utf-8"))
 PIDS = ["owasp-juice-shop", "owasp-nodegoat", "owasp-pygoat"]
 
 
@@ -116,7 +116,7 @@ def test_cli_writes_the_file_and_fail_on(tmp_path, capsys):
     from vexgraph.__main__ import main
     out = tmp_path / "ng.sarif"
     assert main(["sarif", "owasp-nodegoat", "-o", str(out)]) == 0
-    assert json.loads(out.read_text())["version"] == "2.1.0"
+    assert json.loads(out.read_text(encoding="utf-8"))["version"] == "2.1.0"
     assert main(["sarif", "owasp-nodegoat", "-o", str(out), "--fail-on", "affected"]) == 1
     assert main(["sarif", "owasp-pygoat", "-o", str(out), "--fail-on", "affected"]) == 0
     assert main(["sarif", "no-such-project"]) == 2

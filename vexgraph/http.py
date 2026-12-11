@@ -21,12 +21,12 @@ def _path(key: str) -> Path:
 def get_json(url: str, use_cache: bool = True):
     p = _path("GET " + url)
     if use_cache and p.exists():
-        return json.loads(p.read_text())
+        return json.loads(p.read_text(encoding="utf-8"))
     r = _client.get(url)
     data = r.json() if r.status_code == 200 else None
     if r.status_code in (200, 404):
         CACHE.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps(data))
+        p.write_text(json.dumps(data), encoding="utf-8")
     return data
 
 
@@ -34,12 +34,12 @@ def post_json(url: str, body, use_cache: bool = True):
     key = "POST " + url + json.dumps(body, sort_keys=True)
     p = _path(key)
     if use_cache and p.exists():
-        return json.loads(p.read_text())
+        return json.loads(p.read_text(encoding="utf-8"))
     r = _client.post(url, json=body)
     r.raise_for_status()
     data = r.json()
     CACHE.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(data))
+    p.write_text(json.dumps(data), encoding="utf-8")
     return data
 
 
@@ -53,10 +53,10 @@ def cached(key: str, compute):
     """Memoise any JSON-able result on disk (used for metadata read out of archives)."""
     p = _path(key)
     if p.exists():
-        return json.loads(p.read_text())
+        return json.loads(p.read_text(encoding="utf-8"))
     data = compute()
     CACHE.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(data))
+    p.write_text(json.dumps(data), encoding="utf-8")
     return data
 
 

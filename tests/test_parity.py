@@ -20,7 +20,7 @@ PIDS = ("owasp-nodegoat", "owasp-juice-shop", "owasp-pygoat")
 
 
 def _presets():
-    src = (ROOT / "web/app.js").read_text()
+    src = (ROOT / "web/app.js").read_text(encoding="utf-8")
     block = src[src.index("const EXAMPLES = ["):src.index("function renderExamples")]
     return dict(re.findall(r'\["([^"]+)", `([^`]+)`\]', block))
 

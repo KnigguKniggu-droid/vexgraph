@@ -36,7 +36,7 @@ def pages_csp() -> str:
 
 
 def pages_html() -> str:
-    html = (WEB / "index.html").read_text().replace("/static/", "./")
+    html = (WEB / "index.html").read_text(encoding="utf-8").replace("/static/", "./")
     html = html.replace('<script src="./vendor/cytoscape.min.js"></script>',
                         f'<script>{STATIC_FLAG}</script>\n  <script src="./vendor/cytoscape.min.js"></script>')
     head = (VIEWPORT + "\n"
@@ -59,11 +59,11 @@ def _write(out: Path, api_path: str, data, params: dict | None = None) -> None:
         rel += f"/{k}-{_enc(v)}"
     f = out / "data" / f"{rel}.json"
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps(data, default=str))
+    f.write_text(json.dumps(data, default=str), encoding="utf-8")
 
 
 def _examples() -> list[str]:
-    src = (WEB / "app.js").read_text()
+    src = (WEB / "app.js").read_text(encoding="utf-8")
     block = src[src.index("const EXAMPLES = ["):src.index("function renderExamples")]
     return re.findall(r'\["[^"]+", `([^`]+)`\]', block)
 
@@ -87,17 +87,17 @@ def export(db: Store, out_dir: str = "docs") -> dict:
     if (out / "data").exists():
         shutil.rmtree(out / "data")
     out.mkdir(parents=True, exist_ok=True)
-    (out / "index.html").write_text(pages_html())
+    (out / "index.html").write_text(pages_html(), encoding="utf-8")
     for name in ("app.js", "style.css", "relate-worker.js", "relate-live.js", "browser-agent.js", "tour.js", "graph3d.js", "ui.js", "flowwave.js", "hud.js", "first-look.js"):
         shutil.copy(WEB / name, out / name)
     shutil.copytree(WEB / "vendor", out / "vendor", dirs_exist_ok=True)
     shutil.copy(WEB / "story.html", out / "story.html")
     shutil.copy(WEB / "story.js", out / "story.js")
     shutil.copytree(WEB / "img", out / "img", dirs_exist_ok=True)
-    (out / ".nojekyll").write_text("")
+    (out / ".nojekyll").write_text("", encoding="utf-8")
 
     (out / "data").mkdir(parents=True, exist_ok=True)
-    (out / "data" / "graph.json").write_text(json.dumps(graph_dump(db), default=str, separators=(",", ":")))
+    (out / "data" / "graph.json").write_text(json.dumps(graph_dump(db), default=str, separators=(",", ":")), encoding="utf-8")
     # For the in-browser agent: source text per project (fetched only when the agent reads a file)
     # and the same system prompt the server's agent uses.
     from . import agent
@@ -106,9 +106,9 @@ def export(db: Store, out_dir: str = "docs") -> dict:
     for p in db.run("MATCH (p:Project) RETURN p.id AS id"):
         rows = db.run("MATCH (:Project {id: $pid})-[:HAS_FILE]->(f:SourceFile) RETURN f.path AS path, f.text AS text",
                       {"pid": p["id"]})
-        (src / f"{p['id']}.json").write_text(json.dumps({r["path"]: r["text"] for r in rows}, separators=(",", ":")))
+        (src / f"{p['id']}.json").write_text(json.dumps({r["path"]: r["text"] for r in rows}, separators=(",", ":")), encoding="utf-8")
     (out / "data" / "agent").mkdir(parents=True, exist_ok=True)
-    (out / "data" / "agent" / "system.json").write_text(json.dumps({"system": agent.SYSTEM, "triage": agent.TARGETED_PROMPT}))
+    (out / "data" / "agent" / "system.json").write_text(json.dumps({"system": agent.SYSTEM, "triage": agent.TARGETED_PROMPT}), encoding="utf-8")
     files = 1
     _write(out, "/api/status", {"store": "data/graph (snapshot)", "counts": db.counts(), "agent": False, "static": True,
                                      "spotlight": vex.spotlight(db)})

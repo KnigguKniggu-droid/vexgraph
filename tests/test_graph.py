@@ -55,7 +55,7 @@ def test_benchmark_rules_never_silently_wrong(db):
     noise without clearing a single advisory that really affects the app."""
     import json
     from pathlib import Path
-    cases = json.loads((Path(__file__).parent.parent / "bench" / "labels.json").read_text())["cases"]
+    cases = json.loads((Path(__file__).parent.parent / "bench" / "labels.json").read_text(encoding="utf-8"))["cases"]
     cur = {pid: vex.current(db, pid) for pid in {c["project"] for c in cases}}
     cleared = [c for c in cases if (cur[c["project"]].get(c["vuln"]) or {}).get("status") == "not_affected"]
     assert not [c for c in cleared if c["truth"] == "affected"]
