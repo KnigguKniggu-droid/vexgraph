@@ -53,6 +53,14 @@ def parse_lock(text: str, project_id: str, project_name: str, source: str) -> Sc
         rel = Release(ECO, _name_of(path, entry), entry["version"], _license(entry.get("license")), bool(entry.get("dev")))
         scan.releases.setdefault(rel.key, rel)
         path_to_key[path] = rel.key
+    # Workspaces: node_modules/<member> is a link to the member's folder. Follow it, and
+    # hang each member off the project, or its dependencies would have no chain to the app.
+    for path, entry in packages.items():
+        target = entry.get("resolved") if entry.get("link") else None
+        if path and target in path_to_key:
+            path_to_key[path] = path_to_key[target]
+            if "node_modules/" not in target:
+                scan.edges.add((None, path_to_key[target], "workspace"))
 
     for path, entry in packages.items():
         deps = {**entry.get("dependencies", {}), **entry.get("optionalDependencies", {})}
