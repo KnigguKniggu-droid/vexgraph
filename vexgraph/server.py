@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import agent, queries as Q, scan as S, vex
+from .sarif import sarif as sarif_export
 from .store import ROOT, Store
 
 WEB = ROOT / "web"
@@ -143,6 +144,12 @@ def decisions(pid: str):
 def openvex(pid: str):
     doc = _call(vex.openvex, db, pid)
     return JSONResponse(doc, headers={"Content-Disposition": f'attachment; filename="{pid}.openvex.json"'})
+
+
+@app.get("/api/projects/{pid}/sarif")
+def sarif(pid: str):
+    doc = _call(sarif_export, db, pid)
+    return JSONResponse(doc, headers={"Content-Disposition": f'attachment; filename="{pid}.sarif"'})
 
 
 @app.get("/api/projects/{pid}/simulate")
