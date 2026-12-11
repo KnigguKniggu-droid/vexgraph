@@ -139,10 +139,11 @@ async function boot() {
   const sel = $("#project");
   sel.innerHTML = projects.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.ecosystem)})</option>`).join("");
   const params = new URLSearchParams(location.search);
+  if (params.get("vuln")) $("#intro")?.classList.add("hidden");  // a deep link goes straight to its advisory
   const spot = !params.get("project") && status.spotlight;
   const wanted = params.get("project") || spot?.project;
   if (projects.length) {
-    await selectProject(wanted && projects.some((p) => p.id === wanted) ? wanted : projects[0].id);
+    await selectProject(wanted && projects.some((p) => p.id === wanted) ? wanted : projects[0].id, true);
     const asked = params.get("vuln");
     const known = asked && (state.vulns || []).some((v) => v.id === asked);
     const fallback = status.spotlight?.project === state.project ? status.spotlight : null;
@@ -153,11 +154,16 @@ async function boot() {
       if (!vid) tab("detail");
       $("#detail")?.insertAdjacentHTML("afterbegin", `<div class="notice">${esc(asked)} isn't an advisory in ${esc(state.project)}.${vid ? " Showing the suggested starting point instead." : " Pick one from the Vulnerabilities tab."}</div>`);
     }
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 30))));  // let the detail paint first
+    await renderGraph();
+    if (state.lit) highlightChains(...state.lit);
+    // On wider screens the hero sits over the graph: fold it to its shortcut row so the chain shows.
+    if (vid && !matchMedia("(max-width: 760px)").matches) $("#intro")?.classList.add("tucked");
   } else $("#summary").innerHTML = `<div class="empty">No projects yet. Use “Scan a project”.</div>`;
   renderExamples();
 }
 
-async function selectProject(pid) {
+async function selectProject(pid, deferGraph = false) {
   state.project = pid;
   $("#project").value = pid;
   $("#openvex").href = STATIC ? staticPath(`/api/projects/${pid}/openvex`) : `/api/projects/${pid}/openvex`;
@@ -174,6 +180,9 @@ async function selectProject(pid) {
   state.stale = decs.filter((d) => d.stale && !live.has(d.vuln)).map((d) => d.vuln);
   renderSummary(ov, vulns, plan);
   renderList();
+  // On first load the caller draws the advisory detail before the graph: the layout blocks the
+  // main thread for a few seconds on a slow laptop, and the detail only needs the static JSON.
+  if (deferGraph) return;
   await renderGraph();
 }
 
@@ -297,6 +306,7 @@ $("#hide-cold").addEventListener("change", applyHideCold);
 $("#fit").addEventListener("click", () => state.cy && state.cy.fit(undefined, 30));
 
 function highlightChains(chains, extraIds = []) {
+  state.lit = [chains, extraIds];
   const cy = state.cy;
   if (!cy) return;
   cy.elements().removeClass("hot").addClass("faded");
