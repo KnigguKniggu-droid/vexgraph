@@ -31,7 +31,7 @@ INSTALLERS = [
     (r"(?:npx|bunx|(?:pnpm|yarn)\s+dlx)", "npm", "one"),
     (r"(?:pip3?|uv\s+pip|python3?\s+-m\s+pip|pipx)\s+install", "pypi", "many"),
     (r"(?:uv|poetry|pdm|rye)\s+add", "pypi", "many"),
-    (r"uvx", "pypi", "one"),
+    (r"(?:uvx|uv\s+tool\s+(?:run|install)|pipx\s+run)", "pypi", "one"),
 ]
 _INSTALLERS = [(re.compile(r"^\s*(?:sudo\s+)?" + pat + r"\b"), eco, mode) for pat, eco, mode in INSTALLERS]
 VALUE_FLAGS = {"-p", "--package", "--from", "--with", "-r", "--requirement", "-c", "--constraint", "--index-url", "-i",
@@ -48,14 +48,59 @@ def _parse(eco: str, w: str) -> tuple[str, str, str | None] | None:
     return ("pypi", m.group(1), m.group(2)) if m and not w.endswith((".txt", ".toml", ".whl")) else None
 
 
-def _targets(command: str) -> list[tuple[str, str, str | None]]:
-    """(ecosystem, name, version or None) for each package an install or run command names."""
+WRAPPERS = {"sudo", "doas", "env", "time", "nohup", "command", "exec", "nice", "stdbuf"}
+SHELLS = {"sh", "bash", "zsh", "dash", "ksh"}
+# options a package manager takes before its verb, with a value (npm --prefix web install x)
+PRE_VALUE = {"npm": {"--prefix", "-C", "--workspace", "-w", "--userconfig"},
+             "pnpm": {"-C", "--dir", "--filter", "-F"},
+             "yarn": {"--cwd"}, "bun": {"--cwd", "-C"}}
+INDEX_FLAGS = {"--index-url", "-i", "--extra-index-url", "--registry", "--default-index", "--index"}
+
+
+def _segments(command: str, depth: int = 0) -> list[list[str]]:
+    """Each simple command as words, with what an agent could put in front of an
+    installer stripped: env assignments, sudo/env/time wrappers, `bash -c "..."`,
+    paths and versioned names (/usr/bin/python3.12), and options before the verb."""
     out = []
-    for part in re.split(r"&&|\|\||;|\|", command):
+    for part in re.split(r"&&|\|\||[;|&\n()`]|\$\(", command):
         try:
             words = shlex.split(part)
         except ValueError:
             continue
+        while words:
+            w = words[0]
+            if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", w) or w in WRAPPERS:
+                words = words[1:]
+                while words and words[0].startswith("-") and w in WRAPPERS:  # sudo -E, env -i
+                    words = words[1:]
+                continue
+            break
+        if not words:
+            continue
+        tool = re.sub(r"(?:\.exe|\.cmd)$", "", words[0].rsplit("/", 1)[-1].lower())
+        tool = re.sub(r"^(python|pip)[0-9.]*$", lambda m: m.group(1) + ("3" if m.group(1) == "pip" else ""), tool)
+        if tool in SHELLS and depth < 3:
+            for i, w in enumerate(words[1:], 1):
+                if w.startswith("-") and "c" in w and i + 1 < len(words):
+                    out += _segments(words[i + 1], depth + 1)
+                    break
+            continue
+        words = [tool] + words[1:]
+        if tool in PRE_VALUE:
+            i = 1
+            while i < len(words) and words[i].startswith("-"):
+                i += 2 if words[i] in PRE_VALUE[tool] else 1
+            words = [tool] + words[i:]
+            if tool == "yarn" and words[1:2] == ["global"]:
+                words = [tool] + words[2:]
+        out.append(words)
+    return out
+
+
+def _targets(command: str) -> list[tuple[str, str, str | None]]:
+    """(ecosystem, name, version or None) for each package an install or run command names."""
+    out = []
+    for words in _segments(command):
         joined = " ".join(words)
         hit = next(((rx.match(joined), eco, mode) for rx, eco, mode in _INSTALLERS if rx.match(joined)), None)
         if not hit:
@@ -83,6 +128,22 @@ def _targets(command: str) -> list[tuple[str, str, str | None]]:
                 out.append(t)
             if mode == "one":
                 break
+    return out
+
+
+def alt_indexes(command: str) -> list[str]:
+    """Package indexes other than PyPI and npm that an install command points at.
+    An extra index lets a same-named public or private package win (dependency confusion)."""
+    out = []
+    for words in _segments(command):
+        if not any(rx.match(" ".join(words)) for rx, _, _ in _INSTALLERS):
+            continue
+        for i, w in enumerate(words):
+            flag, eq, val = w.partition("=")
+            if flag in INDEX_FLAGS:
+                url = val if eq else (words[i + 1] if i + 1 < len(words) else "")
+                if url and not re.match(r"https://(pypi\.org/simple|registry\.npmjs\.org)/?$", url):
+                    out.append(url)
     return out
 
 
@@ -200,10 +261,13 @@ def hook_main() -> int:
         return 2
     bad = [(f["package"], a) for f in findings for a in f["advisories"] if a["severity"] in BLOCK]
     twins = [(f["package"], f["lookalike_of"]) for f in findings if f.get("lookalike_of")]
-    if twins and not bad:
-        reason = "; ".join(f"{p} is one letter away from {t}, which this project already uses" for p, t in twins)
+    alt = alt_indexes(command)
+    if (twins or alt) and not bad:
+        reason = "; ".join([f"{p} is one letter away from {t}, which this project already uses (possible typosquat)" for p, t in twins]
+                           + [f"installs from a non-default index {u}, where a package with the same name as a "
+                              "real one can win (dependency confusion)" for u in alt])
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask",
-                                                 "permissionDecisionReason": f"vexgraph guard: {reason}. Possible typosquat."}}))
+                                                 "permissionDecisionReason": f"vexgraph guard: {reason}."}}))
         return 0
     if not bad:
         return 0

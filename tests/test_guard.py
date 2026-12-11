@@ -87,3 +87,40 @@ def test_hook_fails_open_on_bad_stdin(monkeypatch, capsys):
     monkeypatch.setattr("sys.stdin", io.StringIO("not json"))
     assert guard.hook_main() == 0
     assert "expected a Claude Code hook event" in capsys.readouterr().err
+
+
+# An agent can put almost anything in front of an installer. Each of these slipped
+# past the guard before commands were normalized (Dec 11 stress test).
+@pytest.mark.parametrize("command,expected", [
+    ("env CI=1 npm install evilpkg", [("npm", "evilpkg", None)]),
+    ("CI=1 npm install evilpkg", [("npm", "evilpkg", None)]),
+    ("echo hi\nnpm install evilpkg", [("npm", "evilpkg", None)]),
+    ("sleep 1 & npm install evilpkg", [("npm", "evilpkg", None)]),
+    ('bash -c "npm install evilpkg"', [("npm", "evilpkg", None)]),
+    ('sh -lc "pip install evilpkg"', [("pypi", "evilpkg", None)]),
+    ("echo $(npm i evilpkg)", [("npm", "evilpkg", None)]),
+    ("python3.12 -m pip install evilpkg", [("pypi", "evilpkg", None)]),
+    ("/usr/bin/pip3.11 install evilpkg", [("pypi", "evilpkg", None)]),
+    ("npm.cmd install evilpkg", [("npm", "evilpkg", None)]),
+    ("npm --prefix web install evilpkg", [("npm", "evilpkg", None)]),
+    ("pnpm -C web add evilpkg", [("npm", "evilpkg", None)]),
+    ("yarn global add evilpkg", [("npm", "evilpkg", None)]),
+    ("sudo -E time nohup pip install evilpkg", [("pypi", "evilpkg", None)]),
+    ("command npm i evilpkg", [("npm", "evilpkg", None)]),
+    ("(cd web && npm i evilpkg)", [("npm", "evilpkg", None)]),
+    ("uv tool install evilpkg", [("pypi", "evilpkg", None)]),
+    ("pipx run evilpkg", [("pypi", "evilpkg", None)]),
+    ("cd web; npm ci", []),
+    ("echo npm install evilpkg", []),
+])
+def test_wrapped_installs_are_still_seen(command, expected):
+    assert guard._targets(command) == expected
+
+
+def test_extra_index_asks_the_user(monkeypatch, capsys):
+    monkeypatch.setattr(guard, "check", lambda command: [])
+    assert _hook(monkeypatch, "pip install --extra-index-url https://pkgs.example.com/simple internal-lib") == 0
+    out = json.loads(capsys.readouterr().out)["hookSpecificOutput"]
+    assert out["permissionDecision"] == "ask" and "dependency confusion" in out["permissionDecisionReason"]
+    assert guard.alt_indexes("npm install --registry=https://registry.npmjs.org/ lodash") == []
+    assert guard.alt_indexes("pip install -i https://pypi.org/simple requests") == []
