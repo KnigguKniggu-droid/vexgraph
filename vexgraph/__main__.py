@@ -46,7 +46,9 @@ def _run(argv: list[str] | None) -> int:
     ap = argparse.ArgumentParser(prog="vexgraph", description="Which vulnerable dependencies does your code actually reach?")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("serve", help="run the web app on http://127.0.0.1:8000")
-    sub.add_parser("mcp", help="run the MCP server over stdio")
+    mc = sub.add_parser("mcp", help="run the MCP server over stdio (read-only unless --write)")
+    mc.add_argument("--write", action="store_true",
+                    help="open the store writable so record_vex_decision can record proposals (also VEXGRAPH_MCP_WRITE=1)")
     s = sub.add_parser("scan", help="scan a repo URL, a local folder, or a lockfile")
     s.add_argument("target")
     s.add_argument("--name")
@@ -104,7 +106,7 @@ def _run(argv: list[str] | None) -> int:
     if args.cmd == "mcp":
         from .mcp_server import main as mcp
 
-        mcp()
+        mcp(write=args.write)
         return 0
 
     from .store import Store

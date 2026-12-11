@@ -9,7 +9,7 @@ Vexgraph keeps one project's source files, its resolved dependency tree, every m
 
 ## How to reach it
 
-- **MCP (preferred):** `vexgraph mcp` serves typed tools: `get_reachable_vulns`, `explain_path`, `why_installed`, `get_vex_evidence`, `fix_plan`, `similar_vulns`, `verify_receipts`, `graph_schema`, `read_cypher`. It opens the store read-only beside a running `vexgraph serve`.
+- **MCP (preferred):** `vexgraph mcp` serves typed tools: `get_reachable_vulns`, `explain_path`, `why_installed`, `get_vex_evidence`, `fix_plan`, `similar_vulns`, `verify_receipts`, `graph_schema`, `read_cypher`. It opens the store read-only by default (also beside a running `vexgraph serve`); `vexgraph mcp --write` lets `record_vex_decision` record proposals.
 - **CLI:** `vexgraph funnel <project>`, `vexgraph plan <project>`, `vexgraph openvex <project>`, `vexgraph verify <project>`, `vexgraph guard 'npm install <pkg>@<version>'`.
 - **Python:** `from vexgraph.store import Store, DEFAULT_STORE; db = Store(str(DEFAULT_STORE), read_only=True); db.run(cypher, params)`.
 
