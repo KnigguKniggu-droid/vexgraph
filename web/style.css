@@ -1297,3 +1297,12 @@ kbd { color: var(--ink); background: var(--surface); border-color: var(--line); 
 .fl-skip { color: var(--ink); }
 .hud-peek, body.spatial .hud-peek { background: var(--lime); border-color: var(--lime); color: var(--ink); }
 .hud-peek b, .hud-peek span { color: var(--ink); }
+/* the shortcut row: three verbs, their detail in the tooltip */
+.go small { display: none; }
+.go { padding: 10px 16px 10px 14px; }
+.go span { white-space: nowrap; }
+@media (max-width: 760px) { .go span { white-space: normal; } }
+.notice { color: var(--ink); border-color: var(--fault); }
+.notice b { color: var(--fault-hi); }
+body:not(.spatial) .tabs .hud-fold { display: none; }
+.funnel .step.hot b, .fix-n { color: var(--fault-hi); }

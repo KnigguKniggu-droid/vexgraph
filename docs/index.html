@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400..900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Cpath d=%22M2 20 L10 14 L15 19 L21 8 L30 13%22 fill=%22none%22 stroke=%22%23d4163a%22 stroke-width=%223.5%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./style.css?v=20261211L1">
+  <link rel="stylesheet" href="./style.css?v=20261211L4">
 </head>
 <body>
   <header class="top">
@@ -59,9 +59,9 @@
         <h1 class="hero-q">Which advisories actually <em>reach your code?</em></h1>
         <p>Lockfiles, advisories, your code and every decision in one Relate graph. <span id="intro-where">It runs live in this tab.</span> <a class="intro-story" href="./story.html">Two-minute story</a></p>
         <div class="intro-go">
-          <button class="go" data-go="cypher" type="button"><span>Query it</span><small>read-only Cypher, live</small></button>
-          <button class="go" data-go="simulate" type="button"><span>Simulate an upgrade</span><small>transaction, then rollback</small></button>
-          <button class="go" data-go="agent" type="button"><span>Watch the agent</span><small>tool calls are Cypher</small></button>
+          <button class="go" data-go="cypher" type="button" title="Read-only Cypher, live"><span>Query it</span><small>read-only Cypher, live</small></button>
+          <button class="go" data-go="simulate" type="button" title="A transaction, then rollback"><span>Simulate an upgrade</span><small>transaction, then rollback</small></button>
+          <button class="go" data-go="agent" type="button" title="Its tool calls are Cypher"><span>Watch the agent</span><small>tool calls are Cypher</small></button>
         </div>
         <button class="intro-x" id="intro-x" type="button" aria-label="Hide this introduction">&times;</button>
       </section>
@@ -152,14 +152,14 @@
 
   <script>window.VEXGRAPH_STATIC = true;</script>
   <script src="./vendor/cytoscape.min.js"></script>
-  <script src="./app.js?v=20261211L1"></script>
-  <script src="./tour.js?v=20261211L1"></script>
-  <script src="./graph3d.js?v=20261211L1"></script>
-  <script src="./ui.js?v=20261211L1"></script>
-  <script src="./flowwave.js?v=20261211L1"></script>
+  <script src="./app.js?v=20261211L4"></script>
+  <script src="./tour.js?v=20261211L4"></script>
+  <script src="./graph3d.js?v=20261211L4"></script>
+  <script src="./ui.js?v=20261211L4"></script>
+  <script src="./flowwave.js?v=20261211L4"></script>
   <script src="./vendor/lenis.min.js"></script>
-  <script src="./hud.js?v=20261211L1"></script>
-  <script src="./first-look.js?v=20261211L1"></script>
-  <script src="./details.js?v=20261211L1"></script>
+  <script src="./hud.js?v=20261211L4"></script>
+  <script src="./first-look.js?v=20261211L4"></script>
+  <script src="./details.js?v=20261211L4"></script>
 </body>
 </html>
