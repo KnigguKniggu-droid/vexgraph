@@ -61,7 +61,7 @@
   const status = nav.querySelector(".orient-status"), gizmo = nav.querySelector(".gizmo");
   $(".canvas-head h2")?.after(status); // the status line reads as the graph bar's subtitle
   const ns = "http://www.w3.org/2000/svg";
-  const AX = [["x", [1, 0, 0], "#ff6a3d"], ["y", [0, 1, 0], "#f4efe8"], ["z", [0, 0, 1], "#7fa8ff"]];
+  const AX = [["x", [1, 0, 0], "#ff3352"], ["y", [0, 1, 0], "#f4efe8"], ["z", [0, 0, 1], "#82aaff"]];
   const axEls = AX.map(([name, , col]) => {
     const g = document.createElementNS(ns, "g");
     g.innerHTML = `<line x1="0" y1="0" stroke="${col}" stroke-width="2.2" stroke-linecap="round"/><circle r="6.5" fill="${col}"/><text text-anchor="middle" dy="3.3">${name.toUpperCase()}</text>`;

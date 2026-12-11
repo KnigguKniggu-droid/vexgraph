@@ -8,13 +8,13 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Cpath d=%22M2 20 L10 14 L15 19 L21 8 L30 13%22 fill=%22none%22 stroke=%22%23ff5b2e%22 stroke-width=%223.5%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400..900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Cpath d=%22M2 20 L10 14 L15 19 L21 8 L30 13%22 fill=%22none%22 stroke=%22%23ff3352%22 stroke-width=%223.5%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
   <style>
     :root {
       --ink: #0d1014; --ink-2: #151a20; --ink-3: #1d232b; --line: #2a313b;
-      --paper: #ece7dc; --muted: #929ba6; --fault: #ff5b2e; --amber: #f0b43c; --ok: #7fc8a9;
-      --sans: "Archivo", "Helvetica Neue", Arial, sans-serif; --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+      --paper: #f4efe8; --muted: #a39b96; --fault: #ff3352; --amber: #ffa0ae; --ok: #7fd1ae;
+      --sans: "Hanken Grotesk", "Helvetica Neue", Arial, sans-serif; --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
     }
     * { box-sizing: border-box; }
     body { margin: 0; background: var(--ink); color: var(--paper); font: 17px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
@@ -26,12 +26,12 @@
     nav { position: fixed; inset: 16px 0 auto; z-index: 10; }
     nav .bar { display: flex; align-items: center; gap: 28px; padding: 10px 12px 10px 18px; border: 1px solid var(--line);
       background: rgba(13,16,20,.72); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-radius: 12px; }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-stretch: 115%; font-size: 19px; text-decoration: none; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 19px; text-decoration: none; }
     nav .links { display: flex; gap: 22px; margin-left: auto; font-size: 15px; color: var(--muted); }
     nav .links a { text-decoration: none; } nav .links a:hover { color: var(--paper); }
     .cta { display: inline-flex; align-items: center; gap: 10px; background: var(--fault); color: #160803; font-weight: 700;
       text-decoration: none; padding: 12px 20px; border-radius: 8px; transition: transform .15s ease, box-shadow .15s ease; }
-    .cta:hover { transform: translateY(-1px); box-shadow: 0 10px 30px -10px rgba(255,91,46,.7); }
+    .cta:hover { transform: translateY(-1px); box-shadow: 0 10px 30px -10px rgba(255,51,82,.7); }
     nav .cta { padding: 9px 16px; font-size: 15px; }
     .textlink { font-weight: 600; text-decoration: none; border-bottom: 1px solid var(--line); padding-bottom: 2px; }
     .textlink:hover { border-color: var(--paper); }
@@ -41,10 +41,10 @@
     .hero::before { content: ""; position: absolute; inset: 0; background: url(img/app.webp) center top / cover no-repeat; opacity: .38; transform: scale(1.04); }
     .hero::after { content: ""; position: absolute; inset: 0;
       background: linear-gradient(180deg, rgba(13,16,20,.55) 0%, rgba(13,16,20,.35) 35%, var(--ink) 92%),
-                  radial-gradient(80% 60% at 20% 80%, rgba(255,91,46,.18), transparent 70%); }
+                  linear-gradient(180deg, transparent 55%, rgba(255,51,82,.08)); }
     .hero .wrap { position: relative; z-index: 1; }
-    .hero h1 { margin: 0; font-weight: 900; font-stretch: 72%; text-transform: uppercase; line-height: .9;
-      font-size: clamp(46px, min(8.4vw, 12.5vh), 124px); letter-spacing: -.01em; max-width: 13ch; }
+    .hero h1 { margin: 0; font-weight: 800; letter-spacing: -.045em; line-height: .9;
+      font-size: clamp(46px, min(8.4vw, 12.5vh), 124px); max-width: 13ch; }
     .hero h1 em { font-style: normal; color: var(--fault); }
     .hero p.lede { max-width: 640px; font-size: clamp(18px, 1.6vw, 21px); color: #cfc9bd; margin: 22px 0 28px; }
     .hero .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 26px; }
@@ -54,13 +54,13 @@
     @media (prefers-reduced-motion: reduce) { .rise { animation: none; } .cta { transition: none; } }
 
     section { padding: 112px 0; }
-    h2 { font-weight: 850; font-stretch: 90%; font-size: clamp(34px, 4.4vw, 58px); line-height: 1.02; letter-spacing: -.01em; margin: 0 0 22px; }
+    h2 { font-weight: 850; font-size: clamp(34px, 4.4vw, 58px); line-height: 1.02; letter-spacing: -.01em; margin: 0 0 22px; }
     .sub { color: var(--muted); max-width: 620px; margin: 0; }
 
     /* the number */
     .number { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--ink-2); padding: 88px 0; }
     .number .grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 64px; align-items: center; }
-    .big { font-weight: 900; font-stretch: 68%; line-height: .85; font-size: clamp(110px, 17vw, 240px); display: flex; align-items: baseline; gap: .12em; }
+    .big { font-weight: 800; letter-spacing: -.05em; line-height: .85; font-size: clamp(110px, 17vw, 240px); display: flex; align-items: baseline; gap: .12em; }
     .big s { color: var(--muted); text-decoration: none; font-size: .45em; }
     .big s::before { content: "of "; font-size: .5em; vertical-align: middle; }
     .big b { color: var(--fault); }
@@ -68,7 +68,7 @@
     .facts { display: grid; gap: 0; }
     .facts div { display: grid; grid-template-columns: 120px 1fr; gap: 18px; align-items: baseline; padding: 18px 0; border-bottom: 1px solid var(--line); }
     .facts div:last-child { border-bottom: 0; }
-    .facts strong { font-weight: 850; font-stretch: 80%; font-size: 40px; line-height: 1; }
+    .facts strong { font-weight: 850; font-size: 40px; line-height: 1; }
     .facts span { color: var(--muted); font-size: 15.5px; }
 
     /* qs trap: split */
@@ -83,7 +83,7 @@
     .verdicts div { padding: 16px; border-radius: 10px; border: 1px solid var(--line); font-size: 15px; color: var(--muted); }
     .verdicts b { display: block; color: var(--paper); font-size: 16px; margin-bottom: 4px; }
     .verdicts .bad b { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--fault); }
-    .verdicts .good { border-color: rgba(255,91,46,.5); background: rgba(255,91,46,.06); }
+    .verdicts .good { border-color: rgba(255,51,82,.5); background: rgba(255,51,82,.06); }
 
     /* pipeline */
     .pipeline { margin-top: 56px; display: grid; gap: 10px; }
@@ -94,7 +94,7 @@
     .meter { height: 8px; border-radius: 4px; background: var(--ink-3); overflow: hidden; }
     .meter i { display: block; height: 100%; background: var(--muted); border-radius: 4px; }
     .stage.ai .meter i { background: #79a8ff; } .stage.human .meter i { background: var(--ok); } .stage.hit .meter i { background: var(--fault); }
-    .stage .n { text-align: right; font-weight: 850; font-stretch: 80%; font-size: 30px; }
+    .stage .n { text-align: right; font-weight: 850; font-size: 30px; }
     .note { color: var(--muted); font-size: 14.5px; margin-top: 16px; }
 
     /* bento */
@@ -126,8 +126,8 @@
 
     /* close */
     .close { text-align: center; padding: 140px 0 120px; background:
-      radial-gradient(60% 70% at 50% 100%, rgba(255,91,46,.16), transparent 70%); }
-    .close h2 { font-size: clamp(40px, 6vw, 84px); font-stretch: 75%; text-transform: uppercase; font-weight: 900; }
+      linear-gradient(180deg, transparent 40%, rgba(255,51,82,.08)); }
+    .close h2 { font-size: clamp(40px, 6vw, 84px); font-weight: 800; letter-spacing: -.04em; }
     .close .actions { display: flex; justify-content: center; gap: 26px; align-items: center; flex-wrap: wrap; margin-top: 30px; }
     footer { border-top: 1px solid var(--line); padding: 28px 0 40px; color: var(--muted); font-size: 14px; }
     footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 28px; justify-content: space-between; }
@@ -146,7 +146,7 @@
 <body>
   <nav>
     <div class="wrap bar">
-      <a class="brand" href="#top"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><path d="M2 20 L10 14 L15 19 L21 8 L30 13" fill="none" stroke="#ff5b2e" stroke-width="3.5" stroke-linejoin="round"/></svg>Vexgraph</a>
+      <a class="brand" href="#top"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><path d="M2 20 L10 14 L15 19 L21 8 L30 13" fill="none" stroke="#ff3352" stroke-width="3.5" stroke-linejoin="round"/></svg>Vexgraph</a>
       <div class="links"><a href="#trap">The qs trap</a><a href="#pipeline">How it decides</a><a href="#graph">Why a graph</a><a href="https://github.com/KnigguKniggu-droid/vexgraph">GitHub</a></div>
       <a class="cta" href="./">Open the live graph</a>
     </div>
