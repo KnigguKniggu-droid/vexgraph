@@ -104,4 +104,5 @@
     }
   }
   new MutationObserver(sectionize).observe($("#detail"), { childList: true });
+  sectionize(); // the detail may already be drawn (deep links, cached store)
 })();
