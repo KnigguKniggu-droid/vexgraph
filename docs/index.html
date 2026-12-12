@@ -2,164 +2,433 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <script src="to-app.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <!-- Your API key lives in this tab: scripts may only come from this site, and network calls may only go to
-       this site and api.anthropic.com, so even injected markup could not send the key anywhere else. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-qIt6UxARJyGzaXr9SQSb2vGvbplvFIgC55WFdDH6e1M='; worker-src 'self'; connect-src 'self' https://api.anthropic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <title>Vexgraph: 36 of 221 alerts need you</title>
+  <meta name="description" content="Vexgraph puts your source files, your full dependency tree and every matching advisory into one Relate graph, then settles each advisory with evidence and exports OpenVEX.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
-  <title>Vexgraph</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400..900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Cpath d=%22M2 20 L10 14 L15 19 L21 8 L30 13%22 fill=%22none%22 stroke=%22%23d4163a%22 stroke-width=%223.5%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./style.css?v=20261211L6">
+  <style>
+    :root {
+      --ground: #f3f4f6; --surface: #ebecee; --ink: #221010; --mute: #7b6363; --rule: #cac6c7;
+      --base: #d4163a; --base-text: #d00e37; --on-base: #f3f4f6; --lime: #c6e400; --lime-text: #607000;
+      --sans: "Hanken Grotesk", "Helvetica Neue", Arial, sans-serif; --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+      --ease: cubic-bezier(.2,.7,.2,1);
+    }
+    * { box-sizing: border-box; }
+    html { background: var(--ground); }
+    body { margin: 0; background: var(--ground); color: var(--ink); font: 17px/1.55 var(--sans); -webkit-font-smoothing: antialiased;
+      transition: background-color .7s var(--ease), color .7s var(--ease); }
+    /* the ground shifts with the section in view: light → surface → crimson (never near-black) */
+    body[data-ground="surface"] { background: var(--surface); }
+    body[data-ground="base"] { background: var(--base); color: var(--on-base); }
+    a { color: inherit; }
+    img { display: block; max-width: 100%; }
+    .wrap { width: min(1180px, 100% - 48px); margin: 0 auto; }
+    :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; box-shadow: 0 0 0 6px var(--lime); border-radius: 6px; }
+    body[data-ground="base"] :focus-visible { outline-color: var(--on-base); }
+
+    /* nav */
+    nav { position: fixed; inset: 16px 0 auto; z-index: 20; }
+    nav .bar { display: flex; align-items: center; gap: 28px; padding: 8px 8px 8px 16px; border: 1px solid var(--rule);
+      background: rgba(243,244,246,.82); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-radius: 999px; color: var(--ink); }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; text-decoration: none; }
+    nav .links { display: flex; gap: 22px; margin-left: auto; font-size: 15px; color: var(--mute); }
+    nav .links a { text-decoration: none; } nav .links a:hover { color: var(--ink); }
+    .cta { display: inline-flex; align-items: center; gap: 10px; background: var(--base); color: var(--on-base); font-weight: 700;
+      text-decoration: none; padding: 13px 22px; border-radius: 999px; transition: transform .15s ease, background-color .15s ease; }
+    .cta:hover { transform: translateY(-1px); background: #b8102f; }
+    nav .cta { padding: 9px 16px; font-size: 15px; }
+    .textlink { font-weight: 600; text-decoration: none; border-bottom: 1.5px solid currentColor; padding-bottom: 2px; }
+    .ghost { display: inline-flex; align-items: center; font-weight: 650; text-decoration: none; padding: 11.5px 20px; border-radius: 999px; border: 1.5px solid var(--ink); }
+    .ghost:hover { background: var(--ink); color: var(--ground); }
+
+    /* hero: planes back to front — the word, the far data band, the globe, the near band, then the copy */
+    .hero { position: relative; height: 100svh; min-height: 620px; overflow: hidden; isolation: isolate; }
+    .hero-word { position: absolute; left: 0; right: 0; top: 37%; z-index: 1; text-align: center; pointer-events: none;
+      font-weight: 900; letter-spacing: -.06em; line-height: .8; font-size: clamp(88px, 19.5vw, 330px); color: var(--base);
+      transform-origin: 50% 100%; perspective: 700px; }
+    .hero-word span { display: inline-block; transform: rotateX(36deg); transform-origin: 50% 100%; }
+    .hero-band { position: absolute; left: 0; right: 0; pointer-events: none; }
+    .hero-band.far { z-index: 2; top: 57%; }
+    .hero-band.near { z-index: 4; top: 81%; }
+    .hero-band .vx-pm__toggle, .hero-band button { pointer-events: auto; }
+    .hero-globe { position: absolute; z-index: 3; left: 50%; bottom: 0; width: min(128vh, 104vw); aspect-ratio: 1; transform: translate(-50%, 50%); }
+    .hero-globe > .vx-globe { width: 100%; }
+    .hero-copy { position: absolute; z-index: 5; left: 0; right: 0; top: clamp(92px, 13vh, 128px); text-align: center; }
+    .hero h1 { margin: 0 auto; font-weight: 750; letter-spacing: -.025em; line-height: 1.08; font-size: clamp(27px, 2.7vw, 42px); max-width: 24ch; text-wrap: balance; }
+    .hero .actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; margin-top: 18px; }
+    .hero-motion { position: absolute; z-index: 6; right: 20px; bottom: 18px; }
+    .rise { animation: rise .9s var(--ease) both; }
+    .rise.d2 { animation-delay: .12s; } .rise.d3 { animation-delay: .24s; }
+    @keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .rise { animation: none; } .cta { transition: none; } body { transition: none; } }
+
+    section { padding: 112px 0; }
+    h2 { font-weight: 800; font-size: clamp(32px, 4vw, 54px); line-height: 1.04; letter-spacing: -.02em; margin: 0 0 20px; max-width: 22ch; }
+    .sub { color: var(--mute); max-width: 620px; margin: 0; }
+    body[data-ground="base"] .sub { color: var(--on-base); }
+
+    /* the number */
+    .number { padding: 120px 0; }
+    .number .grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 64px; align-items: center; }
+    .big { font-weight: 900; letter-spacing: -.055em; line-height: .85; font-size: clamp(110px, 17vw, 240px); display: flex; align-items: baseline; gap: .12em; }
+    .big s { text-decoration: none; font-size: .45em; opacity: .8; }
+    .big s::before { content: "of "; font-size: .5em; vertical-align: middle; }
+    .number p { margin: 18px 0 0; max-width: 520px; }
+    .facts { display: grid; }
+    .facts div { display: grid; grid-template-columns: 120px 1fr; gap: 18px; align-items: baseline; padding: 18px 0; border-bottom: 1px solid currentColor; }
+    .facts div:last-child { border-bottom: 0; }
+    .facts strong { font-weight: 850; font-size: 40px; line-height: 1; }
+    .facts span { font-size: 15.5px; }
+
+    .number .grid > *, .why .grid > *, .stage > * { min-width: 0; }
+
+    /* pipeline */
+    .pipeline { margin-top: 48px; display: grid; gap: 8px; }
+    .stage { display: grid; grid-template-columns: 260px 1fr 90px; gap: 28px; align-items: center; padding: 16px 22px; border-radius: 14px; background: var(--surface); }
+    .stage h3 { margin: 0; font-size: 18px; font-weight: 750; }
+    .stage p { margin: 4px 0 0; color: var(--mute); font-size: 14.5px; }
+    .meter { height: 8px; border-radius: 4px; background: #dcdddf; overflow: hidden; }
+    .meter i { display: block; height: 100%; background: var(--mute); border-radius: 4px; }
+    .stage.ai .meter i { background: var(--ink); } .stage.human .meter i { background: var(--lime-text); } .stage.hit .meter i { background: var(--base); }
+    .stage .n { text-align: right; font-weight: 850; font-size: 30px; font-variant-numeric: tabular-nums; }
+    .stage.hit .n { background: var(--lime); justify-self: end; padding: 2px 12px; border-radius: 10px; box-shadow: inset 0 0 0 1.5px var(--ink); }
+    .note { color: var(--mute); font-size: 14.5px; margin-top: 16px; }
+
+    /* bento */
+    .bento { display: grid; grid-template-columns: 1.15fr 1fr; grid-template-rows: auto auto; gap: 16px; margin-top: 48px; }
+    .tile { border-radius: 20px; background: var(--surface); overflow: hidden; display: flex; flex-direction: column; }
+    .tile .cap { padding: 22px 24px 18px; }
+    .tile h3 { margin: 0 0 6px; font-size: 21px; font-weight: 800; }
+    .tile p { margin: 0; color: var(--mute); font-size: 15.5px; }
+    .tile .img { flex: 1; min-height: 260px; background-size: cover; background-position: top center; margin: 0 14px 14px; border-radius: 12px; }
+    .tile.tall { grid-row: span 2; }
+    .tile.tall .img { min-height: 560px; }
+
+    /* why a graph */
+    .why .grid { display: grid; grid-template-columns: 1fr 1.1fr; gap: 64px; align-items: start; }
+    pre { margin: 0; font: 14px/1.65 var(--mono); background: var(--ground); border: 1px solid var(--rule); border-radius: 16px; padding: 22px 24px; overflow-x: auto; color: var(--ink); }
+    pre .k { color: var(--base-text); font-weight: 600; } pre .c { color: var(--mute); } pre .l { color: var(--lime-text); }
+    ul.plain { list-style: none; padding: 0; margin: 26px 0 0; display: grid; gap: 16px; }
+    ul.plain li { padding-left: 22px; position: relative; color: var(--mute); }
+    ul.plain li::before { content: ""; position: absolute; left: 0; top: .62em; width: 10px; height: 2px; background: var(--base); }
+    ul.plain b { color: var(--ink); }
+
+    /* enforce */
+    .enforce { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 40px; }
+    .enforce div { padding: 24px 22px; border-radius: 16px; background: var(--surface); }
+    .enforce code { font: 600 14px var(--mono); color: var(--base-text); }
+    .enforce p { margin: 10px 0 0; color: var(--mute); font-size: 15px; }
+
+    /* close */
+    .close { text-align: center; padding: 140px 0 120px; }
+    .close h2 { font-size: clamp(40px, 6vw, 84px); font-weight: 800; letter-spacing: -.04em; margin-inline: auto; }
+    .close .actions { display: flex; justify-content: center; gap: 14px; align-items: center; flex-wrap: wrap; margin-top: 30px; }
+    footer { border-top: 1px solid var(--rule); padding: 28px 0 40px; color: var(--mute); font-size: 14px; }
+    footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 28px; justify-content: space-between; }
+
+    @media (max-width: 900px) {
+      nav .links { display: none; }
+      .number .grid, .why .grid { grid-template-columns: 1fr; gap: 40px; }
+      .stage { grid-template-columns: 1fr 64px; } .stage .meter { grid-column: 1 / -1; grid-row: 2; }
+      .bento { grid-template-columns: 1fr; } .tile.tall { grid-row: auto; } .tile.tall .img { min-height: 380px; }
+      .enforce { grid-template-columns: 1fr 1fr; }
+      section { padding: 80px 0; }
+    }
+    @media (max-width: 600px) {
+      .hero-word { top: 46%; font-size: 17.5vw; }
+      .hero-globe { width: 150vw; }
+      .hero-band.far { top: 60%; } .hero-band.near { top: 89%; }
+      .enforce { grid-template-columns: 1fr; }
+    }
+  </style>
+  <link rel="stylesheet" href="vx-marquee.css?v=20261211w9">
+  <link rel="stylesheet" href="vx-globe.css?v=20261211w9">
+  <link rel="stylesheet" href="fly.css?v=20261211w9">
 </head>
 <body>
-  <header class="top">
-    <div class="brand">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 20 L10 14 L15 19 L21 8 L30 13" /></svg>
-      <span>Vexgraph</span>
+  <nav>
+    <div class="wrap bar">
+      <a class="brand" href="#top"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><path d="M2 20 L10 14 L15 19 L21 8 L30 13" fill="none" stroke="#d4163a" stroke-width="3.5" stroke-linejoin="round"/></svg>Vexgraph</a>
+      <div class="links"><a href="#trap">The qs trap</a><a href="#pipeline">How it decides</a><a href="#graph">Why a graph</a><a href="https://github.com/KnigguKniggu-droid/vexgraph">GitHub</a></div>
+      <a class="cta" href="app.html">Open the live graph</a>
     </div>
-    <button id="live-pill" class="live-pill" type="button" data-state="loading" title="Relate, the embedded graph database, running as WebAssembly in this tab"><i></i><span>Relate WASM loading</span></button>
-    <label class="picker">
-      <span class="sr">Project</span>
-      <select id="project"></select>
-    </label>
-    <div class="top-actions">
-      <button id="open-scan" class="btn">Scan a project</button>
-      <button id="show-plan" class="btn ghost">Upgrade plan</button>
-      <a id="openvex" class="btn ghost" download>OpenVEX</a>
+  </nav>
+
+  <header class="hero" id="top">
+    <div class="hero-word" aria-hidden="true" data-plane="0.34"><span>VEXGRAPH</span></div>
+    <div class="hero-band far" data-plane="0.2">
+      <div class="vx-pm vx-pm--far" data-vx-pm data-speed="28" data-direction="left" data-depth="far" data-amplitude="0.7" data-waves="1.2" data-phase="0.15">
+    <svg class="vx-pm__svg" aria-hidden="true" focusable="false"><path class="vx-pm__path"/></svg>
+    <ul class="vx-pm__items" aria-label="Advisories on NodeGoat runtime packages">
+      <li>GHSA-v8w9-2789-6hhr bson@1.0.9</li>
+      <li>GHSA-xvch-5gv4-984h minimist@1.2.5</li>
+      <li>GHSA-jqcg-44mw-7w3h proxy-addr@2.0.4</li>
+      <li>GHSA-27r3-jxmh-p828 body-parser@1.18.3</li>
+      <li>GHSA-5v2h-r2cx-5xgj marked@0.3.5</li>
+      <li>GHSA-2rq5-699j-x7p6 swig@1.4.2</li>
+      <li>GHSA-qpx9-hpmf-5gmw underscore@1.9.1</li>
+      <li>GHSA-9vvw-cc9w-f27h debug@2.2.0</li>
+      <li>GHSA-37ch-88jc-xwx2 path-to-regexp@0.1.7</li>
+      <li>GHSA-hrpp-h998-j3pp qs@6.5.2</li>
+      <li>GHSA-c2qf-rxjj-qqgw semver@5.6.0</li>
+      <li>GHSA-c9f4-xj24-8jqx uglify-js@2.4.24</li>
+      <li>GHSA-rv95-896h-c2vc express@4.16.4</li>
+      <li>GHSA-c3m8-x3cg-qm2c helmet-csp@1.2.2</li>
+      <li>GHSA-w9mr-4mfr-499f ms@0.7.1</li>
+      <li>GHSA-pxg6-pf52-xh8x cookie@0.3.1</li>
+    </ul>
+  </div>
     </div>
-    <div id="store-info" class="store-info"></div>
+    <div class="hero-globe" data-plane="0.1">
+      <div class="vx-globe" data-vx-globe>
+        <img class="vx-globe__poster" src="img/vx-globe-poster.webp" width="1200" height="1200" decoding="async" fetchpriority="high"
+             alt="Vexgraph's graph of OWASP NodeGoat as a globe: 445 nodes and 595 edges. Highlighted path: owasp-nodegoat, express@4.16.4, qs@6.5.2, advisory GHSA-hrpp-h998-j3pp (high, reachable).">
+      </div>
+    </div>
+    <div class="hero-band near" data-plane="0">
+      <div class="vx-pm vx-pm--near" data-vx-pm data-speed="40" data-direction="right" data-depth="near" data-amplitude="0.75" data-waves="0.9" data-phase="0.6">
+    <svg class="vx-pm__svg" aria-hidden="true" focusable="false"><path class="vx-pm__path"/></svg>
+    <ul class="vx-pm__items" aria-label="Dependency paths from NodeGoat to vulnerable packages">
+      <li>owasp-nodegoat → mongodb@2.2.36 → mongodb-core@2.1.20 → bson@1.0.9</li>
+      <li>owasp-nodegoat → forever@2.0.0 → prettyjson@1.2.1 → minimist@1.2.5</li>
+      <li>owasp-nodegoat → forever@2.0.0 → mkdirp@0.5.1 → minimist@0.0.8</li>
+      <li>owasp-nodegoat → express@4.16.4 → proxy-addr@2.0.4</li>
+      <li>owasp-nodegoat → express@4.16.4 → body-parser@1.18.3</li>
+      <li>owasp-nodegoat → express@4.16.4 → path-to-regexp@0.1.7</li>
+      <li>owasp-nodegoat → body-parser@1.18.3 → qs@6.5.2</li>
+      <li>owasp-nodegoat → swig@1.4.2 → uglify-js@2.4.24</li>
+      <li>owasp-nodegoat → helmet@2.3.0 → helmet-csp@1.2.2</li>
+      <li>owasp-nodegoat → express@4.16.4 → cookie@0.3.1</li>
+      <li>owasp-nodegoat → express-session@1.15.6 → on-headers@1.0.1</li>
+      <li>owasp-nodegoat → express@4.16.4 → send@0.16.2</li>
+      <li>owasp-nodegoat → express@4.16.4 → serve-static@1.13.2</li>
+      <li>owasp-nodegoat → express@4.16.4 → qs@6.5.2</li>
+    </ul>
+  </div>
+    </div>
+    <div class="hero-copy wrap">
+      <h1 class="rise">Vexgraph shows which security advisories actually reach your code</h1>
+      <div class="actions rise d2">
+        <a class="cta" href="app.html?project=owasp-nodegoat&amp;vuln=GHSA-hrpp-h998-j3pp">Open the live graph</a>
+        <a class="ghost" href="#pipeline">How it decides</a>
+      </div>
+    </div>
+    <div class="hero-motion">
+      <button type="button" class="vx-motion" data-vx-motion><span class="vx-motion__icon" aria-hidden="true"></span><span class="vx-motion__label">Pause motion</span></button>
+    </div>
   </header>
 
-  <main class="layout">
-    <aside class="summary" id="summary">
-      <div class="empty">Loading the graph…</div>
-    </aside>
-
-    <section class="canvas">
-      <div class="canvas-head">
-        <h2 class="sr">Risk graph</h2>
-        <div class="legend" role="group" aria-label="Show or hide kinds of node">
-          <button type="button" class="chip" data-kind="used" aria-pressed="true"><i class="dot vuln used"></i>used by your code</button>
-          <button type="button" class="chip" data-kind="reachable" aria-pressed="true"><i class="dot vuln reachable"></i>reachable</button>
-          <button type="button" class="chip" data-kind="cold" aria-pressed="true"><i class="dot vuln cold"></i>not referenced</button>
-          <button type="button" class="chip" data-kind="release" aria-pressed="true"><i class="dot release"></i>package</button>
-          <button type="button" class="chip" data-kind="file" aria-pressed="true"><i class="dot file"></i>your file</button>
-        </div>
-        <div class="canvas-tools">
-          <div class="view-toggle" role="group" aria-label="Graph view"><button type="button" data-view="2d" class="on" aria-pressed="true">2D</button><button type="button" data-view="3d" aria-pressed="false">3D</button></div>
-          <label class="sr"><input type="checkbox" id="hide-cold" tabindex="-1"> Hide unreferenced</label>
-          <button class="btn ghost" id="fit">Fit</button>
-          <button class="btn ghost" id="keys-open" type="button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button>
-        </div>
+  <div class="number" data-ground="base">
+    <div class="wrap grid">
+      <div>
+        <div class="big"><b>228</b><s>543</s></div>
+        <p>Rules close 228 of the 543 advisories across the three demo apps with no AI, each with its reason. The rest go to the agent or stay open, because undecided never counts as safe.</p>
       </div>
-      <div id="cy"></div>
-      <section class="intro" id="intro" aria-label="What this is">
-        <h1 class="hero-q">Which advisories actually <em>reach your code?</em></h1>
-        <p>Lockfiles, advisories, your code and every decision in one Relate graph. <span id="intro-where">It runs live in this tab.</span> <a class="intro-story" href="./story.html">Two-minute story</a></p>
-        <div class="intro-go">
-          <button class="go" data-go="cypher" type="button" title="Read-only Cypher, live"><span>Query it</span><small>read-only Cypher, live</small></button>
-          <button class="go" data-go="simulate" type="button" title="A transaction, then rollback"><span>Simulate an upgrade</span><small>transaction, then rollback</small></button>
-          <button class="go" data-go="agent" type="button" title="Its tool calls are Cypher"><span>Watch the agent</span><small>tool calls are Cypher</small></button>
-        </div>
-        <button class="intro-x" id="intro-x" type="button" aria-label="Hide this introduction">&times;</button>
-      </section>
-    </section>
+      <div class="facts">
+        <div><strong>19 / 21</strong><span>noise advisories cleared on a 31-case hand-labelled benchmark</span></div>
+        <div><strong>10 / 10</strong><span>real vulnerabilities kept open</span></div>
+        <div><strong>0</strong><span>wrong "not affected" calls, rules plus agent plus skeptic</span></div>
+        <div><strong>$1.89</strong><span>for the whole agent run, on claude-opus-5-5</span></div>
+      </div>
+    </div>
+  </div>
 
-    <section class="panel">
-      <nav class="tabs" role="tablist">
-        <button data-tab="vulns" class="on">Vulnerabilities</button>
-        <button data-tab="detail">Detail</button>
-        <button data-tab="agent">Agent</button>
-        <button data-tab="cypher">Cypher <i class="tab-live" aria-hidden="true"></i></button>
-      </nav>
-
-      <div class="tab on" id="tab-vulns">
-        <div class="filters">
-          <select id="f-vex">
-            <option value="open">Inbox</option>
-            <option value="affected">Affected</option>
-            <option value="not_affected">Not affected</option>
-            <option value="under_investigation">Investigating</option>
-            <option value="stale">Stale</option>
-            <option value="">Everything</option>
-          </select>
-          <select id="f-reach">
-            <option value="">Any reach</option>
-            <option value="used">Used</option>
-            <option value="reachable">Reachable</option>
-            <option value="test-only">Tests only</option>
-            <option value="unreferenced">Not referenced</option>
-          </select>
-          <select id="f-sev">
-            <option value="">Any severity</option>
-            <option value="critical">Critical</option>
-            <option value="high">High+</option>
-          </select>
-          <input id="f-text" placeholder="Filter" aria-label="Filter by package or text">
-        </div>
-        <div id="vuln-list" class="list"></div>
+  <section id="trap" class="vx-fly" aria-labelledby="vx-fly-title">
+  <div class="vx-fly-stage">
+    <div class="vx-fly-world">
+      <div class="vx-fly-deco" aria-hidden="true">
+        <span class="vx-fly-ghost" data-vx-g="project">async@2.6.1</span>
+        <span class="vx-fly-ghost" data-vx-g="project">body-parser@1.18.3</span>
+        <span class="vx-fly-ghost" data-vx-g="project">cross-env@7.0.2</span>
+        <span class="vx-fly-ghost" data-vx-g="project">cypress@3.3.1</span>
+        <span class="vx-fly-ghost" data-vx-g="project">express-session@1.15.6</span>
+        <span class="vx-fly-ghost" data-vx-g="project">forever@2.0.0</span>
+        <span class="vx-fly-ghost" data-vx-g="project">grunt-cli@1.3.2</span>
+        <span class="vx-fly-ghost" data-vx-g="project">grunt-concurrent@2.3.1</span>
+        <span class="vx-fly-ghost" data-vx-g="project">grunt-contrib-watch@1.1.0</span>
+        <span class="vx-fly-ghost" data-vx-g="project">grunt-env@1.0.1</span>
+        <span class="vx-fly-ghost" data-vx-g="project">grunt-if@0.2.0</span>
+        <span class="vx-fly-ghost" data-vx-g="project">grunt-jsbeautifier@0.2.13</span>
+        <span class="vx-fly-ghost" data-vx-g="project">grunt-npm-install@0.3.1</span>
+        <span class="vx-fly-ghost" data-vx-g="project">grunt-retire@0.3.12</span>
+        <span class="vx-fly-ghost" data-vx-g="project">grunt@1.0.3</span>
+        <span class="vx-fly-ghost" data-vx-g="project">helmet@2.3.0</span>
+        <span class="vx-fly-ghost" data-vx-g="project">jshint@2.12.0</span>
+        <span class="vx-fly-ghost" data-vx-g="project">marked@0.3.5</span>
+        <span class="vx-fly-ghost" data-vx-g="project">mocha@2.5.3</span>
+        <span class="vx-fly-ghost" data-vx-g="project">mongodb@2.2.36</span>
+        <span class="vx-fly-ghost" data-vx-g="project">nodemon@1.19.1</span>
+        <span class="vx-fly-ghost" data-vx-g="project">selenium-webdriver@2.53.3</span>
+        <span class="vx-fly-ghost" data-vx-g="project">swig@1.4.2</span>
+        <span class="vx-fly-ghost" data-vx-g="project">underscore@1.9.1</span>
+        <span class="vx-fly-ghost" data-vx-g="project">zaproxy@0.2.0</span>
+        <span class="vx-fly-ghost" data-vx-g="express">path-to-regexp@0.1.7</span>
+        <span class="vx-fly-ghost" data-vx-g="express">proxy-addr@2.0.4</span>
+        <span class="vx-fly-ghost" data-vx-g="express">send@0.16.2</span>
+        <span class="vx-fly-ghost" data-vx-g="express">serve-static@1.13.2</span>
+        <i class="vx-fly-edge" data-vx-edge="project express"></i>
+        <i class="vx-fly-edge" data-vx-edge="express qs"></i>
+        <i class="vx-fly-edge vx-fly-edge--call" data-vx-edge="code qs"></i>
+        <i class="vx-fly-ring" data-vx-ring="express"></i>
+        <span class="vx-fly-tag" data-vx-tag="project express">DEPENDS_ON</span>
+        <span class="vx-fly-tag" data-vx-tag="express qs">DEPENDS_ON</span>
+        <span class="vx-fly-tag vx-fly-tag--call" data-vx-tag="code qs">qs.parse</span>
       </div>
 
-      <div class="tab" id="tab-detail">
-        <div id="detail" class="detail"><div class="empty">Pick a vulnerability or a package in the list or the graph.</div></div>
+      <header class="vx-fly-p vx-fly-intro" data-vx-plane="intro">
+        <p class="vx-fly-kicker">GHSA-hrpp-h998-j3pp · qs@6.5.2</p>
+        <h2 id="vx-fly-title" class="vx-fly-h">The advisory a simple scanner gets wrong</h2>
+      </header>
+
+      <div class="vx-fly-p vx-fly-node vx-fly-node--project" data-vx-plane="project">
+        <i class="vx-fly-dot" aria-hidden="true"></i>
+        <h3 class="vx-fly-name">owasp-nodegoat</h3>
+        <p class="vx-fly-role">the project</p>
+      </div>
+      <div class="vx-fly-p vx-fly-text" data-vx-plane="t1">
+        <p class="vx-fly-lead">NodeGoat never imports qs.</p>
+        <p class="vx-fly-meta">Files that import qs: 0. server.js brings in express:</p>
+        <p class="vx-fly-snip"><code><span class="vx-fly-loc">server.js:3</span> const express = require("express");</code></p>
       </div>
 
-      <div class="tab" id="tab-agent">
-        <div id="agent-off" class="notice hidden">
-          The agent needs your own Anthropic key. Set <code>ANTHROPIC_API_KEY</code> (or run <code>ant auth login</code>) and restart the server. Everything else works without it.
+      <div class="vx-fly-p vx-fly-node vx-fly-node--express" data-vx-plane="express">
+        <i class="vx-fly-dot" aria-hidden="true"></i>
+        <h3 class="vx-fly-name">express@4.16.4</h3>
+        <p class="vx-fly-role">direct dependency</p>
+      </div>
+      <div class="vx-fly-p vx-fly-text" data-vx-plane="t2">
+        <p class="vx-fly-lead">Express brings qs@6.5.2 with it.</p>
+        <p class="vx-fly-meta">Its package.json pins <code>"qs": "6.5.2"</code>, and every Express app installs a query parser.</p>
+      </div>
+
+      <figure class="vx-fly-p vx-fly-code" data-vx-plane="code">
+        <figcaption class="vx-fly-file">express@4.16.4 · lib/utils.js</figcaption>
+        <pre class="vx-fly-pre"><code><span class="vx-fly-ln" aria-hidden="true">284</span>/**
+<span class="vx-fly-ln" aria-hidden="true">285</span> * Parse an extended query string with qs.
+<span class="vx-fly-ln" aria-hidden="true">286</span> *
+<span class="vx-fly-ln" aria-hidden="true">287</span> * @return {Object}
+<span class="vx-fly-ln" aria-hidden="true">288</span> * @private
+<span class="vx-fly-ln" aria-hidden="true">289</span> */
+<span class="vx-fly-ln" aria-hidden="true">290</span> 
+<span class="vx-fly-ln" aria-hidden="true">291</span>function parseExtendedQueryString(str) {
+<mark class="vx-fly-hit"><span class="vx-fly-ln" aria-hidden="true">292</span>  return qs.parse(str, {</mark>
+<span class="vx-fly-ln" aria-hidden="true">293</span>    allowPrototypes: true
+<span class="vx-fly-ln" aria-hidden="true">294</span>  });
+<span class="vx-fly-ln" aria-hidden="true">295</span>}</code></pre>
+        <p class="vx-fly-meta">The default query parser is <code>'extended'</code> (lib/application.js:77), so every query string reaches line 292.</p>
+      </figure>
+
+      <div class="vx-fly-p vx-fly-node vx-fly-node--qs" data-vx-plane="qs">
+        <i class="vx-fly-dot" aria-hidden="true"></i>
+        <h3 class="vx-fly-name">qs@6.5.2</h3>
+        <p class="vx-fly-role">two hops down</p>
+      </div>
+      <div class="vx-fly-p vx-fly-text vx-fly-adv" data-vx-plane="t4">
+        <p class="vx-fly-kicker">GHSA-hrpp-h998-j3pp</p>
+        <p class="vx-fly-lead">qs vulnerable to Prototype Pollution</p>
+        <p class="vx-fly-meta"><span>High · 7.5</span> <span>CWE-1321</span> <span>affected <code>&gt;=6.5.0 &lt;6.5.3</code></span></p>
+      </div>
+
+      <div class="vx-fly-p vx-fly-verdicts" data-vx-plane="end">
+        <p class="vx-fly-v vx-fly-v--naive"><b>Direct-import check: safe</b> <span>No file imports qs.</span></p>
+        <p class="vx-fly-v vx-fly-v--graph"><b>Vexgraph: kept open</b> <span>It follows the chain through express to qs.parse.</span></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+  <section id="pipeline" style="padding-top: 0">
+    <div class="wrap">
+      <h2>Cheap checks run first, and the model sees only what they leave open</h2>
+      <p class="sub">All 221 NodeGoat advisories through the funnel. Each step writes a decision into the graph, tied to the version it judged.</p>
+      <div class="pipeline">
+        <div class="stage"><div><h3>Version match</h3><p>Advisories that match an installed version</p></div><div class="meter"><i style="width:100%"></i></div><div class="n">221</div></div>
+        <div class="stage"><div><h3>Rules</h3><p>Dev-only, or no code path imports it</p></div><div class="meter"><i style="width:83.7%"></i></div><div class="n">185</div></div>
+        <div class="stage"><div><h3>Symbol check</h3><p>Named functions unused: stays open, with a hint</p></div><div class="meter"><i style="width:2%"></i></div><div class="n">1</div></div>
+        <div class="stage ai"><div><h3>Claude agent and a skeptic</h3><p>Reads your call sites over Cypher while a second agent argues against every "safe" call</p></div><div class="meter"><i style="width:2.7%"></i></div><div class="n">6</div></div>
+        <div class="stage human"><div><h3>Waiting for your review</h3><p>Approve or reject each call, with a reason the next run reads</p></div><div class="meter"><i style="width:2.7%"></i></div><div class="n">6</div></div>
+        <div class="stage hit"><div><h3>Affected</h3><p>Evidence at file and line, exported as OpenVEX</p></div><div class="meter"><i style="width:1%"></i></div><div class="n">1</div></div>
+      </div>
+      <p class="note">A "not affected" whose citation fails against the stored source drops back to under investigation, so the model's authority stops at the evidence.</p>
+
+      <div class="bento">
+        <div class="tile tall">
+          <div class="cap"><h3>Every advisory, with its receipts</h3><p>The shortest chains, the decision and the line it rests on, with a link to share.</p></div>
+          <div class="img" style="background-image:url(img/detail.webp)" role="img" aria-label="The advisory detail panel for qs"></div>
         </div>
-        <div class="agent-actions">
-          <button class="btn" id="auto-triage">Run the triage agent</button>
-          <span class="hint">Claude reads your call sites and records an OpenVEX decision, with evidence, for each open advisory.</span>
+        <div class="tile">
+          <div class="cap"><h3>The agent's tools are Cypher</h3><p>Paste your key and Claude triages from your tab, or watch the recorded Opus run.</p></div>
+          <div class="img" style="background-image:url(img/agent.webp)" role="img" aria-label="The Agent tab with the recorded run"></div>
         </div>
-        <div id="chat" class="chat"></div>
-        <form id="ask" class="ask">
-          <input id="question" placeholder="Ask about this project" autocomplete="off">
-          <button class="btn">Ask</button>
-        </form>
-      </div>
-
-      <div class="tab" id="tab-cypher">
-        <div class="examples" id="examples"></div>
-        <textarea id="query" spellcheck="false">MATCH (p:Project) RETURN p.id, p.name, p.ecosystem</textarea>
-        <div class="cypher-actions">
-          <button class="btn" id="run">Run (read-only)</button>
-          <button class="btn ghost" id="explain">Show plan</button>
-          <button class="btn ghost" id="cancel-query" type="button">Cancel</button>
+        <div class="tile">
+          <div class="cap"><h3>Real Relate, in your browser</h3><p>6,255 nodes and 15,395 relationships in Relate WASM, with any read-only query and upgrades simulated in a rolled-back transaction.</p></div>
+          <div class="img" style="background-image:url(img/cypher.webp)" role="img" aria-label="The Cypher tab running a preset query in Relate WASM"></div>
         </div>
-        <div id="result" class="result"></div>
       </div>
-    </section>
-  </main>
+    </div>
+  </section>
 
-  <dialog id="scan-dialog">
-    <form method="dialog" class="scan-form" id="scan-form">
-      <h3>Scan a project</h3>
-      <p>Vexgraph clones a public repo, reads <code>package-lock.json</code> or <code>requirements.txt</code>, pulls advisories and maps what your code imports.</p>
-      <label>Repository URL <input id="scan-url" placeholder="https://github.com/owner/repo"></label>
-      <div class="or">or upload just a lockfile (no code reachability)</div>
-      <label>Lockfile <input type="file" id="scan-file" accept=".json,.txt"></label>
-      <label>Project name <input id="scan-name" placeholder="optional for a URL, required for an upload"></label>
-      <div class="scan-actions">
-        <button value="cancel" class="btn ghost">Cancel</button>
-        <button id="scan-go" value="default" class="btn">Scan</button>
+  <section class="why" id="graph" data-ground="surface">
+    <div class="wrap grid">
+      <div>
+        <h2>Why it has to be a graph</h2>
+        <p class="sub">"Is this advisory reachable from my code?" is a path question: a recursive join per advisory in tables, one pattern in Relate.</p>
+        <ul class="plain">
+          <li><b>Decisions go stale by themselves</b> because each points at the release it judged, so moving the lockfile stops the match.</li>
+          <li><b>What-if without risk:</b> an upgrade is applied, measured and rolled back in one Relate transaction.</li>
+          <li><b>Memory with provenance:</b> vector search finds earlier decisions on similar advisories, and each use is recorded as an edge.</li>
+        </ul>
       </div>
-      <div id="scan-status" class="hint"></div>
-    </form>
-  </dialog>
+      <pre><span class="c">// which vulns does our own code pull in, and from which file?</span>
+<span class="k">MATCH</span> (p:<span class="l">Project</span> {id: $pid})-[:<span class="l">HAS_FILE</span>]->(f:<span class="l">SourceFile</span>)
+      -[:<span class="l">IMPORTS</span>]->(pk:<span class="l">Package</span>)<-[:<span class="l">VERSION_OF</span>]-(r:<span class="l">Release</span>)
+      <-[:<span class="l">AFFECTS</span>]-(v:<span class="l">Vuln</span>)
+<span class="k">WHERE NOT</span> f.test <span class="k">AND</span> (p)-[:<span class="l">INCLUDES</span>]->(r)
+<span class="k">RETURN</span> v.id, v.severity, r.name + '@' + r.version,
+       collect(<span class="k">DISTINCT</span> f.path)[0..3] <span class="k">AS</span> files</pre>
+    </div>
+  </section>
 
-  <script>window.VEXGRAPH_STATIC = true;</script>
-  <script src="./vendor/cytoscape.min.js"></script>
-  <script src="./app.js?v=20261211L8"></script>
-  <script src="./tour.js?v=20261211L6"></script>
-  <script src="./graph3d.js?v=20261211L6"></script>
-  <script src="./ui.js?v=20261211L6"></script>
-  <script src="./flowwave.js?v=20261211L6"></script>
-  <script src="./vendor/lenis.min.js"></script>
-  <script src="./hud.js?v=20261211L6"></script>
-  <script src="./first-look.js?v=20261211L6"></script>
-  <script src="./details.js?v=20261211L6"></script>
+  <section>
+    <div class="wrap">
+      <h2>One decision, enforced in CI, at install and in your agent</h2>
+      <p class="sub">The same graph and decisions wherever the next install or merge happens.</p>
+      <div class="enforce">
+        <div><code>vexgraph check</code><p>Fails CI on anything affected, or only on risk new since your baseline.</p></div>
+        <div><code>openvex</code><p>OpenVEX that validates against the 0.2.0 schema, for the scanner you already run.</p></div>
+        <div><code>vexgraph mcp</code><p>Agents read the same decisions and graph over MCP.</p></div>
+        <div><code>vexgraph guard</code><p>Stops an agent installing a known-bad version or a package that does not exist.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="close">
+    <div class="wrap">
+      <h2>Open the graph and ask it anything</h2>
+      <p class="sub" style="margin: 0 auto">Real Relate runs in this tab on all three OWASP demo apps, with nothing to install.</p>
+      <div class="actions">
+        <a class="cta" href="app.html">Open the live graph</a>
+        <a class="textlink" href="https://github.com/KnigguKniggu-droid/vexgraph">Read the code on GitHub</a>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="wrap">
+      <span>Vexgraph, an entry in the Relate by Neo4j Hackathon. Built on Relate; not made or endorsed by Neo4j.</span>
+      <span>Demo data: OWASP NodeGoat, Juice Shop and PyGoat. MIT licence.</span>
+    </div>
+  </footer>
+  <script src="vendor/lenis.min.js"></script>
+  <script src="vx-marquee.js?v=20261211w9"></script>
+  <script src="vx-globe-data.js?v=20261211w9"></script>
+  <script src="vx-globe.js?v=20261211w9"></script>
+  <script src="fly.js?v=20261211w9"></script>
+  <script src="story.js?v=20261211w9"></script>
 </body>
 </html>

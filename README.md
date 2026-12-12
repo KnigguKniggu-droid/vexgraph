@@ -8,16 +8,16 @@ Vexgraph puts your app's source files, its full dependency tree and every matchi
 
 | Criterion | Where to look |
 |---|---|
-| Relate and connected context (30) | The [live demo](https://kniggukniggu-droid.github.io/vexgraph/): its Cypher tab is Relate WASM on the whole graph. [How it uses Relate](#how-it-uses-relate) lists every Relate feature used and why the graph matters. |
+| Relate and connected context (30) | The [live demo](https://kniggukniggu-droid.github.io/vexgraph/app.html): its Cypher tab is Relate WASM on the whole graph. [How it uses Relate](#how-it-uses-relate) lists every Relate feature used and why the graph matters. |
 | Functionality and completeness (25) | Steps 0 to 6 below. Every agent tool call shows the Cypher it ran, and `vexgraph check`, `guard`, `verify`, `openvex` and `sarif` all run from the CLI. |
 | Usefulness (20) | [Use case](#use-case), [the benchmark](#does-it-work-a-benchmark) (19 of 21 noise advisories cleared, 0 wrong "safe" calls) the install guard, which blocks hallucinated package names, and [Code Scanning alerts](#alerts-in-github-code-scanning-sarif) on the exact import line. |
 | Documentation and reproducibility (15) | This README and [Questions judges ask](#questions-judges-ask). The numbers in this README are recomputed from the store by `tests/test_readme_numbers.py`. |
 | Creativity (10) | An agent and a skeptic argue each call in the graph itself, and earlier rejected calls are found by vector search before the next decision. See [Why a graph](#why-a-graph). |
 
 > **Judges start here**
-> Two-minute visual overview: **https://kniggukniggu-droid.github.io/vexgraph/story.html**
+> Two-minute visual overview (the site opens on it): **https://kniggukniggu-droid.github.io/vexgraph/**
 >
-> 0. No install: **https://kniggukniggu-droid.github.io/vexgraph/** (Chrome or Edge recommended) runs the same UI, and its Cypher tab runs **real Relate (WASM 1.6.0) in your browser** on the whole graph: 6,255 nodes, 15,395 relationships, loaded in about 2 seconds. Type any read-only query, vector and full-text `SEARCH` included.
+> 0. No install: **https://kniggukniggu-droid.github.io/vexgraph/app.html** (Chrome or Edge recommended) runs the same UI, and its Cypher tab runs **real Relate (WASM 1.6.0) in your browser** on the whole graph: 6,255 nodes, 15,395 relationships, loaded in about 2 seconds. Type any read-only query, vector and full-text `SEARCH` included.
 > 1. `python3 -m venv .venv && source .venv/bin/activate && pip install -e .` (Python 3.10+, `git` on your PATH; on a Mac, `python3 --version` must not be the built-in 3.9, see [Prerequisites](#prerequisites))
 > 2. `vexgraph serve` and open http://127.0.0.1:8000. The committed store already holds three scanned OWASP projects, and the page opens on the clearest story in it.
 > 3. Click any advisory in the **Vulnerabilities** tab: you'll see the chain that brings it in, the line of your code that imports it, and the recorded decision.
@@ -25,7 +25,7 @@ Vexgraph puts your app's source files, its full dependency tree and every matchi
 > 5. Optional, the live agent: on the Pages demo, open the **Agent** tab, paste your Anthropic key into the box and press **Run the triage agent**. Claude runs from your tab, and every tool call it makes is Cypher on the Relate graph in your browser; the decisions it records land in that in-browser graph (see them in the Cypher tab). Locally: `export ANTHROPIC_API_KEY=...` and the same button. Without a key, both show the recorded run.
 > 6. `python bench/run.py` prints the benchmark table below from the committed store.
 >
-> Every advisory has its own link: open one and press **copy link to this**, e.g. [the qs trap in NodeGoat](https://kniggukniggu-droid.github.io/vexgraph/?project=owasp-nodegoat&vuln=GHSA-hrpp-h998-j3pp).
+> Every advisory has its own link: open one and press **copy link to this**, e.g. [the qs trap in NodeGoat](https://kniggukniggu-droid.github.io/vexgraph/app.html?project=owasp-nodegoat&vuln=GHSA-hrpp-h998-j3pp).
 
 **One workflow:** settle each advisory once, in the UI or by letting the agent propose and a person approve, then enforce it everywhere: `vexgraph check` fails CI on anything affected (or only on what is new since a baseline; copy [examples/vexgraph-gate.yml](examples/vexgraph-gate.yml) into your repo), the OpenVEX export feeds your scanner, `vexgraph sarif` turns the same decisions into GitHub Code Scanning alerts, and Claude Code reads the same decisions over MCP while the install guard stops it adding known-bad versions or packages that don't exist.
 

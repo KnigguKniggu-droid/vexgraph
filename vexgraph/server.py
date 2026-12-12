@@ -305,6 +305,13 @@ def agent_runs(project: str | None = None):
     )
 
 
+# The landing page links to app.html (the Pages layout); locally that resolves under /static, so serve the app there too.
+@app.get("/static/app.html")
+@app.get("/app.html")
+def app_page():
+    return FileResponse(WEB / "index.html")
+
+
 app.mount("/static", StaticFiles(directory=WEB), name="static")
 
 
