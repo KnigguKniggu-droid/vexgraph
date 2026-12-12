@@ -48,7 +48,7 @@
 
     /* hero: planes back to front — the word, the far data band, the globe, the near band, then the copy */
     .hero { position: relative; height: 100svh; min-height: 620px; overflow: hidden; isolation: isolate; }
-    .hero-word { position: absolute; left: 0; right: 0; top: 37%; z-index: 1; text-align: center; pointer-events: none;
+    .hero-word { position: absolute; left: 0; right: 0; top: max(31%, 250px); z-index: 1; text-align: center; pointer-events: none;
       font-weight: 900; letter-spacing: -.06em; line-height: .8; font-size: clamp(88px, 19.5vw, 330px); color: var(--base);
       transform-origin: 50% 100%; perspective: 700px; }
     .hero-word span { display: inline-block; transform: rotateX(36deg); transform-origin: 50% 100%; }
@@ -140,7 +140,7 @@
       section { padding: 80px 0; }
     }
     @media (max-width: 600px) {
-      .hero-word { top: 46%; font-size: 17.5vw; }
+      .hero-word { top: 41%; font-size: 17.5vw; }
       .hero-globe { width: 150vw; }
       .hero-band.far { top: 60%; } .hero-band.near { top: 89%; }
       .enforce { grid-template-columns: 1fr; }

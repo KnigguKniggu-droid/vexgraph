@@ -83,8 +83,8 @@
     " else if (vK < 1.5) { float w = 1.3 * uPxr * 2.0 / vSize; a *= smoothstep(1.0 - w - aa, 1.0 - w, r) * 0.62; }" +
     " else if (vK < 2.5) { col = uCrimson; a *= 0.95; }" +
     " else if (vK < 3.5) { a = (1.0 - smoothstep(0.78 - aa, 0.78, max(abs(c.x), abs(c.y)))) * 0.85; }" +
-    " else if (vK < 4.5) { float w = 1.7 * uPxr * 2.0 / vSize; col = mix(uLime, uInk, smoothstep(1.0 - w - aa, 1.0 - w, r)); }" +
-    " else { float w = 1.4 * uPxr * 2.0 / vSize; a *= smoothstep(1.0 - w - aa, 1.0 - w, r); }" +
+    " else if (vK < 4.5) { col = uLime; a = 1.0 - smoothstep(0.34, 0.42, r) * 0.72 - smoothstep(0.42, 1.0, r) * 0.28; }" +
+    " else { float w = 1.4 * uPxr * 2.0 / vSize; col = uLime; a *= smoothstep(1.0 - w - aa, 1.0 - w, r) * (1.0 - smoothstep(1.0 - aa, 1.0, r) * 0.0); }" +
     " a *= vA * uAlpha; if (a < 0.003) discard; gl_FragColor = vec4(col * a, a); }";
   var DISC_VS =
     "attribute vec2 aQ; uniform vec2 uR; varying vec2 vQ; void main(){ vQ = aQ; gl_Position = vec4(aQ * uR * 1.02, 0.0, 1.0); }";
@@ -285,28 +285,29 @@
     this.attrs(pp, this.bufP, [["aP", 3], ["aK", 2]], 5);
     gl.drawArrays(gl.POINTS, 0, this.bufP.n / 5);
 
-    // chain arcs: thin ink always, then lit part as lime over an ink edge
+    // chain arcs as neon: a thin lime core with a soft lime glow around it, no outline
     gl.useProgram(pr.p); this.attrs(pr, this.bufC, RA, 9);
     var nC = this.bufC.n / 9;
-    gl.uniform1f(pr.u.uBack, 0.14); gl.uniform1f(pr.u.uExt, 1.6 * dpr);
-    gl.uniform3fv(pr.u.uColor, INK); gl.uniform1f(pr.u.uAlpha, 0.85); gl.uniform1f(pr.u.uHead, 99); gl.uniform1f(pr.u.uWidth, 1.5 * dpr);
-    gl.drawArrays(gl.TRIANGLES, 0, nC);
+    gl.uniform1f(pr.u.uBack, 0.14); gl.uniform1f(pr.u.uExt, 0.8 * dpr);
+    gl.uniform3fv(pr.u.uColor, LIME); gl.uniform1f(pr.u.uHead, 99); gl.uniform1f(pr.u.uTail, -1);
+    gl.uniform1f(pr.u.uAlpha, 0.55); gl.uniform1f(pr.u.uWidth, 1.2 * dpr); gl.drawArrays(gl.TRIANGLES, 0, nC);
     if (st.lit > 0 && st.tail < 3) {
-      gl.uniform1f(pr.u.uHead, st.head); gl.uniform1f(pr.u.uTail, st.tail); gl.uniform1f(pr.u.uAlpha, st.lit);
-      gl.uniform1f(pr.u.uWidth, 6.4 * k * dpr); gl.drawArrays(gl.TRIANGLES, 0, nC);
-      gl.uniform3fv(pr.u.uColor, LIME); gl.uniform1f(pr.u.uWidth, 3.6 * k * dpr); gl.drawArrays(gl.TRIANGLES, 0, nC);
+      gl.uniform1f(pr.u.uHead, st.head); gl.uniform1f(pr.u.uTail, st.tail);
+      gl.uniform1f(pr.u.uAlpha, 0.12 * st.lit); gl.uniform1f(pr.u.uWidth, 9 * k * dpr); gl.drawArrays(gl.TRIANGLES, 0, nC);
+      gl.uniform1f(pr.u.uAlpha, 0.26 * st.lit); gl.uniform1f(pr.u.uWidth, 4.8 * k * dpr); gl.drawArrays(gl.TRIANGLES, 0, nC);
+      gl.uniform1f(pr.u.uAlpha, st.lit); gl.uniform1f(pr.u.uWidth, 1.9 * k * dpr); gl.drawArrays(gl.TRIANGLES, 0, nC);
     }
 
     // chain nodes, travelling head, arrival ring
     var dyn = [], c = D.c, P = this.P, i;
     for (i = 0; i < c.length; i++) {
       var bump = st.p >= 0 ? 1 + 0.45 * Math.exp(-Math.pow(st.p - i, 2) / 0.02) : 1;
-      dyn.push(P[c[i]][0], P[c[i]][1], P[c[i]][2], 4, (i === 0 ? 17 : 13) * k * bump);
+      dyn.push(P[c[i]][0], P[c[i]][1], P[c[i]][2], 4, (i === 0 ? 24 : 19) * k * bump);
     }
     if (st.p >= 0 && st.p < 3) {
       var h = Math.min(2, Math.floor(st.p)), arc = this.chainArcs[h], f = (st.p - h) * (arc.length - 1);
       var j = Math.min(arc.length - 2, Math.floor(f)), g = f - j, a = arc[j], b = arc[j + 1];
-      dyn.push(a[0] + (b[0] - a[0]) * g, a[1] + (b[1] - a[1]) * g, a[2] + (b[2] - a[2]) * g, 4, 9 * k);
+      dyn.push(a[0] + (b[0] - a[0]) * g, a[1] + (b[1] - a[1]) * g, a[2] + (b[2] - a[2]) * g, 4, 14 * k);
     }
     var ringA = 0;
     if (st.ring >= 0) {
