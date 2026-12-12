@@ -87,13 +87,16 @@ def export(db: Store, out_dir: str = "docs") -> dict:
     if (out / "data").exists():
         shutil.rmtree(out / "data")
     out.mkdir(parents=True, exist_ok=True)
-    (out / "index.html").write_text(pages_html(), encoding="utf-8")
+    # The site opens on the landing page (index.html, also served as story.html for older links);
+    # the app lives at app.html, and to-app.js forwards any app deep link from the root URL to it.
+    (out / "app.html").write_text(pages_html(), encoding="utf-8")
     for name in ("app.js", "style.css", "relate-worker.js", "relate-live.js", "browser-agent.js", "tour.js", "graph3d.js", "ui.js", "flowwave.js", "hud.js", "first-look.js", "details.js"):
         shutil.copy(WEB / name, out / name)
     shutil.copytree(WEB / "vendor", out / "vendor", dirs_exist_ok=True)
     shutil.copy(WEB / "story.html", out / "story.html")
+    shutil.copy(WEB / "story.html", out / "index.html")
     # the landing page and its standalone parts (data marquees, globe, flythrough)
-    for name in ("story.js", "vx-marquee.js", "vx-marquee.css", "vx-globe.js", "vx-globe-data.js", "vx-globe.css", "fly.js", "fly.css"):
+    for name in ("to-app.js", "story.js", "vx-marquee.js", "vx-marquee.css", "vx-globe.js", "vx-globe-data.js", "vx-globe.css", "fly.js", "fly.css"):
         shutil.copy(WEB / name, out / name)
     shutil.copytree(WEB / "img", out / "img", dirs_exist_ok=True)
     (out / ".nojekyll").write_text("", encoding="utf-8")
