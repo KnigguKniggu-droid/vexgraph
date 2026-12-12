@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <script src="to-app.js?v=20261211w10"></script>
+  <script src="to-app.js?v=20261211w11"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Vexgraph: 36 of 221 alerts need you</title>
   <meta name="description" content="Vexgraph puts your source files, your full dependency tree and every matching advisory into one Relate graph, then settles each advisory with evidence and exports OpenVEX.">
@@ -140,15 +140,18 @@
       section { padding: 80px 0; }
     }
     @media (max-width: 600px) {
-      .hero-word { top: 41%; font-size: 17.5vw; }
+      /* the globe is sized by width here (sphere radius = 0.39 x 150vw = 58.5vw above the bottom edge),
+         so the word is pinned to the sphere's top: only its lower edge tucks behind the globe */
+      .hero-word { top: auto; bottom: 57vw; font-size: 17.5vw; }
       .hero-globe { width: 150vw; }
-      .hero-band.far { top: 60%; } .hero-band.near { top: 89%; }
+      .hero-band.far { top: 49%; } .hero-band.near { top: 89%; }
+      nav .cta { white-space: nowrap; padding: 9px 14px; font-size: 14px; }
       .enforce { grid-template-columns: 1fr; }
     }
   </style>
-  <link rel="stylesheet" href="vx-marquee.css?v=20261211w10">
-  <link rel="stylesheet" href="vx-globe.css?v=20261211w10">
-  <link rel="stylesheet" href="fly.css?v=20261211w10">
+  <link rel="stylesheet" href="vx-marquee.css?v=20261211w11">
+  <link rel="stylesheet" href="vx-globe.css?v=20261211w11">
+  <link rel="stylesheet" href="fly.css?v=20261211w11">
 </head>
 <body>
   <nav>
@@ -425,10 +428,10 @@
     </div>
   </footer>
   <script src="vendor/lenis.min.js"></script>
-  <script src="vx-marquee.js?v=20261211w10"></script>
-  <script src="vx-globe-data.js?v=20261211w10"></script>
-  <script src="vx-globe.js?v=20261211w10"></script>
-  <script src="fly.js?v=20261211w10"></script>
-  <script src="story.js?v=20261211w10"></script>
+  <script src="vx-marquee.js?v=20261211w11"></script>
+  <script src="vx-globe-data.js?v=20261211w11"></script>
+  <script src="vx-globe.js?v=20261211w11"></script>
+  <script src="fly.js?v=20261211w11"></script>
+  <script src="story.js?v=20261211w11"></script>
 </body>
 </html>
